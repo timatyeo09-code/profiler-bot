@@ -4,210 +4,432 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#07111f">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="apple-mobile-web-app-title" content="BIL Suite">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="BIL Professional Suite — Field observation and behavioural intelligence tools.">
+<meta name="description" content="BIL Professional Suite. Field observation and behavioural intelligence tools.">
 <title>BIL Professional Suite</title>
 <style>
 :root{
   --bg:#07111f; --panel:#0e1b2e; --panel2:#13243c; --line:#24405f;
   --ink:#f4f7fb; --muted:#9fb0c5; --blue:#2478ff; --cyan:#61b7ff;
   --gold:#f4bd45; --green:#54c987; --danger:#ff6c7a; --amber:#e0a040;
-  --shadow:0 24px 70px rgba(0,0,0,.38);
+  --shadow:0 14px 40px rgba(0,0,0,.28);
 }
 *{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
 html,body{height:100%;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
 body{background-image:radial-gradient(circle at 15% 0%,rgba(36,120,255,.18),transparent 34%),radial-gradient(circle at 92% 85%,rgba(97,183,255,.11),transparent 30%),linear-gradient(180deg,#06101d,#091526)}
 button{font:inherit;cursor:pointer}
-.portal{min-height:100dvh;display:flex;flex-direction:column}
-.topbar{height:70px;display:flex;align-items:center;gap:14px;padding:0 22px;border-bottom:1px solid rgba(255,255,255,.09);background:rgba(5,13,24,.92);backdrop-filter:blur(18px);position:relative;z-index:20}
-.logo{width:42px;height:42px;border-radius:50%;background:#fff;color:#091526;display:grid;place-items:center;font-weight:900;letter-spacing:-.04em;box-shadow:0 0 0 4px rgba(36,120,255,.16);font-size:15px}
-.brand{min-width:0}
+
+/* Keyboard users can jump straight to the tools */
+.skip{position:absolute;left:12px;top:-80px;z-index:60;background:var(--gold);color:#15100a;padding:10px 14px;border-radius:10px;font-weight:800;text-decoration:none}
+.skip:focus{top:12px}
+
+.portal{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+
+/* ---------- Top bar ---------- */
+.topbar{height:70px;display:flex;align-items:center;gap:14px;padding:0 22px;padding-left:max(22px,env(safe-area-inset-left));padding-right:max(22px,env(safe-area-inset-right));border-bottom:1px solid rgba(255,255,255,.09);background:rgba(5,13,24,.92);backdrop-filter:blur(18px);position:relative;z-index:20}
+.logo{width:42px;height:42px;flex:0 0 auto;border-radius:50%;background:#fff;color:#091526;display:grid;place-items:center;font-weight:900;letter-spacing:-.04em;box-shadow:0 0 0 4px rgba(36,120,255,.16);font-size:15px}
+.topbar .brand{min-width:0;flex:1 1 auto;max-width:none}
 .brand b{font-size:17px;display:block;line-height:1.1}
-.brand span{display:block;color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}
-.top-actions{margin-left:auto;display:flex;gap:8px}
-.icon-btn{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--ink);height:40px;padding:0 14px;border-radius:10px}
+.brand > span{display:block;color:var(--muted);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}
+.topbar .brand .sub-lead{display:inline;white-space:normal}
+.top-actions{margin-left:auto;display:flex;gap:8px;flex:0 0 auto}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;text-decoration:none;font-size:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--ink);height:40px;padding:0 14px;border-radius:10px}
 .icon-btn:hover{border-color:var(--cyan);background:rgba(97,183,255,.08)}
+.icon-btn:disabled{opacity:.6;cursor:wait}
+.icon-btn.owner-link{border-color:rgba(244,189,69,.5);color:var(--gold)}
+.icon-btn.owner-link:hover{border-color:var(--gold);background:rgba(244,189,69,.1)}
+.lbl-short{display:none}
 #homeBtn,#reloadBtn{display:none}
+.portal.in-tool #homeBtn,.portal.in-tool #reloadBtn{display:inline-flex}
+
 main{flex:1;min-height:0;position:relative}
-.home{max-width:1180px;margin:0 auto;padding:48px 22px 56px}
+
+/* ---------- Usage notice (shown only when usage collection is on) ----------
+   Sits between the header and the content. On phones it steps aside while a tool is open,
+   because the tool takes the full screen under the header there. */
+.usage-note{flex:0 0 auto;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--muted);font-size:12.5px;line-height:1.5}
+.portal.in-tool .usage-note-in{max-width:none}
+.usage-note-in{max-width:1180px;margin:0 auto;padding:9px 22px;display:flex;gap:9px;align-items:flex-start}
+.usage-note svg{flex:0 0 auto;margin-top:1px;color:var(--cyan)}
+
+/* ---------- Home ---------- */
+.home{max-width:1180px;margin:0 auto;padding:44px 22px 56px;padding-left:max(22px,env(safe-area-inset-left));padding-right:max(22px,env(safe-area-inset-right))}
 .kicker{color:var(--cyan);font-weight:800;font-size:12px;letter-spacing:.17em;text-transform:uppercase}
 h1{font-size:clamp(32px,5.5vw,58px);line-height:.98;letter-spacing:-.055em;margin:12px 0 14px;max-width:860px}
-.lead{color:var(--muted);font-size:16.5px;line-height:1.65;max-width:760px;margin:0 0 22px}
+.lead{color:var(--muted);font-size:16.5px;line-height:1.65;max-width:720px;margin:0 0 22px}
+.demo-notice{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 20px;max-width:760px}.demo-notice strong{color:var(--gold)}
 .hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px}
 .hero-action{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);border-radius:11px;padding:12px 16px;font-weight:800;min-height:46px}
 .hero-action.primary{background:var(--blue);border-color:var(--blue)}
 .hero-action:hover{border-color:var(--cyan);background:rgba(97,183,255,.1)}
 .hero-action.primary:hover{background:#176bea}
-.proof-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 38px;max-width:820px}
+.proof-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 40px;max-width:820px}
 .proof-item{border-left:3px solid var(--cyan);background:rgba(255,255,255,.035);padding:11px 13px;border-radius:0 10px 10px 0}
 .proof-item b{display:block;font-size:18px;color:var(--ink)}
 .proof-item span{display:block;font-size:11px;color:var(--muted);line-height:1.4;margin-top:2px}
-.section{margin-bottom:36px}
+
+.section{margin-bottom:34px}
 .section-title{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:10px}
 .section-title::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.card{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(20,40,67,.96),rgba(10,24,42,.96));border-radius:20px;padding:22px;min-height:240px;display:flex;flex-direction:column;box-shadow:var(--shadow);cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
-.card:hover{transform:translateY(-5px);border-color:rgba(97,183,255,.55)}
-.card:focus-visible,.hero-action:focus-visible,.icon-btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-.card::after{content:"";position:absolute;width:160px;height:160px;border-radius:50%;right:-70px;bottom:-75px;background:var(--glow);filter:blur(2px);opacity:.16}
-.card .num{font-size:11px;letter-spacing:.16em;color:var(--muted);font-weight:800}
-.card .icon{font-size:28px;margin:18px 0 14px}
-.card h2{font-size:21px;letter-spacing:-.025em;margin:0 0 8px}
-.card p{color:var(--muted);font-size:13.5px;line-height:1.55;margin:0 0 18px;flex:1}
-.card .open{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan)}
-.card .open span:last-child{font-size:18px}
-.card.field{--glow:#54c987}.card.field .open{color:var(--green)}
-.card.adult{--glow:#61b7ff}.card.adult .open{color:var(--cyan)}
-.card.da{--glow:#ff6c7a}.card.da .open{color:var(--danger)}
-.card.profiler{--glow:#61b7ff}
-.badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:99px;margin-bottom:8px}
-.badge.bte{background:rgba(84,201,135,.15);color:var(--green);border:1px solid rgba(84,201,135,.35)}
-.badge.drs{background:rgba(255,108,122,.12);color:var(--danger);border:1px solid rgba(255,108,122,.3)}
+.grid-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.grid-4 .card h3{font-size:17.5px}
+
+/* ---------- Tool cards ---------- */
+.card{--glow:#61b7ff;--glow-bg:rgba(97,183,255,.12);--glow-line:rgba(97,183,255,.55);
+  position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr auto;column-gap:10px;
+  grid-template-areas:"ico tags" "title title" "desc desc" "open open";
+  border:1px solid rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(20,40,67,.96),rgba(10,24,42,.96));border-radius:18px;padding:20px;box-shadow:var(--shadow);transition:transform .16s ease,border-color .16s ease}
+.card:hover{transform:translateY(-3px);border-color:var(--glow-line)}
+.card::after{content:"";position:absolute;width:130px;height:130px;border-radius:50%;right:-60px;bottom:-65px;background:var(--glow);filter:blur(2px);opacity:.14;pointer-events:none}
+.card.field{--glow:#54c987;--glow-bg:rgba(84,201,135,.13);--glow-line:rgba(84,201,135,.55)}
+.card.da{--glow:#ff6c7a;--glow-bg:rgba(255,108,122,.13);--glow-line:rgba(255,108,122,.55)}
+.card.quiet{--glow:#9fb0c5;--glow-bg:rgba(159,176,197,.12);--glow-line:rgba(159,176,197,.5)}
+.card .ico{grid-area:ico;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--glow-bg);color:var(--glow);margin-bottom:14px}
+.card .tags{grid-area:tags;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-self:start;padding-top:2px}
+.card h3{grid-area:title;font-size:19px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px}
+.card h3 a{color:inherit;text-decoration:none}
+/* The link is stretched over the whole card, so the full card is one real, focusable link. */
+.card h3 a::after{content:"";position:absolute;inset:0;border-radius:18px;z-index:1}
+.card h3 a:focus-visible{outline:none}
+.card h3 a:focus-visible::after{outline:3px solid var(--gold);outline-offset:-3px}
+.card p{grid-area:desc;color:var(--muted);font-size:13.5px;line-height:1.55;margin:0 0 16px}
+.card .open{grid-area:open;display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--glow)}
+.card .open span:last-child{font-size:18px;letter-spacing:0}
+.badge{display:inline-block;white-space:nowrap;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:rgba(255,255,255,.05);color:var(--muted);border:1px solid rgba(255,255,255,.16)}
+.badge.bte{background:rgba(84,201,135,.15);color:var(--green);border-color:rgba(84,201,135,.35)}
+.badge.drs{background:rgba(255,108,122,.12);color:var(--danger);border-color:rgba(255,108,122,.3)}
+.badge.warn{background:rgba(224,160,64,.13);color:var(--amber);border-color:rgba(224,160,64,.4)}
+.hero-action:focus-visible,.icon-btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
 .security{margin-top:28px;padding:16px 18px;border:1px solid rgba(255,255,255,.08);border-radius:14px;background:rgba(255,255,255,.03);color:var(--muted);font-size:13px;line-height:1.55}
 .security b{color:var(--ink)}
+.footer-note{margin-top:18px;font-size:12px;color:var(--muted);text-align:center;line-height:1.6}
+.footer-note span{display:block;overflow-wrap:anywhere}
+
+/* ---------- Tool viewer ---------- */
 .viewer{display:none;position:absolute;inset:0;background:#fff}
 .viewer.active{display:block}
 iframe{width:100%;height:100%;border:0;background:#fff;display:block}
 .loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--bg);z-index:3;color:var(--muted);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:12px}
 .loading.hide{display:none}
-.footer-note{margin-top:18px;font-size:12px;color:var(--muted);text-align:center}
-@media(max-width:900px){.grid,.grid-2{grid-template-columns:1fr}.card{min-height:200px}.home{padding-top:36px}}
-@media(max-width:760px){.grid,.grid-2{grid-template-columns:1fr}.card{min-height:190px}.topbar{position:sticky;top:0}.home{padding-left:14px;padding-right:14px}.security{font-size:12px}.proof-strip{grid-template-columns:1fr}.hero-action{flex:1 1 230px}}
-@media(max-width:560px){.topbar{height:62px;padding:0 12px}.logo{width:38px;height:38px}.brand b{font-size:14px}.brand span{font-size:9px}.icon-btn{padding:0 11px;height:38px}#reloadBtn{display:none!important}.home{padding:28px 14px 32px}h1{font-size:34px}.lead{font-size:15px}}
+
+/* ---------- Mid-width screens ---------- */
+@media(max-width:1180px){.grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-4 .card h3{font-size:19px}}
+
+/* ---------- Tablet and phone: compact rows, so every tool is a short scroll away ---------- */
+@media(max-width:900px){
+  .home{padding-top:36px}
+  .section{margin-bottom:26px}
+  .grid,.grid-2,.grid-4{grid-template-columns:minmax(0,1fr);gap:10px}
+  .card{grid-template-columns:42px minmax(0,1fr) 16px;grid-template-rows:auto;column-gap:12px;row-gap:4px;
+    grid-template-areas:"ico title open" "ico desc open" "ico tags open";border-radius:16px}
+  .card:hover{transform:none}
+  .card::after{display:none}
+  .card .ico{margin-bottom:0;align-self:start}
+  .card .tags{justify-content:flex-start;padding-top:4px}
+  .card h3,.grid-4 .card h3{font-size:17px;margin:1px 0 0}
+  .card h3 a::after{border-radius:16px}
+  .card p{font-size:13px;line-height:1.5;margin:0}
+  .card .open{align-self:center}
+  .card .open span:first-child{display:none}
+}
+
+/* ---------- Phone ---------- */
+@media(max-width:760px){
+  .topbar{height:62px;position:sticky;top:0}
+  .topbar .brand > span{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;letter-spacing:.08em;font-size:9.5px;line-height:1.25;margin-top:3px}
+  .portal.in-tool .topbar .brand > span{-webkit-line-clamp:1}
+  .portal.in-tool .account{display:none}
+  .portal.in-tool .usage-note{display:none}
+  .lbl-long{display:none}.lbl-short{display:inline}
+  .usage-note-in{padding:9px 12px}
+  .home{padding-top:24px}
+  .home h1{font-size:clamp(27px,8vw,34px)!important;line-height:1.05!important;margin:10px 0 12px}
+  .lead{margin-bottom:18px}
+  .hero-actions{gap:8px;margin-bottom:16px}
+  .hero-action{flex:1 1 230px}
+  .proof-strip{gap:8px;margin-bottom:30px}
+  .proof-item{padding:9px 10px}
+  .proof-item b{font-size:16px}
+  .proof-item span{font-size:10.5px}
+  .security{font-size:12px}
+}
+@media(max-width:560px){
+  .topbar{padding:0 12px}
+  .logo{width:38px;height:38px}
+  .brand b{font-size:14px}
+  .icon-btn{padding:0 11px;height:38px;font-size:13px}
+  #reloadBtn{display:none!important}
+  .lead{font-size:15px}
+  .topbar .brand .sub-lead{display:none}
+}
+@media(max-width:380px){
+  .brand b{font-size:13.5px}
+  .icon-btn{padding:0 9px;font-size:12.5px}
+  .top-actions{gap:5px}
+}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
 </style>
 <link rel="stylesheet" href="mobile.css">
 <script src="js/bil-auth.js"></script>
 </head>
 <body>
-<div class="portal">
+<a class="skip" href="#tools">Skip to tools</a>
+
+<!-- Icon set: one consistent line style on every device -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="i-child" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5a8 8 0 0 1 16 0"/><circle cx="12" cy="11" r="2.4"/><path d="M7.5 20v-1a4.5 4.5 0 0 1 9 0v1"/></g>
+    <g id="i-adult" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1"/><path d="M16 5.2a3 3 0 0 1 0 5.6"/><path d="M17.6 14.3A5.5 5.5 0 0 1 21 19.4v.6"/></g>
+    <g id="i-da" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.2 12 4l8 7.2V20H4z"/><path d="M12 10.5v4"/><path d="M12 17.2h.01"/></g>
+    <g id="i-cases" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8"/><path d="M8 16.5h5"/></g>
+    <g id="i-engine" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3.5l2-6 3.5 12 2.5-8 1.5 2H21"/></g>
+    <g id="i-dashboard" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M6 20v-7"/><path d="M12 20V5"/><path d="M18 20v-10"/></g>
+    <g id="i-guided" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="11.5" rx="1.5"/><path d="M10.5 8v4.5l3.8-2.25z"/><path d="M12 16v4"/><path d="M8.5 20h7"/></g>
+    <g id="i-government" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5.5 10.5V17"/><path d="M10 10.5V17"/><path d="M14 10.5V17"/><path d="M18.5 10.5V17"/><path d="M3 20h18"/></g>
+    <g id="i-brief" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h7.5l4 4V20.5h-11.5z"/><path d="M14 3.5v4h4"/><path d="M9.5 12h5.5"/><path d="M9.5 15.5h5.5"/></g>
+    <g id="i-governance" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5.5c0 4.2 2.9 7.7 7 9 4.1-1.3 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.2 10"/></g>
+    <g id="i-settings" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h8"/><path d="M16 7h4"/><circle cx="14" cy="7" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 17h10"/><path d="M18 17h2"/><circle cx="16" cy="17" r="2"/></g>
+    <g id="i-cloud" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.6a4.45 4.45 0 0 1 .4 8.9z"/></g>
+    <g id="i-info" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.8h.01"/></g>
+  </defs>
+</svg>
+
+<div class="portal" id="portal">
   <header class="topbar">
-    <div class="logo">BIL</div>
+    <div class="logo" aria-hidden="true">BIL</div>
     <div class="brand">
       <b id="pageTitle">BIL Professional Suite</b>
-      <span id="pageSub">Professional Decision Support · Presentation Edition</span>
+      <span id="pageSub"><span class="sub-lead">Professional Decision Support · </span>Presentation Edition</span>
     </div>
     <div class="top-actions">
       <button class="icon-btn" id="homeBtn" type="button">← Home</button>
       <button class="icon-btn" id="reloadBtn" type="button">Reload</button>
+      <a class="icon-btn" id="signInLink" href="/login.html">Sign in</a>
+      <a class="icon-btn owner-link account" id="ownerLink" href="/owner.html" hidden><span class="lbl-long">Owner dashboard</span><span class="lbl-short">Owner</span></a>
+      <button class="icon-btn account" id="signOutBtn" type="button" hidden>Sign out</button>
     </div>
   </header>
 
+  <div class="usage-note" id="usageNote" role="note" hidden>
+    <div class="usage-note-in">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-info"/></svg>
+      <p>BIL records account access, tool openings and AI request counts for service oversight. Case notes and AI content are not included in usage reports.</p>
+    </div>
+  </div>
+
   <main>
-    <section class="home" id="home">
-      <div class="kicker">Behavioural Intelligence Lab</div>
-      <h1>Professional behavioural intelligence for high-stakes decisions.</h1>
-      <p class="lead">Structured observation, safeguarding records, case chronology and calibrated behavioural analysis—built around the Behavioural Table of Elements (BTE), cautious DRS weighting, the Four States and the Five Cs.</p>
-      <div class="hero-actions" aria-label="Recommended starting points">
-        <a class="hero-action" href="account.html" style="text-decoration:none">My account</a>
-        <button class="hero-action primary" type="button" data-tool="guided">Start Guided Demonstration</button>
-        <button class="hero-action" type="button" data-tool="brief">View Executive Product Brief</button>
-        <button class="hero-action" type="button" data-tool="governance">Review Governance &amp; Assurance</button>
-      </div>
-      <div class="proof-strip" aria-label="BIL experience">
-        <div class="proof-item"><b>29 years</b><span>analysing human behaviour</span></div>
-        <div class="proof-item"><b>2,000+</b><span>healthcare professionals trained</span></div>
-        <div class="proof-item"><b>5,000+</b><span>behavioural assessments completed</span></div>
-      </div>
+    <section id="home">
+      <div class="home">
+        <div class="kicker">Behavioural Intelligence Lab</div>
+        <h1>Professional behavioural intelligence for high-stakes decisions.</h1>
+        <p class="lead">Structured observation, safeguarding records, case chronology and calibrated behavioural analysis. Built around the Behavioural Table of Elements (BTE), cautious DRS weighting, the Four States and the Five Cs.</p>
+        <p class="demo-notice"><strong>Training workspace.</strong> Use sample records only. This is not an operational safeguarding record system.</p>
+        <p class="demo-notice">Explore the tools freely. Sign in for AI analysis and account features.</p>
+        <div class="hero-actions" aria-label="Recommended starting points">
+          <a class="hero-action" href="account.html" style="text-decoration:none">My account</a>
+          <button class="hero-action primary" type="button" data-tool="guided">Start Guided Walkthrough</button>
+          <button class="hero-action" type="button" data-tool="brief">View Executive Product Brief</button>
+          <button class="hero-action" type="button" data-tool="governance">Review Governance &amp; Assurance</button>
+        </div>
+        <div class="proof-strip" aria-label="BIL experience">
+          <div class="proof-item"><b>29 years</b><span>analysing human behaviour</span></div>
+          <div class="proof-item"><b>2,000+</b><span>healthcare professionals trained</span></div>
+          <div class="proof-item"><b>5,000+</b><span>behavioural assessments completed</span></div>
+        </div>
 
-      <!-- FIELD SUITE -->
-      <div class="section">
-        <div class="section-title">Field Observation Suite · BTE + DRS</div>
-        <div class="grid">
-          <article class="card field" data-tool="child">
-            <div class="num">01 / CHILD WELFARE</div>
-            <div class="icon">◉</div>
-            <span class="badge bte">BTE · DRS</span>
-            <h2>Child Welfare Log</h2>
-            <p>Baseline, Green/Amber/Red/Blue states, Five Cs gate, BTE tick-boxes, DRS total, disclosures and a structured record for professional review and transfer.</p>
-            <div class="open"><span>Open Child Welfare</span><span>→</span></div>
-          </article>
-          <article class="card adult" data-tool="adult">
-            <div class="num">02 / ADULT SAFEGUARDING</div>
-            <div class="icon">◈</div>
-            <span class="badge bte">BTE · DRS</span>
-            <h2>Adult Safeguarding Log</h2>
-            <p>Structured around Care Act 2014 safeguarding practice in England. Baseline, state changes, BTE behaviours, cautious DRS weighting and the section 42 pathway.</p>
-            <div class="open"><span>Open Adult Safeguarding</span><span>→</span></div>
-          </article>
-          <article class="card da" data-tool="da">
-            <div class="num">03 / DOMESTIC ABUSE</div>
-            <div class="icon">◎</div>
-            <span class="badge bte">BTE · DRS</span>
-            <span class="badge drs">Coercive control</span>
-            <h2>Domestic Abuse Log</h2>
-            <p>Structured around Domestic Abuse Act 2021 practice in England and Wales. Pattern recognition, recovery mapping and a reviewable MARAC-support record.</p>
-            <div class="open"><span>Open Domestic Abuse</span><span>→</span></div>
-          </article>
+        <div class="section">
+          <h2 class="section-title">Daily support &amp; practice</h2>
+          <div class="grid-2">
+            <article class="card field">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-child"/></svg></span>
+              <span class="tags"><span class="badge">Learning · Tools · Review</span></span>
+              <h3><a href="#active" data-tool="active">Active Support in Practice</a></h3>
+              <p>Learn the essentials, plan meaningful participation, use practical paperwork and review autism-friendly environments. Connect behavioural understanding with everyday support.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card adult">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-guided"/></svg></span>
+              <span class="tags"><span class="badge">Foundation pathway</span></span>
+              <h3><a href="#activelearning" data-tool="activelearning">Learn, practise and develop</a></h3>
+              <p>Eight foundation lessons, knowledge checks and observed-practice records, with access to the wider BIL classroom. The amended 2024 course is awaiting addition and review.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+          </div>
+        </div>
+        <div class="section">
+          <h2 class="section-title">Multi-agency domestic abuse safeguarding</h2>
+          <div class="grid-2">
+            <article class="card da">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-da"/></svg></span>
+              <span class="tags"><span class="badge">Sample walkthrough</span></span>
+              <h3><a href="#marac" data-tool="marac">Earlier risk recognition</a></h3>
+              <p>Bring together survivor wishes, each child’s experience, coercive control, post-separation patterns and differing agency accounts. Record a professional response with named actions.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card profiler">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-governance"/></svg></span>
+              <span class="tags"><span class="badge">Evidence required</span></span>
+              <h3><a href="#delivery" data-tool="delivery">Delivery &amp; assurance</a></h3>
+              <p>Plan survivor involvement, confirm delivery roles and available capacity, and record integration, security and testing evidence before any live pilot.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+          </div>
+        </div>
+
+        <!-- FIELD SUITE -->
+        <div class="section" id="tools" tabindex="-1">
+          <h2 class="section-title">Field Observation Suite · BTE + DRS</h2>
+          <div class="grid">
+            <article class="card field">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-child"/></svg></span>
+              <span class="tags"><span class="badge bte">BTE · DRS</span></span>
+              <h3><a href="#child" data-tool="child">Child Welfare Log</a></h3>
+              <p>Baseline, Green/Amber/Red/Blue states, Five Cs gate, BTE tick-boxes, DRS total, disclosures and a structured record for professional review and transfer.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card adult">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-adult"/></svg></span>
+              <span class="tags"><span class="badge bte">BTE · DRS</span></span>
+              <h3><a href="#adult" data-tool="adult">Adult Safeguarding Log</a></h3>
+              <p>Structured around Care Act 2014 safeguarding practice in England. Baseline, state changes, BTE behaviours, cautious DRS weighting and the section 42 pathway.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card da">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-da"/></svg></span>
+              <span class="tags"><span class="badge bte">BTE · DRS</span><span class="badge drs">Coercive control</span></span>
+              <h3><a href="#da" data-tool="da">Domestic Abuse Log</a></h3>
+              <p>Structured around Domestic Abuse Act 2021 practice in England and Wales. Pattern recognition, recovery mapping and a reviewable MARAC-support record.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+          </div>
+        </div>
+
+        <!-- CASEWORK + ANALYSIS -->
+        <div class="section">
+          <h2 class="section-title">Casework and analysis</h2>
+          <div class="grid">
+            <article class="card adult">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-cases"/></svg></span>
+              <span class="tags"><span class="badge">Local-first</span></span>
+              <h3><a href="#cases" data-tool="cases">Case Workspace</a></h3>
+              <p>Create cases, search records, build a chronology, track status and risk, and export structured case data.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card profiler">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-engine"/></svg></span>
+              <h3><a href="#profiler" data-tool="profiler">BIL Behaviour Engine</a></h3>
+              <p>Analyse observations and transcripts through BTE, DRS, Four States, Five Cs, Human Needs and BIL professional standards.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card profiler">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-dashboard"/></svg></span>
+              <span class="tags"><span class="badge">Manager view</span></span>
+              <h3><a href="#dashboard" data-tool="dashboard">Manager Dashboard</a></h3>
+              <p>See case status, high-risk records, overdue reviews, Red events and case mix at a glance.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+          </div>
+        </div>
+
+        <!-- BRIEFINGS + ASSURANCE -->
+        <div class="section">
+          <h2 class="section-title">Briefings and assurance</h2>
+          <div class="grid-4">
+            <article class="card profiler">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-guided"/></svg></span>
+              <span class="tags"><span class="badge">Stakeholder-ready</span></span>
+              <h3><a href="#guided" data-tool="guided">Guided Presentation</a></h3>
+              <p>A structured walkthrough for stakeholder meetings: problem, platform, live workflow, safeguards, pilot and next decision.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card profiler">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-government"/></svg></span>
+              <span class="tags"><span class="badge">Pilot briefing</span></span>
+              <h3><a href="#government" data-tool="government">Government Briefing</a></h3>
+              <p>Executive overview, safeguarded use case, pilot pathway, outcomes and evidence limitations for stakeholder presentations.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card adult">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-brief"/></svg></span>
+              <span class="tags"><span class="badge">One-page proposition</span></span>
+              <h3><a href="#brief" data-tool="brief">Executive Product Brief</a></h3>
+              <p>The value proposition, intended users, current capabilities, pilot offer, outcomes and transparent operational boundary.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card profiler">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-governance"/></svg></span>
+              <span class="tags"><span class="badge">Assurance</span></span>
+              <h3><a href="#governance" data-tool="governance">Governance &amp; Assurance</a></h3>
+              <p>Data handling, professional limitations, accessibility, security roadmap and requirements before operational deployment.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+          </div>
+        </div>
+
+        <!-- SET-UP -->
+        <div class="section">
+          <h2 class="section-title">Set-up</h2>
+          <div class="grid-2">
+            <article class="card quiet">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-settings"/></svg></span>
+              <span class="tags"><span class="badge">Local roles</span></span>
+              <h3><a href="#admin" data-tool="admin">Organisation Settings</a></h3>
+              <p>Configure organisation details, team directory, local roles and the identity shown in the audit trail.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+            <article class="card quiet">
+              <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-cloud"/></svg></span>
+              <span class="tags"><span class="badge warn">Not configured</span></span>
+              <h3><a href="#cloud" data-tool="cloud">Cloud Integration Roadmap</a></h3>
+              <p>Review the optional account and shared-database prototype, together with the controls required before organisational deployment.</p>
+              <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
+            </article>
+          </div>
+        </div>
+
+        <div class="security">
+          <b>Data separation &amp; safety:</b> Field and case records remain in this browser unless you export or use a configured cloud integration. AI analysis is different: text you submit to the Behaviour Engine or case AI tools is sent to the configured AI service through the BIL API. Use sample records only in this training workspace. Handle live safeguarding records in your agency’s approved system under its procedures. BTE and DRS raise questions. They never determine harm.
+        </div>
+        <div class="footer-note">
+          BIL Professional Suite · Version 4.2.3
+          <span id="whoami" hidden></span>
         </div>
       </div>
-
-      <!-- PERFORMANCE + ANALYSIS -->
-      <div class="section">
-        <div class="section-title">Behavioural Analysis</div>
-        <div class="grid-2">
-          
-          <article class="card profiler" data-tool="dashboard"><div class="num">04 / MANAGEMENT</div><div class="icon">▥</div><span class="badge bte">Manager view</span><h2>Manager Dashboard</h2><p>See case status, high-risk records, overdue reviews, Red events and case mix at a glance.</p><div class="open"><span>Open Dashboard</span><span>→</span></div></article>
-          <article class="card profiler" data-tool="government"><div class="num">05 / PRESENTATION</div><div class="icon">◆</div><span class="badge bte">Pilot briefing</span><h2>Government Demonstration</h2><p>Executive overview, safeguarded use case, pilot pathway, outcomes and evidence limitations for stakeholder presentations.</p><div class="open"><span>Open Demonstration</span><span>→</span></div></article>
-          <article class="card profiler" data-tool="governance"><div class="num">06 / GOVERNANCE</div><div class="icon">◇</div><span class="badge bte">Assurance</span><h2>Governance & Assurance</h2><p>Data handling, professional limitations, accessibility, security roadmap and requirements before operational deployment.</p><div class="open"><span>Open Assurance</span><span>→</span></div></article>
-          <article class="card adult" data-tool="cases">
-            <div class="num">07 / CASE WORKSPACE</div>
-            <div class="icon">▦</div>
-            <span class="badge bte">Local-first</span>
-            <h2>Case Workspace</h2>
-            <p>Create cases, search records, build a chronology, track status and risk, and export structured case data.</p>
-            <div class="open"><span>Open Case Workspace</span><span>→</span></div>
-          </article>
-          <article class="card profiler" data-tool="profiler">
-            <div class="num">08 / ANALYSIS</div>
-            <div class="icon">⌁</div>
-            <h2>BIL Behaviour Engine</h2>
-            <p>Analyse observations and transcripts through BTE, DRS, Four States, Five Cs, Human Needs and BIL professional standards.</p>
-            <div class="open"><span>Open Behaviour Engine</span><span>→</span></div>
-          </article>
-        </div>
-      </div>
-
-      <div class="section">
-        <div class="section-title">Presentation & Product</div>
-        <div class="grid-2">
-          <article class="card profiler" data-tool="guided"><div class="num">09 / GUIDED DEMO</div><div class="icon">▶</div><span class="badge bte">Stakeholder-ready</span><h2>Guided Presentation</h2><p>A structured walkthrough for stakeholder meetings: problem, platform, live workflow, safeguards, pilot and next decision.</p><div class="open"><span>Start Guided Demo</span><span>→</span></div></article>
-          <article class="card adult" data-tool="brief"><div class="num">10 / EXECUTIVE BRIEF</div><div class="icon">▤</div><span class="badge bte">One-page proposition</span><h2>Executive Product Brief</h2><p>The value proposition, intended users, current capabilities, pilot offer, outcomes and transparent operational boundary.</p><div class="open"><span>Open Product Brief</span><span>→</span></div></article>
-        <article class="card profiler" data-tool="cloud"><div class="num">11 / INTEGRATION ROADMAP</div><div class="icon">🔐</div><span class="badge bte">Not configured</span><h2>Cloud Integration Roadmap</h2><p>Review the optional account and shared-database prototype, together with the controls required before organisational deployment.</p><div class="open"><span>View Integration Roadmap</span><span>→</span></div></article>
-          <article class="card profiler" data-tool="admin"><div class="num">12 / ADMINISTRATION</div><div class="icon">⚙</div><span class="badge bte">Local roles</span><h2>Organisation Settings</h2><p>Configure organisation details, team directory, local roles and the identity shown in the audit trail.</p><div class="open"><span>Open Settings</span><span>→</span></div></article>
-        </div>
-      </div>
-
-      <div class="security">
-        <b>Data separation &amp; safety:</b> Field and case records remain in this browser unless you export or use a configured cloud integration. AI analysis is different: text you submit to the Behaviour Engine or case AI tools is sent to the configured AI service through the BIL API. Use only fictional, synthetic or appropriately de-identified material in this demonstration build. Transfer any authorised safeguarding record into your agency system the same day, then clear it. BTE and DRS raise questions—they never determine harm.
-      </div>
-      <div class="footer-note">BIL Professional Suite · Version 4.0.4 · Controlled Pilot Build</div>
     </section>
 
     <section class="viewer" id="viewer">
-      <div class="loading" id="loading">Opening tool…</div>
+      <div class="loading" id="loading" role="status">Opening tool…</div>
       <iframe id="toolFrame" title="BIL tool" allow="clipboard-read; clipboard-write; microphone; fullscreen"></iframe>
     </section>
   </main>
 </div>
 
 <script>
-/* ========== BIL Professional Suite v4.0.4 ========== */
-/* Tools are loaded from external files when available, otherwise from embedded base64.
-   For single-file distribution the three field tools are embedded below. */
+/* ========== BIL Professional Suite v4.2.2 ========== */
+/* Thirteen tools live in their own files. The three field tools are embedded below
+   as base64 so they keep working offline. */
 
 const META = {
+  active: ['Active Support in Practice', 'Participation · Choice · The right assistance'],
+  activelearning: ['Active Support Learning', 'Foundations · Behaviour · Practice'],
+  marac: ['MARAC Professional Review', 'Survivor voice · Children · Patterns · Actions'],
+  delivery: ['MARAC Delivery & Assurance', 'Involvement · Capacity · Evidence'],
   child:   ['Child Welfare Observation Log', 'Field · BTE + DRS · Children Act'],
   adult:   ['Adult Safeguarding Observation Log', 'Field · BTE + DRS · Care Act 2014'],
   da:      ['Domestic Abuse Observation Log', 'Field · BTE + DRS · DA Act 2021'],
   dashboard:['Manager Dashboard','Cases · Risk · Review queue'],
-  government:['Government Demonstration','Pilot · Outcomes · Decision support'],
+  government:['Government Briefing','Pilot · Outcomes · Decision support'],
   governance:['Governance & Assurance','Data · Safety · Accessibility'],
-  guided:['Guided Presentation','Stakeholder walkthrough · Live demo'],
+  guided:['Guided Presentation','Stakeholder walkthrough · Live walkthrough'],
   brief:['Executive Product Brief','Value · Pilot · Outcomes'],
   admin:['Organisation Settings','Teams · Roles · Local audit identity'],
   cloud:['Cloud Integration Roadmap','Optional accounts · Shared storage · Assurance'],
@@ -215,9 +437,12 @@ const META = {
   profiler:['BIL Behaviour Engine', 'BTE · DRS · Five Cs · Human Needs']
 };
 
-/* External pages — every card that lives in its own file routes through here.
-   The three field tools (child/adult/da) are embedded as base64 below. */
+/* External pages. Each one runs in its own frame so its JavaScript cannot break the portal shell. */
 const PAGES = {
+  active: 'active-support.html',
+  activelearning: 'active-support.html#learn',
+  marac: 'cases.html?demo=marac',
+  delivery: 'marac-assurance.html',
   cases:      'cases.html',
   dashboard:  'dashboard.html',
   profiler:   'profiler.html',
@@ -228,88 +453,188 @@ const PAGES = {
   cloud:      'cloud.html',
   admin:      'admin.html'
 };
+// Match the most specific route first: several tools share a page but use
+// different query strings or anchors. A plain filename loses that distinction.
+function toolFromFrameUrl(value) {
+  const landed = new URL(value, location.href);
+  if (landed.origin !== location.origin) return null;
+  let selected = null;
+  let specificity = -1;
+  for (const [id, page] of Object.entries(PAGES)) {
+    const target = new URL(page, location.href);
+    if (target.pathname !== landed.pathname) continue;
+    if (target.search && target.search !== landed.search) continue;
+    if (target.hash && target.hash !== landed.hash) continue;
+    const score = Number(Boolean(target.search)) + Number(Boolean(target.hash));
+    if (score > specificity) { selected = id; specificity = score; }
+  }
+  return selected;
+}
+const FIELD_TOOLS = ['child', 'adult', 'da'];
+const HOME_TITLE = 'BIL Professional Suite';
+const HOME_SUB_HTML = document.getElementById('pageSub').innerHTML; // fixed markup from this file, never user input
 
-/* Fallback: we will try to load from files first. If that fails (e.g. file:// or missing),
-   we fall back to the base64 blobs that were generated for the three field tools. */
-let EMBEDDED = {}; // populated after base64 load
+let EMBEDDED = {}; // filled from the base64 blobs below
 
+const portal = document.getElementById('portal');
 const home = document.getElementById('home');
 const viewer = document.getElementById('viewer');
-const frame = document.getElementById('toolFrame');
 const loading = document.getElementById('loading');
 const homeBtn = document.getElementById('homeBtn');
 const reloadBtn = document.getElementById('reloadBtn');
 const pageTitle = document.getElementById('pageTitle');
 const pageSub = document.getElementById('pageSub');
+let frame = document.getElementById('toolFrame');
 let activeTool = null;
+let lastTrigger = null;
+let homeScroll = 0;
 
-function openTool(id){
-  activeTool = id;
-  loading.classList.remove('hide');
-  viewer.classList.add('active');
-  home.style.display = 'none';
-  homeBtn.style.display = 'inline-flex';
-  reloadBtn.style.display = 'inline-flex';
-  pageTitle.textContent = META[id][0];
-  pageSub.textContent = META[id][1];
-  history.replaceState(null,'','#'+id);
+const hasTool = id => Object.prototype.hasOwnProperty.call(META, id);
+const homeUrl = () => location.pathname + location.search;
+function toolFromHash(){
+  let id = location.hash.slice(1);
+  try { id = decodeURIComponent(id); } catch { return null; }
+  return hasTool(id) ? id : null;
+}
+/* The page scrolls inside <body> once mobile.css is loaded, so track both scrollers. */
+const scrollers = () => [document.scrollingElement, document.body].filter(Boolean);
 
-  // Always use embedded content for reliability (works offline & file://)
-  loadEmbedded(id);
+function setHeader(id){
+  pageTitle.textContent = id ? META[id][0] : HOME_TITLE;
+  if (id) pageSub.textContent = META[id][1]; else pageSub.innerHTML = HOME_SUB_HTML;
+  document.title = id ? `${META[id][0]} · ${HOME_TITLE}` : HOME_TITLE;
 }
 
-function loadEmbedded(id){
-  frame.onload = () => loading.classList.add('hide');
-
-  // Pages in their own files — separate so their JavaScript cannot break the portal shell.
-  if (PAGES[id]) {
-    frame.removeAttribute('srcdoc');
-    frame.src = PAGES[id];
-    return;
+/* A fresh frame for every tool. A new frame's first load does not add a browser-history
+   entry, so the Back button stays in step with what the portal is showing. */
+function mountFrame(id){
+  const next = document.createElement('iframe');
+  next.id = 'toolFrame';
+  next.title = id ? META[id][0] : 'BIL tool';
+  next.setAttribute('allow', 'clipboard-read; clipboard-write; microphone; fullscreen');
+  if (id) {
+    next.addEventListener('load', () => {
+      if (next !== frame) return;
+      loading.classList.add('hide');
+      // If a tool moves on to another tool's page (for example Dashboard to Case Workspace), keep the header in step.
+      let landed = null;
+      try { landed = toolFromFrameUrl(next.contentWindow.location.href); } catch { return; }
+      if (landed && landed !== activeTool) {
+        activeTool = landed;
+        setHeader(landed);
+        history.replaceState({ bilTool: landed }, '', '#' + landed);
+      }
+    });
+    if (PAGES[id]) next.src = PAGES[id];
+    else next.srcdoc = EMBEDDED[id] || '<p style="padding:40px;font-family:system-ui">Tool not available.</p>';
   }
+  frame.replaceWith(next);
+  frame = next;
+}
 
-  // Field tools embedded as base64 (work offline / single-file).
-  frame.src = 'about:blank';
-  frame.srcdoc = EMBEDDED[id] || '<p style="padding:40px;font-family:system-ui">Tool not available.</p>';
+function showTool(id){
+  if (FIELD_TOOLS.includes(id)) window.BILAuth?.trackTool?.(id);
+  if (!activeTool) homeScroll = Math.max(...scrollers().map(el => el.scrollTop));
+  activeTool = id;
+  loading.classList.remove('hide');
+  portal.classList.add('in-tool');
+  viewer.classList.add('active');
+  home.hidden = true;
+  setHeader(id);
+  mountFrame(id);
+  scrollers().forEach(el => { el.scrollTop = 0; });
+}
+
+function showHome(){
+  activeTool = null;
+  mountFrame(null);
+  portal.classList.remove('in-tool');
+  viewer.classList.remove('active');
+  home.hidden = false;
+  setHeader(null);
+  scrollers().forEach(el => { el.scrollTop = homeScroll; });
+}
+
+/* Opening a tool adds a history entry, so Back returns to the tool list. */
+function openTool(id, trigger){
+  if (!hasTool(id)) return;
+  if (trigger) lastTrigger = trigger;
+  if (activeTool === id) history.replaceState({ bilTool: id }, '', '#' + id);
+  else history.pushState({ bilTool: id }, '', '#' + id);
+  showTool(id);
+  homeBtn.focus({ preventScroll: true });
 }
 
 function goHome(){
-  activeTool = null;
-  frame.removeAttribute('srcdoc');
-  frame.src = 'about:blank';
-  viewer.classList.remove('active');
-  home.style.display = 'block';
-  homeBtn.style.display = 'none';
-  reloadBtn.style.display = 'none';
-  pageTitle.textContent = 'BIL Professional Suite';
-  pageSub.textContent = 'Professional Decision Support · Presentation Edition';
-  history.replaceState(null,'',location.pathname + location.search);
+  if (!activeTool) return;
+  history.pushState(null, '', homeUrl());
+  showHome();
+  if (lastTrigger && document.contains(lastTrigger)) lastTrigger.focus({ preventScroll: true });
 }
 
-document.querySelectorAll('.card[data-tool]').forEach(card => {
-  card.setAttribute('role', 'link');
-  card.setAttribute('tabindex', '0');
-  card.setAttribute('aria-label', `${card.querySelector('h2')?.textContent || 'Open tool'} — open`);
-  card.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      openTool(card.dataset.tool);
-    }
+/* Back, Forward and typed #links all land here. */
+function syncFromLocation(){
+  const id = toolFromHash();
+  if (id) { if (id !== activeTool) showTool(id); }
+  else if (activeTool) showHome();
+}
+
+document.querySelectorAll('[data-tool]').forEach(el => {
+  el.addEventListener('click', event => {
+    // Leave Ctrl/Cmd/middle-click alone so a tool can open in a new tab.
+    if (el.tagName === 'A' && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button)) return;
+    event.preventDefault();
+    openTool(el.dataset.tool, el);
   });
 });
-document.querySelectorAll('[data-tool]').forEach(card => {
-  card.addEventListener('click', () => openTool(card.dataset.tool));
-});
 homeBtn.addEventListener('click', goHome);
-reloadBtn.addEventListener('click', () => { if (activeTool) openTool(activeTool); });
+reloadBtn.addEventListener('click', () => { if (activeTool) showTool(activeTool); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && activeTool) goHome(); });
-window.addEventListener('message', e => { if (e.data === 'home') goHome(); });
+window.addEventListener('message', e => { if (e.data === 'home' && e.source === frame.contentWindow) goHome(); });
+window.addEventListener('popstate', syncFromLocation);
+window.addEventListener('hashchange', syncFromLocation);
 
-// Deep link
-const initial = location.hash.slice(1);
-if (META[initial]) openTool(initial);
+/* ---------- Account controls ---------- */
+const signInLink = document.getElementById('signInLink');
+signInLink.addEventListener('click', () => { signInLink.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search + location.hash); });
+const ownerLink = document.getElementById('ownerLink');
+const signOutBtn = document.getElementById('signOutBtn');
+const usageNote = document.getElementById('usageNote');
+const whoami = document.getElementById('whoami');
 
-/* Load the three field tools as base64 so the portal works fully offline / single-file */
+function applyAccess(data){
+  // The shared sign-in script adds its own floating owner link and top-of-page notice.
+  // This page shows both in the layout instead, so remove the floating copies.
+  document.querySelectorAll('body > a[href="/owner.html"]').forEach(node => node.remove());
+  const first = document.body.firstElementChild;
+  if (first && first.tagName === 'P' && first.textContent.startsWith('BIL records account access')) first.remove();
+
+  if (!data || data.mode !== 'authenticated') return;
+  signInLink.hidden = true;
+  const email = data.user && typeof data.user.email === 'string' ? data.user.email : '';
+  signOutBtn.hidden = false;
+  if (email) {
+    whoami.textContent = `Signed in as ${email}`;
+    whoami.hidden = false;
+  }
+  if (data.is_owner === true) ownerLink.hidden = false;
+  if (data.usage_enabled === true) usageNote.hidden = false;
+}
+
+signOutBtn.addEventListener('click', async () => {
+  signOutBtn.disabled = true;
+  signOutBtn.textContent = 'Signing out…';
+  try {
+    await window.BILAuth.signOut();
+  } catch {
+    // Say so on the button itself, where the person is looking.
+    signOutBtn.disabled = false;
+    signOutBtn.textContent = 'Try again';
+    signOutBtn.title = 'Could not sign out. Check your connection and try again.';
+  }
+});
+
+if (window.BILAuth) window.BILAuth.init().then(applyAccess).catch(() => {});
 
 /* Fully embedded field tools (single-file offline) */
 const EMBEDDED_B64 = {
@@ -322,12 +647,18 @@ function decodeBase64Utf8(value){
   const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
   return new TextDecoder("utf-8").decode(bytes);
 }
-// Populate EMBEDDED immediately
 EMBEDDED.child = decodeBase64Utf8(EMBEDDED_B64.child);
 EMBEDDED.adult = decodeBase64Utf8(EMBEDDED_B64.adult);
 EMBEDDED.da    = decodeBase64Utf8(EMBEDDED_B64.da);
 
-// tools already loaded
+/* Deep link. Runs after the field tools are decoded, so a refresh inside
+   Child Welfare, Adult Safeguarding or Domestic Abuse reopens the tool. */
+const initial = toolFromHash();
+if (initial) {
+  history.replaceState({ bilTool: initial }, '', '#' + initial);
+  showTool(initial);
+}
+
 if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));}
 </script>
 </body>

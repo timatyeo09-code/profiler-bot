@@ -1,13 +1,89 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "regions": ["lhr1"],
+  "regions": [
+    "lhr1"
+  ],
+  "crons": [
+    {
+      "path": "/api/owner-daily-report",
+      "schedule": "0 6 * * *"
+    }
+  ],
   "functions": {
     "api/profile.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "regions": [
+        "lhr1"
+      ]
     },
     "api/chat.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "regions": [
+        "lhr1"
+      ]
+    },
+    "api/auth-config.js": {
+      "regions": [
+        "lhr1"
+      ]
+    },
+    "api/me.js": {
+      "regions": [
+        "lhr1"
+      ]
+    },
+    "api/owner-daily-report.js": {
+      "regions": [
+        "lhr1"
+      ]
+    },
+    "api/owner-overview.js": {
+      "regions": [
+        "lhr1"
+      ]
+    },
+    "api/redeem-invite.js": {
+      "regions": [
+        "lhr1"
+      ]
+    },
+    "api/usage.js": {
+      "regions": [
+        "lhr1"
+      ]
     }
-  }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ]
 }

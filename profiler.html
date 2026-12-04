@@ -24,6 +24,7 @@ label{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-tran
     <div><div class="eyebrow">Behavioural Intelligence Lab</div><h1>BIL Behaviour Engine</h1><p class="lead">Convert observations, transcripts and case notes into a calibrated professional analysis grounded in BIL methodology—not generic body-language claims.</p></div>
     <button class="btn secondary topbtn" id="portalBtn" type="button">← Portal</button>
   </div>
+  <p id="guestAiNotice" class="notice" style="margin-bottom:16px">AI analysis requires an account. <a href="/login.html?next=%2F%23profiler" target="_top" style="color:var(--cyan)">Sign in to run an analysis</a>.</p>
   <div class="frameworks"><span class="pill">Four States</span><span class="pill">Five Cs</span><span class="pill">BTE</span><span class="pill">DRS</span><span class="pill">Human Needs Map</span><span class="pill">Behaviour Compass</span><span class="pill">Evidence before opinion</span></div>
   <div class="grid">
     <section class="card">
@@ -31,7 +32,7 @@ label{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-tran
       <div class="field"><label for="subject">Subject / reference</label><input id="subject" placeholder="Use initials or a non-identifying reference"></div>
       <div class="field"><label for="content">Observable material</label><textarea id="content" placeholder="Paste observations, transcript or case notes. Separate what was seen/heard from your interpretation where possible. Avoid unnecessary personal identifiers."></textarea></div>
       <div class="field"><label for="goal">Decision or outcome required</label><textarea class="short" id="goal" placeholder="For example: What should be tested next? How should the practitioner communicate? What remains uncertain?"></textarea></div>
-      <label class="consent" for="dataConfirm"><input id="dataConfirm" type="checkbox">I confirm this material is fictional, synthetic or appropriately de-identified and understand it will be sent to the configured AI service for analysis.</label>
+      <label class="consent" for="dataConfirm"><input id="dataConfirm" type="checkbox">I confirm this material is synthetic or appropriately de-identified and understand it will be sent to the configured AI service for analysis.</label>
       <div class="actions"><button class="btn" id="runBtn" type="button">Run BIL analysis</button><button class="btn secondary" id="clearBtn" type="button">Clear</button></div>
       <div id="status" class="status" aria-live="polite"></div>
       <div class="notice"><b>Professional safeguard:</b> The engine supports structured observation and hypothesis generation. It does not diagnose, prove deception, establish abuse or replace statutory procedures, evidence, supervision or qualified professional judgement.</div>
@@ -45,11 +46,12 @@ label{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-tran
 </main>
 <script>
 const $=id=>document.getElementById(id);
+BILAuth.init().then(data => { if (data?.mode === 'authenticated') $('guestAiNotice').hidden = true; });
 function setBusy(on,msg=''){ $('runBtn').disabled=on; $('runBtn').textContent=on?'Analysing…':'Run BIL analysis'; $('status').textContent=msg; $('status').className='status'; }
 async function runProfile(){
   const content=$('content').value.trim();
   if(!content){$('status').textContent='Please add observable material first.';$('status').className='status err';return;}
-  if(!$('dataConfirm').checked){$('status').textContent='Please confirm the material is suitable for this demonstration AI service.';$('status').className='status err';$('dataConfirm').focus();return;}
+  if(!$('dataConfirm').checked){$('status').textContent='Please confirm the material is suitable for this AI service.';$('status').className='status err';$('dataConfirm').focus();return;}
   setBusy(true,'Submitting to the configured AI service and applying BIL frameworks…'); $('output').className='output'; $('output').textContent='Analysing baseline, change, context and clusters…'; $('meta').textContent='';
   const payload={mode:$('mode').value,context:$('context').value,subject:$('subject').value.trim(),content,goal:$('goal').value.trim()};
   try{
@@ -61,8 +63,8 @@ async function runProfile(){
       if(r.status===401&&attempt===0){
         const data=await r.json().catch(()=>({}));
         if(BILAuth.state.enabled)throw new Error(data.error||'Your secure session has expired. Sign in again.');
-        const entered=prompt(data.error||'Enter your BIL demonstration access code:');
-        if(!entered)throw new Error('An access code is required for AI analysis. Contact BIL for demonstration access.');
+        const entered=prompt(data.error||'Enter your BIL controlled access code:');
+        if(!entered)throw new Error('An access code is required for AI analysis. Contact BIL for controlled access.');
         localStorage.setItem('bil-access-code',entered.trim());attempt++;continue;
       }
       break;
