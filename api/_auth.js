@@ -91,11 +91,15 @@ export async function requireEngineAccess(req, res) {
   if (access.mode === 'legacy') {
     const supplied = String(req.body?.accessCode || '').trim();
     const expected = String(process.env.BIL_DEMO_CODE || '').trim();
+    if (!expected) {
+      res.status(503).json({error: 'AI access is not configured. Set up individual accounts or a controlled controlled access code.'});
+      return null;
+    }
     const suppliedHash = crypto.createHash('sha256').update(supplied).digest();
     const expectedHash = crypto.createHash('sha256').update(expected).digest();
     if (expected && !crypto.timingSafeEqual(suppliedHash, expectedHash)) {
       res.status(401).json({
-        error: 'This demonstration requires an access code for AI analysis. Enter the code from your BIL invitation.'
+        error: 'This tool requires an access code for AI analysis. Enter the code from your BIL invitation.'
       });
       return null;
     }
@@ -112,7 +116,7 @@ export async function requireEngineAccess(req, res) {
 
 export function demoWatermark(text, tier) {
   if (tier !== 'demo') return text;
-  return `DEMONSTRATION OUTPUT — NOT FOR OPERATIONAL OR CASE-RECORD USE\n\n${text}`;
+  return `READ-ONLY ACCOUNT OUTPUT — NOT FOR OPERATIONAL OR CASE-RECORD USE\n\n${text}`;
 }
 
 export function hashInviteCode(code) {
