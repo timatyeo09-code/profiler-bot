@@ -68,7 +68,7 @@ test('capacity, assurance and test results cannot claim completion without evide
 });
 test('case workspace preserves MARAC content in reports and removes computed certainty',()=>{
   const html=fs.readFileSync(new URL('../cases.html',import.meta.url),'utf8');
-  const inline=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).find(s=>s.includes("const KEY='bil-cases-v2'"));
+  const inline=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map(m=>m[1]).find(s=>s.includes("const KEY='bil-cases-v2'"));
   assert.ok(inline);new vm.Script(inline);
   const els=new Map();const el=id=>{if(!els.has(id))els.set(id,{value:'',innerHTML:'',style:{}});return els.get(id);};
   const context=vm.createContext({BILMarac:M,localStorage:{getItem:()=>null},document:{getElementById:el,querySelectorAll:()=>[]},window:{},location:{hash:'',search:''},URLSearchParams,console});
