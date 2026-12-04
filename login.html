@@ -80,7 +80,7 @@
     const status=(text,kind='')=>{$('status').textContent=text;$('status').className=`status ${kind}`};
     async function start(){
       const result=await BILAuth.init({requireAuth:false});
-      if(result.mode==='legacy'){status('Individual accounts are not activated yet. The existing controlled demo remains available.','err');return}
+      if(result.mode==='legacy'){status('Individual accounts are not activated yet. The existing controlled workspace remains available.','err');return}
       if(BILAuth.state.session){status('Signed in. Opening the suite…','ok');setTimeout(()=>location.replace(next),350)}
       else status('Enter your account details or request a secure email link.');
     }
