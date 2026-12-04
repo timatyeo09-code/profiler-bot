@@ -1,3 +1,8 @@
+MARAC EVALUATION UPDATE v4.1
+See docs/MARAC_DELIVERY.md for changes, data flows, tests and remaining approval gates.
+Run npm test for the automated checks. The new MARAC scenario uses fictional data in memory.
+AI calls now fail closed when neither individual authentication nor BIL_DEMO_CODE is configured.
+
 BIL PROFESSIONAL SUITE v4.0.4 - CONTROLLED PILOT BUILD
 
 SECURE ACCOUNT UPGRADE (PHASE 1)

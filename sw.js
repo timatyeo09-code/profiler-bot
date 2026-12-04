@@ -1,5 +1,5 @@
-const CACHE='bil-v4.0.4-pilot';
-const ASSETS=['/','/index.html','/cases.html','/dashboard.html','/profiler.html','/government-demo.html','/governance.html','/guided-demo.html','/product-brief.html','/cloud.html','/admin.html','/mobile.css','/config.js','/js/bil-cloud.js','/manifest.webmanifest','/icon.svg'];
+const CACHE='bil-v4.2.3-wording-20261204';
+const ASSETS=['/active-support.html','/active-support.css','/js/active-content.js','/js/active-core.js','/js/active-checklist.js','/js/active-support.js','/','/index.html','/cases.html','/marac-assurance.html','/marac.css','/js/bil-marac.js','/js/bil-marac-assurance.js','/dashboard.html','/profiler.html','/government-demo.html','/governance.html','/guided-demo.html','/product-brief.html','/cloud.html','/admin.html','/mobile.css','/config.js','/js/bil-cloud.js','/manifest.webmanifest','/icon.svg'];
 const STATIC=/\.(css|js|svg|png|webmanifest)$/;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

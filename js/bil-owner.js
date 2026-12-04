@@ -1,6 +1,6 @@
 (()=>{
  const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const names={suite:'Suite',child:'Child welfare',adult:'Adult safeguarding',da:'Domestic abuse',cases:'Case workspace',dashboard:'Manager dashboard',profiler:'Behaviour Engine',government:'Government demo',governance:'Governance',guided:'Guided demo',brief:'Product brief',cloud:'Cloud roadmap',admin:'Settings',owner:'Owner dashboard'};
+ const names={suite:'Suite',child:'Child welfare',adult:'Adult safeguarding',da:'Domestic abuse',cases:'Case workspace',dashboard:'Manager dashboard',profiler:'Behaviour Engine',government:'Government briefing',governance:'Governance',guided:'Guided walkthrough',brief:'Product brief',cloud:'Cloud roadmap',admin:'Settings',owner:'Owner dashboard'};
  const actions={access_checked:'Account access checked',tool_opened:'Tool opened',analysis_requested:'AI analysis requested'};
  let data=null,loading=false;
  const stamp=x=>x?new Date(x).toLocaleString('en-GB',{timeZone:'UTC'})+' UTC':'Not recorded';
