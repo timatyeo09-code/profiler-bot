@@ -168,6 +168,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
           <article class="card profiler" data-tool="dashboard"><div class="num">04 / MANAGEMENT</div><div class="icon">▥</div><span class="badge bte">Manager view</span><h2>Manager Dashboard</h2><p>See case status, high-risk records, overdue reviews, Red events and case mix at a glance.</p><div class="open"><span>Open Dashboard</span><span>→</span></div></article>
           <article class="card profiler" data-tool="government"><div class="num">05 / PRESENTATION</div><div class="icon">◆</div><span class="badge bte">Pilot briefing</span><h2>Government Briefing</h2><p>Executive overview, safeguarded use case, pilot pathway, outcomes and evidence limitations for stakeholder presentations.</p><div class="open"><span>Open Briefing</span><span>→</span></div></article>
           <article class="card profiler" data-tool="governance"><div class="num">06 / GOVERNANCE</div><div class="icon">◇</div><span class="badge bte">Assurance</span><h2>Governance & Assurance</h2><p>Data handling, professional limitations, accessibility, security roadmap and requirements before operational deployment.</p><div class="open"><span>Open Assurance</span><span>→</span></div></article>
+          <article class="card profiler" data-tool="continuity"><div class="num">SERVICE CONTINUITY</div><div class="icon" aria-hidden="true">↺</div><span class="badge bte">24/7 incident contacts</span><h2>Backup &amp; Incident Support</h2><p>Confirmed backup and recovery targets, Timothy and Emma’s contact details, restoration testing and the outage recording procedure.</p><div class="open"><span>Open Support &amp; Recovery</span><span aria-hidden="true">→</span></div></article>
           <article class="card adult" data-tool="cases">
             <div class="num">07 / CASE WORKSPACE</div>
             <div class="icon">▦</div>
@@ -225,6 +226,7 @@ const META = {
   dashboard:['Manager Dashboard','Cases · Risk · Review queue'],
   government:['Government Briefing','Pilot · Outcomes · Decision support'],
   governance:['Governance & Assurance','Data · Safety · Accessibility'],
+  continuity:['Backup & Incident Support','Recovery targets · 24/7 contacts · Outage procedure'],
   guided:['Guided Presentation','Stakeholder walkthrough · Live walkthrough'],
   brief:['Executive Product Brief','Value · Pilot · Outcomes'],
   admin:['Organisation Settings','Teams · Roles · Local audit identity'],
@@ -245,6 +247,7 @@ const PAGES = {
   profiler:   'profiler.html',
   government: 'government-demo.html',
   governance: 'governance.html',
+  continuity: 'continuity.html',
   guided:     'guided-demo.html',
   brief:      'product-brief.html',
   cloud:      'cloud.html',
@@ -355,3 +358,4 @@ if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.se
 </script>
 </body>
 </html>
+
