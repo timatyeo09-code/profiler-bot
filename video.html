@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<title>Video analysis &amp; training · BIL Behaviour Engine</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/video.css">
+<script src="/js/bil-auth.js?v=43"></script>
+<script type="module" src="/js/video.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <a href="profiler.html" class="back">← Behaviour Engine</a>
+      <h1>Video analysis</h1>
+    </div>
+    <nav aria-label="Practice mode">
+      <a id="reviewMode" href="video.html">Review</a>
+      <a id="trainingMode" href="video.html?mode=training">Training mode</a>
+    </nav>
+  </header>
+  <p id="intro" class="lead"></p>
+  <p id="accessHint" hidden>Local practice is open. <a id="signin" target="_top">Sign in before starting</a> to add AI feedback. Signing in reloads the page.</p>
+  <div id="workspace">
+    <section class="panel" aria-labelledby="source">
+      <div class="line">
+        <h2 id="source">Sam <small>Timed transcript · 45s</small></h2>
+        <div class="tools">
+          <button type="button" id="sample" hidden>Use Sam</button>
+          <button type="button" id="choose" class="accent">Choose video</button>
+          <input type="file" accept="video/mp4,video/webm,video/quicktime,.m4v" id="file" hidden>
+        </div>
+      </div>
+      <p class="fine">Use a fictional role-play you have permission to review. MP4, WebM or MOV from 1 second to 3 minutes, up to 90 MB. Playback depends on your browser. Avoid personal or case details.</p>
+      <p class="error" role="status" id="fileStatus"></p>
+      <div class="stage" id="stage">
+        <canvas id="sam" width="960" height="540" aria-label="Silent fictional Sam exercise. Transcript available below."></canvas>
+        <video id="clip" playsinline preload="auto" hidden aria-label="Your practice video"></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+      </div>
+      <div id="rail">
+        <canvas id="wave" width="960" height="68" aria-hidden="true"></canvas>
+        <div id="ticks" aria-hidden="true"></div>
+        <input type="range" min="0" max="45" step=".01" value="0" id="seek" aria-label="Seek through clip">
+      </div>
+      <div id="transport">
+        <button id="play" aria-label="Play" class="play">▶</button>
+        <span class="time"><b id="now">00:00.0</b> / <span id="length">00:45</span></span>
+        <button id="prev" aria-label="Back one second">−1s</button>
+        <button id="forward" aria-label="Forward one second">+1s</button>
+        <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+        <button id="mute" hidden>Mute</button>
+      </div>
+      <details id="transcript"><summary>Read the Sam transcript</summary><div id="scriptText"></div></details>
+      <p class="sr-only" id="spoken" aria-live="polite"></p>
+      <div id="tracking" hidden>
+        <button id="track" aria-pressed="false">Show facial landmarks</button>
+        <p class="fine" id="faceStatus" role="status">Optional on-device model from Google and jsDelivr. Use one face in a continuous shot. No identity or emotion scoring.</p>
+        <p class="fine" id="reading"></p>
+      </div>
+      <div class="line divided"><h2>Timeline</h2><span class="label" id="count"></span></div>
+      <p class="fine" id="empty">Pause at a change and add a timed note. Select a time to replay it.</p>
+      <ol id="timeline"></ol>
+    </section>
+    <section class="panel" aria-labelledby="task">
+      <div class="line"><h2 id="task">Your observations</h2><button id="clear">Start again</button></div>
+      <form id="entry">
+        <div class="line divided"><label for="kind">Mark this moment</label><span class="label" id="markTime">00:00.0</span></div>
+        <select id="kind">
+          <option value="observation">Observation</option><option value="baseline">Baseline reference</option>
+          <option value="question">Question ends</option><option value="reply">Reply starts</option>
+          <optgroup label="BTE · optional tags" id="bte"></optgroup>
+        </select>
+        <label for="note" id="noteLabel">What did you see or hear?</label>
+        <textarea id="note" rows="2" maxlength="300" placeholder="Describe the action or quote the exact words." required></textarea>
+        <div class="line"><button type="submit" class="accent" id="add">+ Add to timeline</button><span class="fine" id="progress"></span></div>
+        <p class="error" id="noteError" role="status"></p>
+      </form>
+      <details class="guide">
+        <summary>How to mark a question and a reply</summary>
+        <p>Pause when a question ends. Choose “Question ends”, type the words and add the mark. Move to the start of the reply and add “Reply starts”. The interval comes from your marks. Sam’s question times are supplied.</p>
+        <p>Mark a point as a baseline to compare later observations with the next five seconds of that clip. You can tag an action from the Behavioural Table of Elements (BTE) without assigning a meaning.</p>
+      </details>
+      <div id="attempt" hidden>
+        <label for="assumption">What might you be assuming?</label>
+        <textarea id="assumption" rows="2" maxlength="400" placeholder="What could you have read into it?"></textarea>
+        <label for="firstQuestion">Your first neutral question</label>
+        <textarea id="firstQuestion" rows="2" maxlength="400" placeholder="What would you ask next?"></textarea>
+        <button class="primary wide" id="lock">Save first attempt &amp; compare</button>
+        <p id="lockError" class="error" role="status"></p>
+      </div>
+      <div id="reviewTools" hidden>
+        <p id="locked" class="fine" hidden>Your first attempt is fixed for this round. It stays on this device.</p>
+        <details class="guide" id="frameworks"><summary>BIL prompts for your next question</summary>
+          <p><strong>Six-Minute X-Ray</strong> · Which words changed when the topic shifted? Quote the words before interpreting them.</p>
+          <p><strong>Needs, values and decisions</strong> · Separate what the speaker asks for, what they say matters and how they describe choosing. Which part is missing?</p>
+          <p><strong>Six-Axis</strong> · Choose one area to review in your own approach. Consider focus, expectancy, connection, suggestibility, openness or compliance. Can the person comfortably correct you or disagree?</p>
+        </details>
+        <div class="divided">
+          <h2>Compare your read</h2>
+          <p class="fine">Replay the source against the review below. Sampled images can miss a change or take it out of context.</p>
+          <button class="primary wide" id="prepare">Preview frames for AI review</button>
+          <p id="account" class="fine"></p>
+          <p id="preparing" role="status"></p>
+          <a href="#findings" class="jump" id="jump">See local review ↓</a>
+        </div>
+      </div>
+    </section>
+  </div>
+  <section class="panel below" id="approval" hidden>
+    <div class="line"><h2>Check what will be sent</h2><button id="closePreview">Close preview</button></div>
+    <p>Untick any frames you want to exclude. Select at least two. The full clip, audio and face landmarks stay on this device.</p>
+    <div id="stills"></div>
+    <label for="context">Text to send with the selected stills</label>
+    <textarea id="context" rows="5" maxlength="6000"></textarea>
+    <label class="check"><input type="checkbox" id="consent">I confirm this is fictional practice material. I have permission to send these stills and this text to Anthropic through BIL for AI review.</label>
+    <div class="tools"><button class="primary" id="send" disabled>Generate AI review</button><button id="cancel" hidden>Cancel request</button></div>
+    <p id="requestStatus" role="status"></p>
+  </section>
+  <section class="panel below" id="findings" tabindex="-1" hidden>
+    <div class="line"><h2>Practice review</h2><span class="label" id="origin">On device</span></div>
+    <div class="columns">
+      <div>
+        <h3 id="myHeading">Your timeline</h3>
+        <div id="myRead" class="prose"></div>
+        <h3>Timing &amp; clusters</h3>
+        <div id="signals"></div>
+        <p class="fine">A quiet gap is an estimate of low volume. Clusters group different observations within four seconds. Replay the clip to check what happened together.</p>
+      </div>
+      <div>
+        <h3 id="otherHeading">Points to check</h3>
+        <div id="otherRead" class="prose"></div>
+        <details id="worked" hidden><summary>Sam’s worked example</summary><div class="prose" id="workedText"></div></details>
+        <label for="revised">Your improved question</label>
+        <textarea id="revised" rows="2" maxlength="500" placeholder="What would you ask now?"></textarea>
+        <label for="why">What did you change and why?</label>
+        <textarea id="why" rows="2" maxlength="600" placeholder="Identify a claim you checked against the clip."></textarea>
+      </div>
+    </div>
+    <div class="line divided"><div class="tools"><button id="download" class="accent">Download report</button><button id="copy">Copy text</button><button id="print">Print / PDF</button></div><span class="fine" role="status" id="saved"></span></div>
+  </section>
+  <footer>Fictional practice only. A pause or facial movement cannot establish honesty, feelings, intent or risk. Your notes last for this session. Download a report before leaving.</footer>
+</main>
+<article id="printout"></article>
+</body></html>
