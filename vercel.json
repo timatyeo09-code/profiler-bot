@@ -11,6 +11,10 @@
     }
   ],
   "functions": {
+    "api/video-review.js": {
+      "maxDuration": 60,
+      "regions": ["lhr1"]
+    },
     "api/profile.js": {
       "maxDuration": 60,
       "regions": [

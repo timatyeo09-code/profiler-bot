@@ -237,6 +237,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
         <div class="hero-actions" aria-label="Recommended starting points">
           <a class="hero-action" href="account.html" style="text-decoration:none">My account</a>
           <button class="hero-action primary" type="button" data-tool="guided">Start Guided Walkthrough</button>
+          <a class="hero-action" style="text-decoration:none" href="#training" data-tool="training">Video analysis &amp; training</a>
           <button class="hero-action" type="button" data-tool="brief">View Executive Product Brief</button>
           <button class="hero-action" type="button" data-tool="governance">Review Governance &amp; Assurance</button>
         </div>
@@ -327,7 +328,7 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
             <article class="card profiler">
               <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-engine"/></svg></span>
               <h3><a href="#profiler" data-tool="profiler">BIL Behaviour Engine</a></h3>
-              <p>Analyse observations and transcripts through BTE, DRS, Four States, Five Cs, Human Needs and BIL professional standards.</p>
+              <p>Review video, practise with Sam or analyse notes and transcripts using the BIL frameworks.</p>
               <div class="open" aria-hidden="true"><span>Open</span><span>→</span></div>
             </article>
             <article class="card profiler">
@@ -397,10 +398,10 @@ iframe{width:100%;height:100%;border:0;background:#fff;display:block}
         </div>
 
         <div class="security">
-          <b>Data separation &amp; safety:</b> Field and case records remain in this browser unless you export or use a configured cloud integration. AI analysis is different: text you submit to the Behaviour Engine or case AI tools is sent to the configured AI service through the BIL API. Use sample records only in this training workspace. Handle live safeguarding records in your agency’s approved system under its procedures. BTE and DRS raise questions. They never determine harm.
+          <b>Data separation &amp; safety:</b> Field and case records remain in this browser unless you export or use a configured cloud integration. AI analysis is different: text you submit to the Behaviour Engine or case AI tools is sent to the configured AI service through the BIL API. Video review sends only the stills and context you approve for AI. Use sample records only in this training workspace. Handle live safeguarding records in your agency’s approved system under its procedures. BTE and DRS raise questions. They never determine harm.
         </div>
         <div class="footer-note">
-          BIL Professional Suite · Version 4.2.3
+          BIL Professional Suite · Version 4.3
           <span id="whoami" hidden></span>
         </div>
       </div>
@@ -434,6 +435,8 @@ const META = {
   admin:['Organisation Settings','Teams · Roles · Local audit identity'],
   cloud:['Cloud Integration Roadmap','Optional accounts · Shared storage · Assurance'],
   cases:   ['Case Workspace', 'Cases · Chronology · Local records'],
+  video:['Video analysis', 'BIL Behaviour Engine · Review'],
+  training:['Video training', 'BIL Behaviour Engine · Practice'],
   profiler:['BIL Behaviour Engine', 'BTE · DRS · Five Cs · Human Needs']
 };
 
@@ -445,6 +448,8 @@ const PAGES = {
   delivery: 'marac-assurance.html',
   cases:      'cases.html',
   dashboard:  'dashboard.html',
+  video:      'video.html',
+  training:   'video.html?mode=training',
   profiler:   'profiler.html',
   government: 'government-demo.html',
   governance: 'governance.html',

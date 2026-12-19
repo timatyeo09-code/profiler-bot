@@ -3,7 +3,7 @@
   // Public browsing never grants access to account data or the AI APIs.
   const publicPaths = new Set([
     '/', '/index.html', '/active-support.html', '/cases.html', '/dashboard.html',
-    '/profiler.html', '/government-demo.html', '/governance.html', '/guided-demo.html',
+    '/profiler.html', '/video.html', '/government-demo.html', '/governance.html', '/guided-demo.html',
     '/product-brief.html', '/cloud.html', '/admin.html', '/marac-assurance.html'
   ]);
   const publicPage = publicPaths.has(location.pathname);
@@ -126,7 +126,7 @@
     init().then(() => {
       document.documentElement.style.visibility = '';
       // Embedded field tools are counted by the portal shell; external pages count themselves.
-      const modules={'/':'suite','/index.html':'suite','/cases.html':'cases','/dashboard.html':'dashboard','/profiler.html':'profiler','/government-demo.html':'government','/governance.html':'governance','/guided-demo.html':'guided','/product-brief.html':'brief','/cloud.html':'cloud','/admin.html':'admin','/owner.html':'owner'};
+      const modules={'/':'suite','/index.html':'suite','/cases.html':'cases','/dashboard.html':'dashboard','/profiler.html':'profiler','/video.html':'profiler','/government-demo.html':'government','/governance.html':'governance','/guided-demo.html':'guided','/product-brief.html':'brief','/cloud.html':'cloud','/admin.html':'admin','/owner.html':'owner'};
       if(modules[location.pathname])trackTool(modules[location.pathname]);
     }).catch(error => {
       document.documentElement.style.visibility = '';
