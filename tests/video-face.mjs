@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {faceRatios, containRect, startFaceTracking} from '../js/video-face.js';
+import {faceRatios, containRect, startFaceTracking, graphicsAvailable} from '../js/video-face.js';
 
 function landmarks(width, height) {
   const face = [];
@@ -66,7 +66,7 @@ test('Unavailable model leaves the page usable and never sends member data', asy
     }
   });
   let clears = 0;
-  const canvas = {getContext:() => ({clearRect(){ clears++; }})};
+  const canvas = {getContext:type => type === '2d' ? {clearRect(){ clears++; }} : {getExtension:() => null}};
   globalThis.document = {createElement:() => canvas};
   globalThis.cancelAnimationFrame = () => {};
   const get = t.mock.method(globalThis, 'fetch', async () => ({ok:false}));
@@ -81,4 +81,125 @@ test('Unavailable model leaves the page usable and never sends member data', asy
   assert.equal(options.body, undefined);
   assert.equal(clears,1);
   assert.match(messages.at(-1),/unavailable/);
+});
+
+test('Optional head offset is image-scaled, signed and omitted when unavailable', () => {
+  for (const [width,height] of [[640,360],[360,640]]) {
+    const face = landmarks(width,height);
+    face[1] = {x:120/width,y:100/height};
+    const ratios = faceRatios([face],width,height);
+    assert.ok(Math.abs(ratios.headTurn - 0.25) < 1e-9);
+    assert.ok(Math.abs(faceRatios([face],width*2,height*2).headTurn - 0.25) < 1e-9);
+    face[1] = {x:80/width,y:100/height};
+    assert.ok(Math.abs(faceRatios([face],width,height).headTurn + 0.25) < 1e-9);
+    face[1].x = NaN;
+    assert.equal(faceRatios([face],width,height).headTurn,undefined);
+  }
+});
+
+function trackingFixture(t) {
+  const names = ['document','window','ResizeObserver','requestAnimationFrame','cancelAnimationFrame','__testFaceModel'];
+  const previous = Object.fromEntries(names.map(n => [n,globalThis[n]]));
+  t.after(() => {
+    for (const [name,value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[name]; else globalThis[name] = value;
+    }
+  });
+  const queue = new Map();
+  let id = 0, faces = [], closes = 0, error = false;
+  const context = Object.fromEntries(['clearRect','drawImage','beginPath','moveTo','lineTo','stroke','arc','fill'].map(k => [k,() => {}]));
+  const makeCanvas = () => ({width:320,height:180,clientWidth:320,clientHeight:180,
+    getContext:type => type === '2d' ? context : {getExtension:() => null}});
+  globalThis.document = {createElement:makeCanvas};
+  globalThis.window = {devicePixelRatio:1,ResizeObserver:class {observe() {} disconnect() {}}};
+  globalThis.ResizeObserver = globalThis.window.ResizeObserver;
+  globalThis.requestAnimationFrame = fn => {queue.set(++id,fn); return id;};
+  globalThis.cancelAnimationFrame = i => queue.delete(i);
+  globalThis.__testFaceModel = {detect() {if (error) throw Error('frame'); return {faceLandmarks:faces};}, close() {closes++;}};
+  const module = 'export const FilesetResolver={forVisionTasks:async()=>({wasmLoaderPath:"https://example.test/vision_wasm_internal.js",wasmBinaryPath:"https://example.test/vision_wasm_internal.wasm"})};export const FaceLandmarker={createFromOptions:async()=>globalThis.__testFaceModel};';
+  t.mock.method(URL,'createObjectURL',blob => blob.type === 'text/javascript' ? 'data:text/javascript,' + encodeURIComponent(module) : 'blob:test');
+  t.mock.method(URL,'revokeObjectURL',() => {});
+  t.mock.method(globalThis,'fetch',async () => ({ok:true,arrayBuffer:async () => new ArrayBuffer(8)}));
+  const video = Object.assign(new EventTarget(),{currentTime:0,videoWidth:320,videoHeight:180,readyState:2,paused:false,ended:false,seeking:false});
+  const face = Array.from({length:478},() => ({x:0.5,y:0.5}));
+  landmarks(320,180).forEach((p,i) => {face[i] = p;});
+  return {
+    video, canvas:makeCanvas(), face, closes:() => closes,
+    fail() {error = true;},
+    tick(time,nextFaces) {
+      video.currentTime = time; faces = nextFaces;
+      const entry = queue.entries().next().value;
+      assert.ok(entry,'a frame was scheduled');
+      queue.delete(entry[0]); entry[1](time * 1000 + 1000);
+    }
+  };
+}
+
+test('Invalid sample delivery is opt-in, valid callbacks keep the legacy ratios and raw points stay local', async t => {
+  const f = trackingFixture(t);
+  const samples = [];
+  let tracking = await startFaceTracking(f.video,f.canvas,{onSample:s => samples.push(s)});
+  f.tick(0,[]);
+  f.tick(0.125,[f.face,f.face]);
+  assert.equal(samples.length,0);
+  f.tick(0.25,[f.face]);
+  assert.equal(samples.length,1);
+  assert.equal(samples[0].valid,true);
+  assert.ok(Math.abs(samples[0].mouth - 0.2) < 1e-9);
+  assert.ok(Math.abs(samples[0].eyes - 0.2) < 1e-9);
+  assert.equal(samples[0].faceLandmarks,undefined);
+  tracking.stop();
+  samples.length = 0;
+  tracking = await startFaceTracking(f.video,f.canvas,{includeInvalid:true,onSample:s => samples.push(s)});
+  f.tick(0.375,[]);
+  f.tick(0.5,[f.face,f.face]);
+  f.tick(0.625,[[]]);
+  assert.deepEqual(samples.map(s => [s.valid,s.reason]),[[false,'no-face'],[false,'multiple-faces'],[false,'unclear-face']]);
+  assert.ok(samples.every(s => !('mouth' in s) && !('eyes' in s)));
+  f.video.dispatchEvent(new Event('seeking'));
+  assert.equal(samples.at(-1).reason,'seek');
+  f.video.dispatchEvent(new Event('emptied'));
+  assert.equal(samples.at(-1).reason,'source-change');
+  f.fail();
+  f.tick(0.75,[f.face]);
+  assert.equal(samples.at(-1).reason,'tracking-error');
+  assert.equal(f.closes(),2);
+});
+
+test('Graphics preflight tries standard contexts on a fresh canvas and releases the probe', () => {
+  const calls = [];
+  let releases = 0;
+  const doc = {createElement(tag) {
+    assert.equal(tag,'canvas');
+    return {getContext(kind) {
+      calls.push(kind);
+      return kind === 'webgl' ? {getExtension(name) {
+        assert.equal(name,'WEBGL_lose_context');
+        return {loseContext() {releases++;}};
+      }} : null;
+    }};
+  }};
+  assert.equal(graphicsAvailable(doc),true);
+  assert.deepEqual(calls,['webgl2','webgl']);
+  assert.equal(releases,1);
+  assert.equal(graphicsAvailable({createElement:() => ({getContext() {throw Error('disabled');}})}),false);
+  assert.equal(graphicsAvailable({createElement() {throw Error('unavailable');}}),false);
+  assert.equal(graphicsAvailable(null),false);
+});
+
+test('Unavailable graphics gives a controlled manual fallback before any asset download', async t => {
+  const previous = globalThis.document;
+  t.after(() => {if (previous === undefined) delete globalThis.document; else globalThis.document = previous;});
+  let clears = 0;
+  const canvas = {width:320,height:180,getContext:type => type === '2d' ? {clearRect() {clears++;}} : null};
+  globalThis.document = {createElement:() => ({getContext:() => null})};
+  const get = t.mock.method(globalThis,'fetch',async () => {throw Error('must not download');});
+  const messages = [], samples = [];
+  const message = 'Facial measurement needs browser graphics support. Use a browser with WebGL enabled, or continue with manual observations.';
+  await assert.rejects(startFaceTracking({},canvas,{onStatus:s => messages.push(s),onSample:s => samples.push(s)}),
+    error => error.code === 'GRAPHICS_UNAVAILABLE' && error.message === message);
+  assert.equal(get.mock.callCount(),0);
+  assert.equal(clears,1);
+  assert.deepEqual(messages,[message]);
+  assert.deepEqual(samples,[]);
 });
