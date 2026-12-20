@@ -109,7 +109,7 @@ test('member checks and usage reporting preserve the existing access boundary', 
     calls.push({ url, req });
     if (url.includes('/auth/v1/user')) return Response.json({ id: 'mock-user' });
     if (url.includes('/rest/v1/profiles')) return Response.json([{
-      account_status: active ? 'active' : 'suspended', subscription_tier: 'pilot'
+      id: 'mock-user', account_status: active ? 'active' : 'suspended', subscription_tier: 'pilot'
     }]);
     if (url.includes('bil_usage_events')) return new Response(null, { status: 204 });
     return Response.json(review);
