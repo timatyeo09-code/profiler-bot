@@ -67,6 +67,21 @@ function policy(root) {
     ["connect-src 'self' blob:", auth, media, model].join(' ')
   ].join('; ');
 }
+// An isolated HTTP worker loads pinned model assets before it receives sound.
+// Keep these CDN and WASM allowances off all user-facing and account pages.
+const workerPath = '/js/studio-asr-worker.js';
+const pagePath = '/((?!js/studio-asr-worker\\.js$).*)';
+function speechPolicy(){
+  const runtime = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/';
+  const assets = ['cas-server.xethub.hf.co','cas-server.xethub-eu.hf.co',
+    'transfer.xethub.hf.co','transfer.xethub-eu.hf.co','us.aws.cdn.hf.co',
+    'us.gcp.cdn.hf.co','cdn-lfs-us-1.hf.co','cdn-lfs-eu-1.hf.co',
+    'cas-bridge.xethub.hf.co','cdn-lfs.hf.co'].map(host=>'https://'+host);
+  return ["default-src 'none'","base-uri 'none'","frame-ancestors 'none'",
+    "script-src blob: 'wasm-unsafe-eval'",
+    ["connect-src",runtime,"https://huggingface.co/Xenova/whisper-tiny.en/",...assets].join(' ')
+  ].join('; ');
+}
 function build(root) {
   const config = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   const headers = config.headers.find(r => r.source === '/(.*)').headers;
@@ -75,7 +90,12 @@ function build(root) {
     if (entry) entry.value = value;
     else headers.push({key,value});
   }
-  set('Content-Security-Policy',policy(root));
+  const csp = 'Content-Security-Policy';
+  const previous = headers.findIndex(h=>h.key===csp);
+  if(previous>=0)headers.splice(previous,1);
+  config.headers=config.headers.filter(r=>![pagePath,workerPath].includes(r.source));
+  config.headers.push({source:pagePath,headers:[{key:csp,value:policy(root)}]},
+    {source:workerPath,headers:[{key:csp,value:speechPolicy()}]});
   // A standalone self-practice page may request its own camera. Every other
   // route retains the existing denial; overlapping headers cannot widen it.
   const permissions = 'geolocation=(), display-capture=(), payment=(), usb=(), microphone=(self), fullscreen=(self), clipboard-read=(), clipboard-write=(self)';
@@ -85,7 +105,7 @@ function build(root) {
   config.headers = config.headers.filter(r => !cameraRoutes.includes(r.source));
   config.headers.push(
     {source:cameraRoutes[0],headers:[{key:'Permissions-Policy',value:'camera=(), '+permissions}]},
-    {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('microphone=(self)','microphone=()')}]}
+    {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions}]}
   );
   set('Referrer-Policy','no-referrer');
   return config;
@@ -96,4 +116,4 @@ if (require.main === module) {
   if (process.argv.includes('--write')) fs.writeFileSync(path.join(root,'vercel.json'),data);
   else process.stdout.write(data);
 }
-module.exports = {build,policy};
+module.exports = {build,policy,pagePath,workerPath};

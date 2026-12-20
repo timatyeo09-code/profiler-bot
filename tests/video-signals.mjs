@@ -45,6 +45,25 @@ test('continuous audio gives no gaps', async t => {
   assert.deepEqual((await analyseAudio(file)).pauses, []);
 });
 
+test('16 kHz samples are opt-in, use the shared decode and survive stereo cancellation', async t => {
+  const data = Float32Array.from({length:16000}, (_, i) => Math.sin(2 * Math.PI * 180 * i / 16000));
+  let calls = 0, right = data.map(n => -n);
+  decoder(t, () => {
+    calls++;
+    return {sampleRate:16000, duration:1, length:data.length, numberOfChannels:2,
+      getChannelData:i => i ? right : data};
+  });
+  const audio = await analyseAudio(file, {includeSamples:true});
+  assert.equal(calls, 1);
+  assert.notEqual(audio.samples, data);
+  assert.deepEqual(audio.samples, data);
+  assert.ok(audio.wave.length && audio.duration === 1);
+  right = new Float32Array(data.length);
+  const mix = await analyseAudio(file, {includeSamples:true});
+  assert.deepEqual(mix.samples, data.map(n => n / 2));
+  assert.ok(!('samples' in await analyseAudio(file)));
+});
+
 test('silent, missing and unreadable tracks produce usable errors', async t => {
   let audio = track([500, 0]);
   decoder(t, () => audio);

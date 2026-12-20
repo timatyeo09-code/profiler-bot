@@ -43,6 +43,8 @@ function harness({camera, detector, play, playerTag='video'}={}) {
   const timers=new Map(),rafs=new Map(),revoked=[],blobs=[],objectSources=[];let task=0,now=0;
   const getUserMedia=camera||(()=>Promise.reject(new Error('No test camera')));
   vm.runInNewContext(controller,{
+    // Dashboard rendering and microphone lifecycle have their own tests.
+    paintDemo(){},mountStudio:()=>({marks(){},demoFrame(){},tick(){},camera(){},clear(){},clip(){},face(){},source(){},hasEdits(){return false;}}),
     document:doc,window:win,navigator:{mediaDevices:{getUserMedia}},performance:{now:()=>now},
     createMovementTracker,MOVEMENT_VERSION,startFaceTracking:detector||(()=>Promise.resolve({stop(){}})),
     Event,AbortController,Blob,HTMLVideoElement:VideoElement,URL:{createObjectURL:source=>{objectSources.push(source);if(source instanceof Blob)blobs.push(source);return `blob:test-${++task}`;},revokeObjectURL:url=>revoked.push(url)},

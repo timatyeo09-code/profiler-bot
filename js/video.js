@@ -1,6 +1,7 @@
 import {drawSam, samContext, samDuration, samReview, samCue, samQuestions} from './video-sam.js';
 import {analyseAudio, sampleTimes} from './video-signals.js';
 import {startFaceTracking} from './video-face.js';
+import {mountStudio} from './studio.js';
 import {tags, nameOf, observations, stamp, eventLine, localReview, reviewContext} from './video-core.js';
 
 const $ = id => document.getElementById(id);
@@ -13,20 +14,32 @@ const element = (type,content) => {
   return el;
 };
 const training=new URLSearchParams(location.search).get('mode')==='training';
-const video=$('clip');
+const video=document.querySelector('video#clip');
+if (!(video instanceof HTMLVideoElement)) throw new Error('The local video player is unavailable.');
 const mode=training?'training':'review';
 $(mode+'Mode').setAttribute('aria-current','page');
 text('intro', training
-  ? 'Play Sam’s case or choose a video. Mark three observations, check an assumption and write a question before revealing the review.'
-  : 'Replay a moment, compare it with a baseline and check what changed. Start with Sam or choose your own practice clip.');
+  ? 'Play Sam’s case or choose a video. Mark three observations, check an assumption and write a question. Save your first attempt to reveal the review and any clip measurements.'
+  : 'Try Sam’s exercise or choose your own video to compare voice pitch, repeated phrases and facial close-ups on one timeline.');
 for(const [code,name] of Object.entries(tags)) $('bte').append(new Option(code+' · '+name,code));
 text('scriptText',samContext);
 let source, round, tracker, preview, request;
 let raf, last, cue, position=0, playing=false;
 const getTime=()=>source.sam ? position : video.currentTime;
 const independent=()=>training && !round.locked;
-const dirty=()=>round.events.some(e=>!e.supplied) || round.ai || ['assumption','firstQuestion','note','revised','why'].some(field);
-const permission=()=>!dirty() || confirm('Clear this round, its notes and any report? Download a copy first if you want to keep it.');
+const studio=mountStudio({
+  video,
+  getTime:()=>video.currentTime||0,
+  seek:t=>{pause();seek(t);},
+  // Training observations are fixed once the review tools are revealed.
+  mark:training?undefined:t=>{
+    pause();seek(t);
+    $('entry').scrollIntoView({block:'center'});
+    $('note').focus({preventScroll:true});
+  }
+});
+const dirty=()=>studio.hasEdits() || round.events.some(e=>!e.supplied) || round.ai || ['assumption','firstQuestion','note','revised','why'].some(field);
+const permission=()=>!dirty() || confirm('Clear this round, its transcript edits, notes and any report? Copy your edits and download your report first if you want to keep them.');
 for(const a of document.querySelectorAll('header a')) a.addEventListener('click',e=>{
   if(!e.ctrlKey && !e.metaKey && !permission()) e.preventDefault();
 });
@@ -133,6 +146,11 @@ function drawResults() {
   const signals=$('signals');
   signals.replaceChildren();
   round.points=localReview(round.events,source.audio?.pauses||[],Array.from(round.samples.values()),source.duration);
+  if(!source.sam && source.analysis) {
+    const manual=round.events.map(e=>({time:e.time,label:nameOf(e.kind)+' · '+e.label}));
+    const measured=round.points.filter(p=>p.kind==='mouth'||p.kind==='eyes');
+    studio.marks([...manual,...measured].sort((a,b)=>a.time-b.time));
+  }
   for(const p of round.points) {
     const row=element('p');
     if(p.time!==undefined) row.append(jump(p.time));
@@ -159,6 +177,10 @@ function render() {
   show('reviewTools',!independent());
   show('locked',round.locked);
   show('tracking',!source.sam && !independent());
+  const showStudio=!source.sam && !independent();
+  $('workspace').classList.toggle('with-studio',showStudio);
+  show('studioSide',showStudio);show('studioTimeline',showStudio);
+  if(showStudio && !source.analysis) beginAnalysis();
   show('findings',!independent());
   show('empty',!round.events.length);
   $('timeline').replaceChildren();
@@ -224,12 +246,13 @@ $('lock').onclick=()=>{
   if(missing) return text('lockError',missing);
   pause();round.locked=true;text('lockError','');
   render();
-  $('reviewTools').scrollIntoView({block:'start'});
+  $(source.sam?'reviewTools':'stage').scrollIntoView({block:'start'});
 };
 function stopTracking() {
   tracker?.abort();
   tracker=null;
-  text('track','Show facial landmarks');
+  studio.face(null);
+  text('track','Show facial landmarks & close-ups');
   $('track').setAttribute('aria-pressed','false');
   text('reading','');
   text('faceStatus','Optional on-device model from Google and jsDelivr. Use one face in a continuous shot. No identity or emotion scoring.');
@@ -241,22 +264,28 @@ $('track').onclick=async()=>{
   const signal=tracker.signal;
   text('track','Stop tracking');
   $('track').setAttribute('aria-pressed','true');
-  let update=0;
+  let redraw;
+  signal.addEventListener('abort',()=>clearTimeout(redraw),{once:true});
   try {
-    await startFaceTracking(video,$('overlay'),{signal,onStatus:message=>{
+    await startFaceTracking(video,$('overlay'),{signal,onLandmarks:points=>{
+      if(!signal.aborted)studio.face(points);
+    },onStatus:message=>{
+      if(signal.aborted)return;
       text('faceStatus',message);text('reading','');
-      if(message.startsWith('Tracking stopped')) {stopTracking();text('faceStatus',message);}
+      if(message.startsWith('Tracking stopped')) {stopTracking();drawResults();text('faceStatus',message);}
     },onSample:sample=>{
+      if(signal.aborted)return;
       round.samples.set(Math.round(sample.time*8),sample);
       text('reading','Lip gap / width '+sample.mouth.toFixed(2)+' · Eyelid gap / width '+sample.eyes.toFixed(2));
-      if(performance.now()-update>1200) {update=performance.now();drawResults();}
+      // Batch frames, including the final sample after a pause or seek.
+      redraw ??= setTimeout(()=>{redraw=undefined;if(!signal.aborted)drawResults();},600);
     }});
   } catch(e) {
     if(!signal.aborted) {stopTracking();text('faceStatus',e.message);}
   }
 };
 function startRound() {
-  pause();stopTracking();closePreview();
+  pause();stopAnalysis();closePreview();
   round={events:source.sam?samQuestions.map(q=>({...q,kind:'question',supplied:true})):[],locked:false,samples:new Map(),ai:null};
   cue=null;
   $('entry').reset(); updateKind();
@@ -277,26 +306,39 @@ function dispose() {
   if(!source)return;
   pause();
   source.controller.abort();
-  stopTracking();
+  stopAnalysis();
   closePreview();
   video.removeAttribute('src');video.load();
   if(source.url)URL.revokeObjectURL(source.url);
 }
 function activate(file,url,duration) {
   dispose();
-  source={sam:!file,url,duration,controller:new AbortController(),audioMessage:file?'Checking sound levels on this device…':''};
+  source={sam:!file,file,url,duration,controller:new AbortController()};
   if(file)video.src=url;
   text('fileStatus','');
   startRound();
-  if(file) {
-    const active=source, signal=active.controller.signal;
-    analyseAudio(file,{signal}).then(audio=>{
-      if(signal.aborted)return;
-      active.audio=audio;
-      active.audioMessage=audio.pauses.length?'':'No sustained quiet gaps found. Mark exchanges manually.';
-    }).catch(e=>{if(!signal.aborted)active.audioMessage=e.message;})
-      .finally(()=>{if(!signal.aborted){waveform();drawResults();}});
-  }
+}
+function stopAnalysis() {
+  source.analysis?.abort();
+  source.analysis=null;
+  source.audio=null;
+  source.audioMessage='';
+  stopTracking();
+  studio.clear();
+}
+function beginAnalysis() {
+  const active=source;
+  active.analysis=new AbortController();
+  const signal=active.analysis.signal;
+  active.audioMessage='Checking sound levels on this device…';
+  const decoded=analyseAudio(active.file,{signal,includeSamples:true});
+  decoded.then(({wave,pauses,duration})=>{
+    if(signal.aborted)return;
+    active.audio={wave,pauses,duration};
+    active.audioMessage=pauses.length?'':'No sustained quiet gaps found. Mark exchanges manually.';
+  }).catch(e=>{if(!signal.aborted)active.audioMessage=e.message;})
+    .finally(()=>{if(!signal.aborted){waveform();drawResults();}});
+  studio.clip(active.file,active.duration,decoded);
 }
 function waitFor(media,event,signal) {
   return new Promise((resolve,reject)=>{
@@ -506,5 +548,9 @@ $('copy').onclick=async()=>{
 };
 window.addEventListener('beforeprint',()=>text('printout',report()));
 $('print').onclick=()=>{text('printout',report());window.print();};
-window.addEventListener('pagehide',e=>{if(!e.persisted)dispose();else pause();});
+window.addEventListener('pagehide',e=>{
+  if(!e.persisted)dispose();
+  else {pause();stopAnalysis();closePreview();}
+});
+window.addEventListener('pageshow',e=>{if(e.persisted)render();});
 activate(null,null,samDuration);

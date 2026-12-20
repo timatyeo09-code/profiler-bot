@@ -7,6 +7,8 @@
 <title>Video analysis &amp; training · BIL Behaviour Engine</title>
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/video.css">
+<link rel="stylesheet" href="/studio.css">
+<link rel="stylesheet" href="/studio-timeline.css">
 <script src="/js/bil-auth.js?v=44"></script>
 <script type="module" src="/js/video.js"></script>
 </head>
@@ -20,13 +22,14 @@
     <nav aria-label="Practice mode">
       <a id="reviewMode" href="video.html">Review</a>
       <a id="trainingMode" href="video.html?mode=training">Training mode</a>
-      <a href="observation.html" target="_top">Observation Lab</a>
+      <a href="/observation.html" target="_top">Observation Lab · Live ↗</a>
     </nav>
   </header>
   <p id="intro" class="lead"></p>
   <p id="accessHint" hidden>Local practice is open. <a id="signin" target="_top">Sign in before starting</a> to add AI feedback. Signing in reloads the page.</p>
   <div id="workspace">
-    <section class="panel" aria-labelledby="source">
+    <div class="source-stack">
+    <section class="panel source-panel" aria-labelledby="source">
       <div class="line">
         <h2 id="source">Sam <small>Timed transcript · 45s</small></h2>
         <div class="tools">
@@ -35,8 +38,10 @@
           <input type="file" accept="video/mp4,video/webm,video/quicktime,.m4v" id="file" hidden>
         </div>
       </div>
-      <p class="fine">Use a fictional role-play you have permission to review. MP4, WebM or MOV from 1 second to 3 minutes, up to 90 MB. Playback depends on your browser. Avoid personal or case details.</p>
+      <p class="fine">Choose a fictional role-play you have permission to review. Use one adult in a continuous shot. MP4, WebM or MOV, 1 second to 3 minutes, up to 90 MB. Avoid personal or case details.</p>
       <p class="error" role="status" id="fileStatus"></p>
+      <div class="video-desk">
+      <div class="video-player">
       <div class="stage" id="stage">
         <canvas id="sam" width="960" height="540" aria-label="Silent fictional Sam exercise. Transcript available below."></canvas>
         <video id="clip" playsinline preload="auto" hidden aria-label="Your practice video"></video>
@@ -58,14 +63,21 @@
       <details id="transcript"><summary>Read the Sam transcript</summary><div id="scriptText"></div></details>
       <p class="sr-only" id="spoken" aria-live="polite"></p>
       <div id="tracking" hidden>
-        <button id="track" aria-pressed="false">Show facial landmarks</button>
+        <button id="track" aria-pressed="false">Show facial landmarks &amp; close-ups</button>
         <p class="fine" id="faceStatus" role="status">Optional on-device model from Google and jsDelivr. Use one face in a continuous shot. No identity or emotion scoring.</p>
         <p class="fine" id="reading"></p>
       </div>
-      <div class="line divided"><h2>Timeline</h2><span class="label" id="count"></span></div>
+      </div>
+      <div id="studioSide" hidden></div>
+      </div>
+      <div id="studioTimeline" hidden></div>
+    </section>
+    <section class="panel" aria-labelledby="timelineHeading">
+      <div class="line"><h2 id="timelineHeading">Your timeline</h2><span class="label" id="count"></span></div>
       <p class="fine" id="empty">Pause at a change and add a timed note. Select a time to replay it.</p>
       <ol id="timeline"></ol>
     </section>
+    </div>
     <section class="panel" aria-labelledby="task">
       <div class="line"><h2 id="task">Your observations</h2><button id="clear">Start again</button></div>
       <form id="entry">

@@ -141,10 +141,20 @@ export function graphicsAvailable(doc = globalThis.document) {
   return true;
 }
 
-export async function startFaceTracking(video, canvas, {onStatus, onSample, signal, includeInvalid = false}) {
+export async function startFaceTracking(video, canvas, {onStatus, onSample, onLandmarks, signal, includeInvalid = false}) {
   signal?.throwIfAborted();
+  // Optional synchronous lens. Consume points only while painting this frame.
+  // Keep them separate from recorded samples, reviews and exports.
+  function lens(points) {
+    try { onLandmarks?.(points); }
+    catch {
+      // A closed or unavailable lens must not interrupt the detector.
+      if (points) lens(null);
+    }
+  }
   const ctx = canvas.getContext('2d');
   if (!graphicsAvailable()) {
+    lens(null);
     ctx?.clearRect(0, 0, canvas.width, canvas.height);
     const error = new Error('Facial measurement needs browser graphics support. Use a browser with WebGL enabled, or continue with manual observations.');
     error.code = 'GRAPHICS_UNAVAILABLE';
@@ -162,6 +172,7 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
   }
   // Opt-in preserves existing consumers that only accept mouth/eye readings.
   function unavailable(reason) {
+    lens(null);
     const time = video.currentTime;
     if (includeInvalid && !active.aborted && Number.isFinite(time) && time >= 0) {
       onSample?.({time, valid:false, reason});
@@ -174,6 +185,7 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
     resize?.disconnect();
     cancelAnimationFrame(raf);
     clear();
+    lens(null);
     sample.width = sample.height = 0;
     model?.close();
     model = null;
@@ -204,6 +216,7 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
   function reset() {
     if (active.aborted) return;
     clear();
+    lens(null);
     lastTime = -1;
     lastRun = -Infinity;
     schedule();
@@ -212,6 +225,10 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
     raf = 0;
     if (active.aborted) return;
     if (video.seeking || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      // A paused player can become drawable again at exactly the same time.
+      lastTime = -1;
+      lastRun = -Infinity;
+      clear();
       unavailable(video.seeking ? 'seek' : 'unavailable-frame');
       return;
     }
@@ -237,6 +254,7 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
         return;
       }
       drawOverlay(canvas, ctx, video, faceLandmarks[0]);
+      lens(faceLandmarks[0]);
       report('Tracking one face on this device. Angle and lighting can affect the readings.');
       onSample?.({time, valid:true, ...ratios});
     } catch {
