@@ -28,7 +28,19 @@ function policy(root) {
     }
   }
   function collect(source, name) {
-    for (const [, attrs, body] of source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    // Only accept complete script blocks in our static templates. Stop at
+    // the first HTML end tag boundary and reject unexpected closing syntax.
+    const opening = /<script(?=[\t\n\f\r />])([^>]*)>/gi;
+    const closing = /<\/script(?=[\t\n\f\r />])/gi;
+    let start;
+    while ((start = opening.exec(source))) {
+      closing.lastIndex = opening.lastIndex;
+      const end = closing.exec(source);
+      const suffix = end && /^[\t\n\f\r ]*>/.exec(source.slice(closing.lastIndex));
+      if (!suffix) throw Error('Review script closing tag in '+name);
+      const attrs = start[1];
+      const body = source.slice(opening.lastIndex, end.index);
+      opening.lastIndex = closing.lastIndex + suffix[0].length;
       if (body.trim() && !/\bsrc\s*=/i.test(attrs)) scripts.add(sha(body));
     }
     for (const [,body] of source.matchAll(/\son[a-z]+\s*=\s*(?:"([^"]*)"|[^\s>]+)/gi)) {
