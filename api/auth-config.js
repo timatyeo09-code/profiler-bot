@@ -1,8 +1,10 @@
-export default function handler(_req, res) {
+import { browserConfig } from './_auth.js';
+
+export default function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  return res.status(200).json({
-    enabled: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY),
-    supabaseUrl: process.env.SUPABASE_URL || '',
-    supabaseAnonKey: process.env.SUPABASE_ANON_KEY || ''
-  });
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Use GET.' });
+  }
+  return res.status(200).json(browserConfig());
 }

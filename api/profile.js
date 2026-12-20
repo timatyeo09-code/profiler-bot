@@ -9,16 +9,11 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed. Use POST.' });
   }
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({
-      error: 'ANTHROPIC_API_KEY is missing in Vercel Environment Variables.'
-    });
-  }
-
   const body = req.body || {};
   const access = await requireEngineAccess(req, res);
   if (!access) return;
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return res.status(503).json({ error: 'AI analysis is unavailable.' });
 
   const mode = String(body.mode || 'Professional behaviour profile').trim();
   const context = String(body.context || 'General professional').trim();
@@ -29,6 +24,9 @@ export default async function handler(req, res) {
 
   if (!content) {
     return res.status(400).json({ error: 'Please provide observations, notes or a transcript.' });
+  }
+  if ([mode, context, subject, goal].some(field => field.length > 4000)) {
+    return res.status(413).json({error: 'Please shorten your analysis settings.'});
   }
   if (content.length > 30000) {
     return res.status(413).json({ error: 'The input is too long. Keep it under 30,000 characters.' });
@@ -68,10 +66,7 @@ export default async function handler(req, res) {
       });
 
       if (!response.ok || !response.body) {
-        const data = await response.json().catch(() => ({}));
-        return res.status(response.status || 502).json({
-          error: data?.error?.message || `Anthropic returned HTTP ${response.status}.`
-        });
+        return serviceError(response.status, res);
       }
 
       res.writeHead(200, {
@@ -125,9 +120,7 @@ export default async function handler(req, res) {
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = data?.error?.message || `Anthropic returned HTTP ${response.status}.`;
-      console.error('Anthropic API error', response.status, data);
-      return res.status(response.status).json({ error: message });
+      return serviceError(response.status, res);
     }
 
     const result = Array.isArray(data.content)
@@ -148,9 +141,14 @@ export default async function handler(req, res) {
     if (error?.name === 'AbortError') {
       return res.status(504).json({ error: 'The analysis exceeded the time limit. Try a shorter observation.' });
     }
-    console.error('Profile function error', error);
-    return res.status(500).json({ error: 'The server could not reach Anthropic. Check the Vercel logs and try again.' });
+    return res.status(502).json({ error: 'AI analysis is unavailable. Try again later.' });
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function serviceError(status, res) {
+  // Never log or relay the provider body. It can contain material from the request.
+  if (status === 429 || status === 529) return res.status(429).json({error: 'AI analysis is busy. Try again later.'});
+  return res.status(502).json({error: 'AI analysis is unavailable. Try again later.'});
 }

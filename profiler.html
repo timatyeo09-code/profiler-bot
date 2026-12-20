@@ -16,7 +16,7 @@ label{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-tran
 @media print{body{background:#fff;color:#111}.hero,.grid>section:first-child,.actions,.meta,label{display:none!important}.grid{display:block}.card{box-shadow:none;border:0;background:#fff;color:#111}.output{max-height:none;overflow:visible;color:#111}}
 </style>
 <link rel="stylesheet" href="mobile.css">
-<script src="js/bil-auth.js"></script>
+<script src="js/bil-auth.js?v=44"></script>
 </head>
 <body>
 <main class="wrap">
@@ -42,7 +42,7 @@ label{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-tran
       <div class="notice"><b>Professional safeguard:</b> The engine supports structured observation and hypothesis generation. It does not diagnose, prove deception, establish abuse or replace statutory procedures, evidence, supervision or qualified professional judgement.</div>
     </section>
     <section class="card">
-      <label>BIL professional report</label><div id="output" class="output empty">Your report will appear here.</div>
+      <label>BIL professional report</label><p>Download any report you need before leaving this page. It is not saved automatically.</p><div id="output" class="output empty">Your report will appear here.</div>
       <div class="actions" style="margin-top:14px"><button class="btn secondary" id="copyBtn" type="button" disabled>Copy</button><button class="btn secondary" id="downloadBtn" type="button" disabled>Download</button><button class="btn secondary" id="printBtn" type="button" disabled>Print / PDF</button></div>
       <div id="meta" class="meta"></div>
     </section>
@@ -59,20 +59,8 @@ async function runProfile(){
   setBusy(true,'Submitting to the configured AI service and applying BIL frameworks…'); $('output').className='output'; $('output').textContent='Analysing baseline, change, context and clusters…'; $('meta').textContent='';
   const payload={mode:$('mode').value,context:$('context').value,subject:$('subject').value.trim(),content,goal:$('goal').value.trim()};
   try{
-    let r,attempt=0;
-    while(true){
-      const code=localStorage.getItem('bil-access-code')||'';
-      const authHeaders=await BILAuth.authHeaders();
-      r=await fetch('/api/profile',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify({...payload,stream:true,accessCode:code})});
-      if(r.status===401&&attempt===0){
-        const data=await r.json().catch(()=>({}));
-        if(BILAuth.state.enabled)throw new Error(data.error||'Your secure session has expired. Sign in again.');
-        const entered=prompt(data.error||'Enter your BIL controlled access code:');
-        if(!entered)throw new Error('An access code is required for AI analysis. Contact BIL for controlled access.');
-        localStorage.setItem('bil-access-code',entered.trim());attempt++;continue;
-      }
-      break;
-    }
+    const authHeaders=await BILAuth.authHeaders();
+    const r=await fetch('/api/profile',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify({...payload,stream:true})});
     const ctype=r.headers.get('content-type')||'';
     if(!r.ok){const data=await r.json().catch(()=>({}));throw new Error(data.error||'The analysis request failed.');}
     let full='';
@@ -90,14 +78,12 @@ async function runProfile(){
       $('meta').textContent=[data.model&&`Model: ${data.model}`,data.usage?.input_tokens&&`Input: ${data.usage.input_tokens} tokens`,data.usage?.output_tokens&&`Output: ${data.usage.output_tokens} tokens`].filter(Boolean).join(' · ');
     }
     $('copyBtn').disabled=false; $('downloadBtn').disabled=false; $('printBtn').disabled=false; setBusy(false,'Analysis complete.');
-    localStorage.setItem('bil-engine-last',JSON.stringify({mode:$('mode').value,context:$('context').value,subject:$('subject').value,content:$('content').value,goal:$('goal').value,result:full}));
   }catch(e){ $('output').className='output empty'; $('output').textContent='Unable to generate the report.'; $('status').textContent=e.message; $('status').className='status err'; $('runBtn').disabled=false; $('runBtn').textContent='Run BIL analysis'; }
 }
-function clearForm(){['subject','content','goal'].forEach(id=>$(id).value='');$('output').textContent='Your report will appear here.';$('output').className='output empty';$('copyBtn').disabled=true;$('downloadBtn').disabled=true;$('printBtn').disabled=true;$('status').textContent='';$('meta').textContent='';localStorage.removeItem('bil-engine-last')}
+function clearForm(){['subject','content','goal'].forEach(id=>$(id).value='');$('output').textContent='Your report will appear here.';$('output').className='output empty';$('copyBtn').disabled=true;$('downloadBtn').disabled=true;$('printBtn').disabled=true;$('status').textContent='';$('meta').textContent='';$('dataConfirm').checked=false}
 async function copyOutput(){try{await navigator.clipboard.writeText($('output').textContent);$('status').textContent='Report copied.'}catch{$('status').textContent='Copy failed. Select the report and copy manually.'}}
 function downloadOutput(){const header=`BIL BEHAVIOUR ENGINE REPORT\nGenerated: ${new Date().toLocaleString('en-GB')}\n\n`;const blob=new Blob([header+$('output').textContent],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BIL-Behaviour-Engine-Report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('runBtn').addEventListener('click',runProfile);$('clearBtn').addEventListener('click',clearForm);$('copyBtn').addEventListener('click',copyOutput);$('downloadBtn').addEventListener('click',downloadOutput);$('printBtn').addEventListener('click',()=>window.print());$('portalBtn').addEventListener('click',()=>{if(window.self!==window.top)parent.postMessage('home','*');else location.href='/';});
-try{const last=JSON.parse(localStorage.getItem('bil-engine-last')||'null');if(last){$('mode').value=last.mode||$('mode').value;$('context').value=last.context||$('context').value;$('subject').value=last.subject||'';$('content').value=last.content||'';$('goal').value=last.goal||'';if(last.result){$('output').textContent=last.result;$('output').className='output';$('copyBtn').disabled=false;$('downloadBtn').disabled=false;$('printBtn').disabled=false}}}catch{}
 </script>
 </body>
 </html>

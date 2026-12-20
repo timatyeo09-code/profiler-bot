@@ -8,6 +8,27 @@ export const TIERS = Object.freeze({
   admin: { engine: true, write: true }
 });
 
+// Only a browser-safe key may be paired with the authentication URL.
+// The Supabase auth service verifies sessions. This check only limits disclosure.
+export function browserConfig() {
+  const key = (process.env.SUPABASE_ANON_KEY || '').trim();
+  const disabled = { enabled: false, supabaseUrl: '', supabaseAnonKey: '' };
+  if (!key || key === process.env.SUPABASE_SERVICE_ROLE_KEY || key.startsWith('sb_secret_')) return disabled;
+  try {
+    const url = new URL(process.env.SUPABASE_URL);
+    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) return disabled;
+    if (key.includes('.')) {
+      const parts = key.split('.');
+      if (parts.length !== 3 || JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')).role !== 'anon') return disabled;
+    } else if (!key.startsWith('sb_publishable_')) {
+      return disabled;
+    }
+    return { enabled: true, supabaseUrl: url.origin, supabaseAnonKey: key };
+  } catch {
+    return disabled;
+  }
+}
+
 export function authIsConfigured() {
   return Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY);
 }
@@ -21,6 +42,8 @@ async function supabaseRequest(path, token, options = {}) {
   const url = `${String(process.env.SUPABASE_URL).replace(/\/$/, '')}${path}`;
   const response = await fetch(url, {
     ...options,
+    signal: AbortSignal.timeout(8000),
+    redirect: 'error',
     headers: {
       apikey: process.env.SUPABASE_ANON_KEY,
       Authorization: `Bearer ${token}`,
@@ -33,6 +56,17 @@ async function supabaseRequest(path, token, options = {}) {
 }
 
 export async function authenticate(req) {
+  try {
+    return await verifyAccount(req);
+  } catch {
+    return { error: 'Account verification is unavailable. Please try again later.', status: 503 };
+  }
+}
+
+async function verifyAccount(req) {
+  if (process.env.VERCEL_ENV === 'production' && !browserConfig().enabled) {
+    return { error: 'Account verification is unavailable. Please try again later.', status: 503 };
+  }
   if (!authIsConfigured()) {
     return { mode: 'legacy', user: null, profile: null, tier: 'demo' };
   }
@@ -63,18 +97,18 @@ export async function authenticate(req) {
   );
   const profile = Array.isArray(profileResult.data) ? profileResult.data[0] : null;
 
-  if (!profileResult.response.ok || !profile) {
+  if (!profileResult.response.ok || !profile || profile.id !== userResult.data.id || profileResult.data.length !== 1) {
     return { error: 'Your BIL access profile has not been created. Contact BIL support.', status: 403 };
   }
   if (profile.account_status !== 'active') {
     return { error: 'This account is not active. Contact BIL support.', status: 403 };
   }
-  if (profile.access_expires_at && new Date(profile.access_expires_at).getTime() <= Date.now()) {
+  if (profile.access_expires_at && !(Date.parse(profile.access_expires_at) > Date.now())) {
     return { error: 'Your BIL access period has expired. Contact BIL to renew access.', status: 403 };
   }
 
   const tier = String(profile.subscription_tier || 'demo').toLowerCase();
-  if (!TIERS[tier]) {
+  if (!Object.hasOwn(TIERS, tier)) {
     return { error: 'This account does not have a recognised access tier.', status: 403 };
   }
 
@@ -92,7 +126,7 @@ export async function requireEngineAccess(req, res) {
     const supplied = String(req.body?.accessCode || '').trim();
     const expected = String(process.env.BIL_DEMO_CODE || '').trim();
     if (!expected) {
-      res.status(503).json({error: 'AI access is not configured. Set up individual accounts or a controlled controlled access code.'});
+      res.status(503).json({error: 'AI access is not configured. Set up individual accounts or a controlled access code.'});
       return null;
     }
     const suppliedHash = crypto.createHash('sha256').update(supplied).digest();

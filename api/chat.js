@@ -10,15 +10,9 @@ import { demoWatermark, requireEngineAccess } from './_auth.js';
 // =============================================================
 
 export default async function handler(req, res) {
-  // CORS for preflight
-  if (req.method === 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    return res.status(200).end();
-  }
-
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
@@ -27,20 +21,23 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({
-      error: 'Server misconfigured: ANTHROPIC_API_KEY not set in environment variables.'
-    });
+    return res.status(503).json({ error: 'AI chat is unavailable.' });
   }
 
   try {
-    const { system, messages } = req.body;
+    const { system, messages } = req.body || {};
 
-    if (!system || !messages) {
+    if (typeof system !== 'string' || !system.trim() || !Array.isArray(messages) || !messages.length ||
+        messages.some(m => !['user','assistant'].includes(m?.role) || typeof m.content !== 'string')) {
       return res.status(400).json({ error: 'Missing system or messages' });
     }
 
+    if (messages.length > 80 || system.length + messages.reduce((size, m) => size + m.content.length, 0) > 60000) {
+      return res.status(413).json({error: 'Please shorten the conversation.'});
+    }
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
+      signal: AbortSignal.timeout(45000),
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': apiKey,
@@ -55,10 +52,8 @@ export default async function handler(req, res) {
     });
 
     if (!response.ok) {
-      const errText = await response.text();
-      console.error('Claude API error:', response.status, errText);
-      return res.status(response.status).json({
-        error: `Claude API error: ${response.status}`
+      return res.status(response.status === 429 ? 429 : 502).json({
+        error: 'The chat service is unavailable. Try again later.'
       });
     }
 
@@ -66,8 +61,7 @@ export default async function handler(req, res) {
     const reply = data.content?.[0]?.text || '';
 
     return res.status(200).json({ reply: demoWatermark(reply, access.tier), tier: access.tier });
-  } catch (err) {
-    console.error('Handler error:', err);
-    return res.status(500).json({ error: err.message });
+  } catch {
+    return res.status(502).json({error: 'The chat service is unavailable. Try again later.'});
   }
 }

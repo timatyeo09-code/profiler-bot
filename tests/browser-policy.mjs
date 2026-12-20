@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import policyTools from '../tools/browser-policy.cjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const read = f => readFileSync(new URL('../' + f,import.meta.url),'utf8');
+const config = JSON.parse(read('vercel.json'));
+function headers(route) {
+  const rule = config.headers.find(item => item.source === route);
+  return Object.fromEntries(rule.headers.map(({key,value}) => [key.toLowerCase(),value]));
+}
+const site = headers('/(.*)');
+const policy = site['content-security-policy'];
+const directives = Object.fromEntries(policy.split('; ').map(rule => {
+  const [name,...tokens] = rule.split(' ');
+  return [name,tokens];
+}));
+
+test('Browser policy is in sync with portal pages, embedded tools and auth client', () => {
+  assert.deepEqual(config,policyTools.build(root),'Review scripts and run node tools/browser-policy.cjs --write');
+  assert.ok(Buffer.byteLength(policy) < 4096);
+  assert.ok(directives['script-src'].some(v => v.startsWith("'sha256-")));
+  assert.equal(directives['script-src-attr'][0],"'unsafe-hashes'");
+  for (const v of directives['script-src-attr'].slice(1)) assert.match(v,/^'sha256-[A-Za-z0-9+/]{43}='$/);
+  for (const key of ['script-src','script-src-attr','connect-src','worker-src']) {
+    for (const item of directives[key]) {
+      assert.ok(!item.includes('*') && !["'unsafe-inline'","'unsafe-eval'",'http:','https:','data:'].includes(item));
+    }
+  }
+});
+
+test('Frames, forms, browser permissions and sensitive responses are restricted', () => {
+  for (const key of ['default-src','form-action','frame-src','frame-ancestors']) assert.deepEqual(directives[key],["'self'"]);
+  for (const key of ['base-uri','object-src']) assert.deepEqual(directives[key],["'none'"]);
+  assert.equal(site['x-content-type-options'],'nosniff');
+  assert.equal(site['x-frame-options'],'SAMEORIGIN');
+  assert.equal(site['referrer-policy'],'no-referrer');
+  assert.match(site['permissions-policy'],/camera=\(\)/);
+  assert.match(site['permissions-policy'],/microphone=\(self\)/);
+  assert.equal(headers('/api/(.*)')['cache-control'],'no-store');
+});
+
+test('Local video, sampled stills and integrity-checked video resources are allowed', () => {
+  assert.ok(directives['script-src'].includes("'wasm-unsafe-eval'"));
+  for (const key of ['media-src','connect-src','script-src']) assert.ok(directives[key].includes('blob:'));
+  assert.ok(directives['img-src'].includes('data:'));
+  const face = read('js/video-face.js');
+  for (const key of ['LIB','MODEL']) {
+    const url = face.match(new RegExp("const " + key + " = '([^']+)'"))[1];
+    assert.ok(directives['connect-src'].includes(url + (key === 'LIB' ? '/' : '')));
+  }
+});
+
+test('Field tools pass record positions as data and dashboard renders text nodes', () => {
+  const tools = [...read('index.html').matchAll(/\b(child|adult|da):\s*"([a-zA-Z0-9+/=]{1000,})"/g)];
+  assert.equal(tools.length,3);
+  for (const [,id,b64] of tools) {
+    const html = Buffer.from(b64,'base64').toString('utf8');
+    assert.doesNotMatch(html,/onclick="[^"]*\$\{/);
+    assert.match(html,/markError\(Number\(this.dataset.index\)\)/);
+    assert.ok(html.includes((id === 'child' ? 'removeAdult' : 'removePerson') + '(Number(this.dataset.index))'));
+  }
+  const dashboard = read('dashboard.html');
+  assert.doesNotMatch(dashboard,/\.innerHTML\s*=/);
+  assert.match(dashboard,/\.textContent = text/);
+  assert.match(dashboard,/row.href = 'cases.html#' \+ encodeURIComponent/);
+});

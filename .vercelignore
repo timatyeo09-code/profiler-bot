@@ -1,0 +1,12 @@
+# Keep previous installation bundles and internal project material out of the site.
+BIL_New_User_Signup_Update/
+BIL_Owner_Dashboard_Update/
+bil_vercel_project-2/
+docs/
+supabase/
+tests/
+tools/
+*.md
+*.txt
+# Old root copy. Keep the active function in api/profile.js.
+/profile.js
