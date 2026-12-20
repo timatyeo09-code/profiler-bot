@@ -12,7 +12,7 @@ const html = readFileSync(new URL('../observation.html', import.meta.url), 'utf8
 const deferred = () => { let resolve, reject; const promise = new Promise((yes,no) => {resolve=yes;reject=no;}); return {promise,resolve,reject}; };
 const settle = async () => { for(let i=0;i<8;i++) await Promise.resolve(); };
 
-function harness({camera, detector, play}={}) {
+function harness({camera, detector, play, playerTag='video'}={}) {
   const paint = new Proxy({}, {get:(_,key)=>key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true});
   class Element extends EventTarget {
     constructor(id='') { super(); Object.assign(this,{id,hidden:false,disabled:false,checked:false,value:'',textContent:'',style:{},dataset:{},children:[],classList:{toggle(){}},paused:true,ended:false,currentTime:0,duration:20,videoWidth:640,videoHeight:360,srcObject:null,files:[]}); }
@@ -27,29 +27,63 @@ function harness({camera, detector, play}={}) {
     pause() { const changed=!this.paused;this.paused=true;if(changed)this.emit('pause'); }
     play() { this.paused=false;this.emit('playing');return play?.(this)||Promise.resolve(); }
   }
-  const elements=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Element(id)]));
+  class VideoElement extends Element {}
+  const elements=new Map([...html.matchAll(/<([a-z][\w-]*)\b[^>]*\bid="([^"]+)"/gi)].map(([,tag,id])=>{
+    if(id==='practiceVideo')tag=playerTag;
+    const element=tag==='video'?new VideoElement(id):new Element(id);
+    element.tagName=tag.toUpperCase();return [id,element];
+  }));
   const modes=['demo','clip','camera'].map(mode=>Object.assign(new Element(),{dataset:{mode}}));
-  const doc=Object.assign(new EventTarget(),{hidden:false,getElementById:id=>elements.get(id),querySelectorAll:()=>modes,createElement:()=>new Element(),createTextNode:value=>({textContent:value}),body:new Element()});
+  const selectors=[];
+  const doc=Object.assign(new EventTarget(),{hidden:false,getElementById:id=>elements.get(id),querySelector:selector=>{
+    selectors.push(selector);const [tag,id]=selector.split('#'),element=elements.get(id);
+    return element?.tagName===tag.toUpperCase()?element:null;
+  },querySelectorAll:()=>modes,createElement:()=>new Element(),createTextNode:value=>({textContent:value}),body:new Element()});
   const win=Object.assign(new EventTarget(),{confirm:()=>true,matchMedia:()=>({matches:false})});
-  const timers=new Map(),rafs=new Map(),revoked=[],blobs=[];let task=0,now=0;
+  const timers=new Map(),rafs=new Map(),revoked=[],blobs=[],objectSources=[];let task=0,now=0;
   const getUserMedia=camera||(()=>Promise.reject(new Error('No test camera')));
   vm.runInNewContext(controller,{
     document:doc,window:win,navigator:{mediaDevices:{getUserMedia}},performance:{now:()=>now},
     createMovementTracker,MOVEMENT_VERSION,startFaceTracking:detector||(()=>Promise.resolve({stop(){}})),
-    Event,AbortController,Blob,URL:{createObjectURL:source=>{if(source instanceof Blob)blobs.push(source);return `blob:test-${++task}`;},revokeObjectURL:url=>revoked.push(url)},
+    Event,AbortController,Blob,HTMLVideoElement:VideoElement,URL:{createObjectURL:source=>{objectSources.push(source);if(source instanceof Blob)blobs.push(source);return `blob:test-${++task}`;},revokeObjectURL:url=>revoked.push(url)},
     setTimeout:(fn,delay)=>{const id=++task;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),
     requestAnimationFrame:fn=>{const id=++task;rafs.set(id,fn);return id;},cancelAnimationFrame:id=>rafs.delete(id)
   });
   const el=id=>elements.get(id);
   const mode=name=>modes.find(button=>button.dataset.mode===name).click();
   const startCamera=()=>{mode('camera');el('cameraConsent').checked=true;el('cameraConsent').emit('change');el('startCamera').click();};
-  const file=(name='practice.mp4')=>{mode('clip');el('clipFile').files=[{name,size:1000,type:'video/mp4'}];el('clipFile').emit('change');el('practiceVideo').emit('loadedmetadata');};
-  return {el,mode,startCamera,file,doc,win,timers,rafs,revoked,blobs,setTime:value=>{now=value;}};
+  const file=(name='practice.mp4')=>{mode('clip');el('clipFile').files=[Object.assign(new Blob([new Uint8Array(1000)],{type:'video/mp4'}),{name})];el('clipFile').emit('change');el('practiceVideo').emit('loadedmetadata');};
+  return {el,mode,startCamera,file,doc,win,timers,rafs,revoked,blobs,objectSources,selectors,setTime:value=>{now=value;}};
 }
 function stream() {
   const track=Object.assign(new EventTarget(),{stopped:0,stop(){this.stopped++;}});
   return {track,getTracks:()=>[track],getVideoTracks:()=>[track]};
 }
+
+test('local clip object URLs are assigned to the explicitly selected native video element',()=>{
+  const h=harness();h.file();
+  assert.deepEqual(h.selectors,['video#practiceVideo']);
+  assert.equal(h.el('practiceVideo').tagName,'VIDEO');
+  assert.match(h.el('practiceVideo').src,/^blob:/);
+  assert.equal(h.objectSources.length,1);
+  assert.equal(h.objectSources[0],h.el('clipFile').files[0]);
+  assert.ok(h.objectSources[0] instanceof Blob);
+});
+
+test('a non-video element with the player ID cannot become a media URL target',()=>{
+  const h=harness({playerTag:'script'});h.file();
+  assert.equal(h.objectSources.length,0);
+  assert.equal(h.el('practiceVideo').src,undefined);
+  assert.match(h.el('sessionStatus').textContent,/video player is unavailable/);
+});
+
+test('clip loading rejects non-Blob input before creating or assigning an object URL',()=>{
+  const h=harness();h.mode('clip');
+  h.el('clipFile').files=[{name:'practice.mp4',size:1000,type:'video/mp4'}];h.el('clipFile').emit('change');
+  assert.equal(h.objectSources.length,0);
+  assert.equal(h.el('practiceVideo').src,undefined);
+  assert.equal(h.el('sessionStatus').textContent,'Choose a local video file.');
+});
 
 test('cancelled permission requests stop any camera that resolves later',async()=>{
   const pending=deferred(),h=harness({camera:()=>pending.promise});
