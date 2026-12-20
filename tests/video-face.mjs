@@ -203,3 +203,71 @@ test('Unavailable graphics gives a controlled manual fallback before any asset d
   assert.deepEqual(messages,[message]);
   assert.deepEqual(samples,[]);
 });
+
+test('live lens clears on ambiguous frames, errors and stop without serialising landmarks', async t => {
+  const f = trackingFixture(t);
+  const samples = [];
+  let view;
+  await startFaceTracking(f.video, f.canvas, {
+    onSample: s => samples.push(s),
+    onLandmarks: points => { view = points; }
+  });
+  f.tick(0,[f.face]);
+  assert.equal(view,f.face);
+  assert.deepEqual(Object.keys(samples[0]).sort(), ['eyes','headTurn','mouth','time','valid']);
+  f.tick(.125,[f.face,f.face]);
+  assert.equal(view,null);
+  f.tick(.25,[f.face]);
+  assert.equal(view,f.face);
+  f.tick(.375,[]);
+  assert.equal(view,null);
+  f.tick(.5,[f.face]);
+  f.fail();
+  f.tick(.625,[f.face]);
+  assert.equal(view,null);
+  assert.equal(f.closes(),1);
+});
+
+test('paused lens repaints after a seek, even at the same timestamp, and clears on abort', async t => {
+  const f = trackingFixture(t), controller = new AbortController();
+  let view;
+  f.video.paused = true;
+  await startFaceTracking(f.video, f.canvas, {
+    onLandmarks: points => { view = points; }, signal: controller.signal
+  });
+  f.tick(1,[f.face]);
+  assert.equal(view,f.face);
+  f.video.seeking = true;
+  f.video.dispatchEvent(new Event('seeking'));
+  assert.equal(view,null);
+  f.tick(1,[f.face]);
+  assert.equal(view,null);
+  f.video.seeking = false;
+  f.video.dispatchEvent(new Event('seeked'));
+  f.tick(1,[f.face]);
+  assert.equal(view,f.face);
+  f.video.readyState = 1;
+  f.video.dispatchEvent(new Event('pause'));
+  f.tick(1,[f.face]);
+  assert.equal(view,null);
+  f.video.readyState = 2;
+  f.video.dispatchEvent(new Event('loadeddata'));
+  f.tick(1,[f.face]);
+  assert.equal(view,f.face);
+  controller.abort();
+  assert.equal(view,null);
+  assert.equal(f.closes(),1);
+});
+
+test('optional lens rendering errors do not stop movement measurements', async t => {
+  const f = trackingFixture(t), samples = [];
+  const tracker = await startFaceTracking(f.video, f.canvas, {
+    onLandmarks() { throw Error('no lens'); }, onSample: sample => samples.push(sample)
+  });
+  f.tick(0,[f.face]);
+  f.tick(.125,[f.face]);
+  assert.equal(samples.length,2);
+  assert.equal(f.closes(),0);
+  tracker.stop();
+  assert.equal(f.closes(),1);
+});

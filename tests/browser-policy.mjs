@@ -12,7 +12,7 @@ function headers(route) {
   return Object.fromEntries(rule.headers.map(({key,value}) => [key.toLowerCase(),value]));
 }
 const site = headers('/(.*)');
-const policy = site['content-security-policy'];
+const policy = headers(policyTools.pagePath)['content-security-policy'];
 const directives = Object.fromEntries(policy.split('; ').map(rule => {
   const [name,...tokens] = rule.split(' ');
   return [name,tokens];
@@ -41,7 +41,7 @@ test('Frames, forms, browser permissions and sensitive responses are restricted'
   assert.match(defaultPermissions,/camera=\(\)/);
   assert.match(defaultPermissions,/microphone=\(self\)/);
   assert.match(headers('/observation.html')['permissions-policy'],/camera=\(self\)/);
-  assert.match(headers('/observation.html')['permissions-policy'],/microphone=\(\)/);
+  assert.match(headers('/observation.html')['permissions-policy'],/microphone=\(self\)/);
   const denied = new RegExp('^' + '/((?!observation\\.html$).*)' + '$');
   for (const route of ['/','/index.html','/video.html','/observation.html/','/observation.htmlx']) assert.ok(denied.test(route));
   assert.equal(denied.test('/observation.html'),false);
@@ -72,4 +72,15 @@ test('Field tools pass record positions as data and dashboard renders text nodes
   assert.doesNotMatch(dashboard,/\.innerHTML\s*=/);
   assert.match(dashboard,/\.textContent = text/);
   assert.match(dashboard,/row.href = 'cases.html#' \+ encodeURIComponent/);
+});
+
+test('Only the speech worker can load its external runtime or model',()=>{
+  const page=new RegExp('^'+policyTools.pagePath+'$');
+  for(const path of ['/','/account.html','/video.html','/observation.html','/js/studio.js','/js/studio-asr-worker.js/'])assert.ok(page.test(path));
+  assert.equal(page.test('/js/studio-asr-worker.js'),false);
+  assert.doesNotMatch(policy,/huggingface|xethub/);
+  const worker=headers('/js/studio-asr-worker.js')['content-security-policy'];
+  assert.match(worker,/default-src 'none'/);
+  assert.match(worker,/transformers@3[.]7[.]2/);
+  assert.doesNotMatch(worker,/supabase|unsafe-inline|'unsafe-eval'|[*]/);
 });
