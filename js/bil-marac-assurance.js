@@ -28,16 +28,21 @@
     for(const t of plan.tests) if(t.result!=='Not run'&&(!t.tester.trim()||!t.date||!t.evidence.trim()))errors.push(`${t.name}: record the tester, date and test evidence.`);
     return errors;
   }
-  function start(){
+  async function start(){
+    const root=document.getElementById('assuranceEditor');
+    root.textContent='Opening workspace…';
+    let workspace;
+    try{workspace=await window.BILAuth.workspace();}
+    catch{root.textContent='Workspace unavailable. Refresh the page or sign in again.';return;}
+    const scope=window.BILAuth.state.profile?.id?'Records are local to this account in this browser.':'Guest records last only in this tab.';
     const M=window.BILMarac, esc=M.esc, field=M.field;
     let plan=empty(),stored=false,loadError=false;
-    try{const raw=localStorage.getItem(KEY);if(raw){const parsed=JSON.parse(raw);if(parsed.version!==1||!Array.isArray(parsed.roles)||!Array.isArray(parsed.controls)||!Array.isArray(parsed.tests))throw new Error('Unsupported record');plan=parsed;stored=true;}}catch{loadError=true;}
-    const root=document.getElementById('assuranceEditor');
+    try{const raw=workspace.getItem(KEY);if(raw){const parsed=JSON.parse(raw);if(parsed.version!==1||!Array.isArray(parsed.roles)||!Array.isArray(parsed.controls)||!Array.isArray(parsed.tests))throw new Error('Unsupported record');plan=parsed;stored=true;}}catch{loadError=true;}
     const f=(key,label,value,type='textarea',options=[])=>field(key,label,value,type,options);
     const pair=(label,value)=>`<p><b>${esc(label)}</b><br>${esc(value||'Not recorded')}</p>`;
     const detail=(title,body,open=false)=>`<details class="marac-section" ${open?'open':''}><summary>${esc(title)}</summary><div class="marac-section-body">${body}</div></details>`;
     function render(){
-      root.innerHTML=`<div class="release-note"><b>Live-data release: not authorised by this register.</b> This is a local planning and evidence record. It does not enable an integration, verify staffing or confer accreditation. Confirm actual arrangements with the adopting organisation. ${stored?'Saved on this browser.':'No saved plan yet.'}</div><div id="planStatus" role="status" aria-live="polite" tabindex="-1">${loadError?'Existing planning data could not be read. Export/recover the original browser data before saving a replacement.':''}</div><form id="assuranceForm">`+
+      root.innerHTML=`<div class="release-note"><b>Live-data release: not authorised by this register.</b> This is a local planning and evidence record. It does not enable an integration, verify staffing or confer accreditation. Confirm actual arrangements with the adopting organisation. ${scope} ${stored?'Plan saved.':'No saved plan yet.'}</div><div id="planStatus" role="status" aria-live="polite" tabindex="-1">${loadError?'Existing planning data could not be read. Export/recover the original browser data before saving a replacement.':''}</div><form id="assuranceForm">`+
       detail('01 · Named delivery roles and available capacity','<p class="marac-help">Tim is listed as a proposed lead. No availability, specialist appointment or partnership is assumed. Confirm every role against a named person and evidence of time committed.</p>'+plan.roles.map((r,i)=>`<article class="marac-entry"><h3>${esc(r.role)}</h3><p>${esc(r.responsibility)}</p><div class="row">${f('role-'+i+'-name','Named person',r.name,'text')}${f('role-'+i+'-status','Appointment status',r.status,'select',['Unconfirmed','Proposed','Confirmed'])}${f('role-'+i+'-days','Committed days in the stated period',r.days,'number')}${f('role-'+i+'-period','Availability period / dates',r.period,'text')}</div>${f('role-'+i+'-evidence','Commitment evidence / cover arrangements',r.evidence)}</article>`).join(''),true)+
       detail('02 · Survivor involvement as a delivery workstream','<p class="marac-help">Required work before pilot acceptance. Dates, partner agreement and resources remain to be confirmed; the proposal below is not a claim that involvement has already happened.</p>'+`<div class="row">${f('in-lead','Named lead',plan.involvement.lead,'text')}${f('in-partner','Specialist partner and agreement status',plan.involvement.partner,'text')}${f('in-budget','Budget and approval reference',plan.involvement.budget,'text')}${f('in-dates','Agreed recruitment and review dates',plan.involvement.dates,'text')}</div>`+Object.entries({recruitment:'Safe recruitment and participation',access:'Accessible participation options',safety:'Consent, withdrawal and support',payments:'Payment / expenses / access support',children:'Children and young people’s involvement'}).map(([k,l])=>f('in-'+k,l,plan.involvement[k])).join('')+
         '<div class="scroll-table"><table><caption>Proposed participation checkpoints</caption><thead><tr><th scope="col">Stage</th><th scope="col">Gate</th><th scope="col">Activity</th></tr></thead><tbody>'+STAGES.map(s=>`<tr>${s.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')+'</tbody></table></div>')+
@@ -53,7 +58,7 @@
     }
     function read(){const next=JSON.parse(JSON.stringify(plan)),value=id=>root.querySelector('#'+id).value.trim();for(const [collection,prefix,keys]of [['roles','role',['name','status','days','period','evidence']],['controls','control',['status','owner','reviewer','date','evidence']],['tests','test',['result','tester','date','evidence']]]) next[collection].forEach((r,i)=>keys.forEach(k=>r[k]=value(prefix+'-'+i+'-'+k)));for(const [group,prefix]of [['involvement','in'],['integration','int']])Object.keys(next[group]).forEach(k=>next[group][k]=value(prefix+'-'+k));return next;}
     function status(message,ok=false){const box=root.querySelector('#planStatus');box.textContent=message;box.className=ok?'marac-success':'marac-error';box.focus();}
-    function save(next,rerender=false){if(loadError)return status('Existing data could not be read. Recover it before replacing the delivery record.');const errors=validate(next);if(errors.length)return status(errors.join(' '));try{localStorage.setItem(KEY,JSON.stringify(next));plan=next;stored=true;if(rerender)render();status('Delivery record saved in this browser. Evidence and approvals still require organisational verification.',true);}catch{status('Saving failed. Check available browser storage; your changes have not been saved.');}}
+    function save(next,rerender=false){if(loadError)return status('Existing data could not be read. Recover it before replacing the delivery record.');const errors=validate(next);if(errors.length)return status(errors.join(' '));try{workspace.setItem(KEY,JSON.stringify(next));plan=next;stored=true;if(rerender)render();status('Delivery record saved in this workspace. Evidence and approvals still require organisational verification.',true);}catch{status('Saving failed. Check available browser storage; your changes have not been saved.');}}
     render();
   }
   return {KEY,ROLES,CONTROLS,STAGES,TESTS,empty,validate,start};
