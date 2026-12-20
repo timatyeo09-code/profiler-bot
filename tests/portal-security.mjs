@@ -175,7 +175,7 @@ test('account service outages fail closed without exposing exception details', a
 
 test('private AI errors stay out of logs and of chat, report and streaming responses', async () => {
   const auth = globalThis.fetch;
-  globalThis.fetch = async (url, init) => url.startsWith(fixtureURL) ? auth(url,init)
+  globalThis.fetch = async (url, init) => new URL(url).origin === fixtureURL ? auth(url,init)
     : Response.json({ error: { message: 'private test material' } }, {status: 500});
   const logs = [], original = console.error;
   try {
