@@ -74,7 +74,12 @@ function initialiseLab() {
   const show=(id,on)=>{$(id).hidden=!on;};
   const text=(id,value)=>{$(id).textContent=value;};
   const value=id=>$(id).value.trim();
-  const video=$('practiceVideo');
+  const video=document.querySelector('video#practiceVideo');
+  // Object URLs belong only on the native media element, never a generic src sink.
+  if(!(video instanceof HTMLVideoElement)) {
+    text('sessionStatus','The practice video player is unavailable. Reload this page to try again.');
+    return;
+  }
   const canvas=$('demoCanvas');
   const engine=createMovementTracker();
   let mode='demo', stream=null, clipUrl=null, duration=DEMO_LENGTH, fileReady=false;
@@ -281,6 +286,7 @@ function initialiseLab() {
   }
   async function chooseFile(file) {
     if(!file)return;
+    if(!(file instanceof Blob)){status('Choose a local video file.',true);return;}
     const error=validateClipFile(file);if(error){status(error,true);return;}
     if(!allowClear())return;
     clearMedia();resetNotes();mode='clip';renderControls();status('Checking the clip’s duration and playback support…');
