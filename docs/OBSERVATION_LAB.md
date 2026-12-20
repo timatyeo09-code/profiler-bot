@@ -1,11 +1,11 @@
 # BIL Observation Lab — beta implementation
 
-The lab adds a standalone practice workspace to Behaviour Engine at `/observation.html`. It combines local facial-landmark measurements with a member-written observation record. Suggested moments are prompts for review, never conclusions about the person.
+The lab adds a standalone practice workspace to Behaviour Engine at `/observation.html`. It shares pitch, voice activity, close-ups, transcript and a linked timeline with Video Analysis at `/video.html`. Training Mode reveals the instruments only after the first independent attempt. The guided demo has simulated data and needs no device permissions. Suggested moments are prompts for review, never conclusions about the person.
 
 ## Scope
 
 - Recorded practice clips: one adult in one uninterrupted shot, 1–180 seconds, up to 90 MB. Restart the reference after a cut, person or camera change.
-- Live self-practice: explicit camera consent, no microphone, no recording and no upload. There is no live replay because the frames are not retained.
+- Live self-practice: explicit camera consent, with separate optional microphone access for pitch. Neither stream is recorded or uploaded. There is no live replay because the frames are not retained.
 - Synthetic walkthrough: generated measurement values demonstrate the review workflow. It is labelled synthetic and is not evidence of vision-model performance.
 - Human review: visible evidence, context, an assumption, another explanation and a neutral question. Manual BTE tags remain distinct from automated geometry suggestions.
 
@@ -17,11 +17,18 @@ The new `observation-core.js` compares dimensionless mouth and eyelid gaps, plus
 
 Invalid readings, missing/multiple faces, backwards time and sampling gaps discard the reference. Camera cuts are not reliably detected; there is no identity continuity check. Head angle, occlusion, glasses, lighting, motion and ordinary speech may change the measurements. Brief movements can be missed at the sampling rate. A mouth-gap reduction is not automatically lip compression; eye-gap reduction is not a blink-rate or emotion measurement.
 
+## Using the dashboard
+
+- Choose a clip and tap any word, repeated phrase or moment on the timeline to inspect it. Measure pitch in hertz relative to the clip median. Blank pitch segments mean there is no reliable estimate. Quiet sections, overlapping voices and background sounds all need a human check.
+- Select **Transcribe in English** for automatic local recognition of a recorded clip. Adjust the words if needed. Matching word counts preserve timings. Other manual transcripts are spaced evenly across the clip. The repeat finder groups nearby words and phrases and filters common filler words. The model can omit, invent or mistime words, especially repetitions.
+- Start facial measurement for linked eye and mouth crops, or use manual zoom to inspect another region without the face model. Choose a moment, record what you saw or heard, consider an alternative explanation and write a neutral question.
+- Camera mode has optional live pitch, no transcription and no playback. Stop the microphone independently, or stop the camera to end both. Leaving the tab also stops live devices.
+
 ## Data handling
 
-Media, geometry and notes remain in the current tab. Starting the real measurement model downloads executable/model assets from jsDelivr and Google, which receive ordinary network request metadata, but no frames or notes. The lab makes no remote AI or analytics requests. Downloading a portfolio is an explicit user action. The separate existing AI-review workspace retains its own consent and account requirements.
+Media, geometry and notes remain in the current tab. Starting the real measurement model downloads executable/model assets from jsDelivr and Google, which receive ordinary network request metadata, but no frames or notes. Optional English transcription loads about 65 MB of integrity-checked runtime and model files from jsDelivr and Hugging Face. A dedicated worker loads these before it receives local audio. The lab makes no remote AI inference or analytics requests. Downloading a portfolio is an explicit user action. The separate existing AI-review workspace retains its own consent and account requirements.
 
-Camera access is allowed only for this standalone route, with microphone access denied. Other application routes retain camera denial. The browser still asks the person for camera permission. This feature does not alter account entitlements or database access. It does not implement a Skool membership paywall; local practice follows the current publicly accessible tool model.
+The browser permissions policy allows camera access only on the standalone Observation Lab route. In the lab, microphone access requires an independent user action after starting the camera. Existing microphone support for voice notes elsewhere in the app is unchanged. This feature does not alter account entitlements or database access. It does not implement a Skool membership paywall; local practice follows the current publicly accessible tool model.
 
 ## Evaluation before a member launch
 
@@ -34,6 +41,7 @@ Test actual webcam start/stop, OS permission denial, leaving the tab, device dis
 - [MediaPipe Face Landmarker documentation](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker).
 - [Face Mesh V2 model card](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Face%20Mesh%20V2.pdf).
 - [MediaPipe Apache 2.0 licence](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE). Model/library files remain remotely hosted; retain upstream notices if they are redistributed later.
+- [Whisper tiny.en](https://huggingface.co/Xenova/whisper-tiny.en) with [Transformers.js](https://github.com/huggingface/transformers.js) for recorded speech.
 - Tim's BTE reference materials informed the short manual labels. Original PDFs, charts, scoring tables and full descriptions are not included in this repository. The lab's practice prompts use original BIL wording.
 
 See the separately prepared private research and pilot report for source comparisons, curriculum mapping and launch criteria.
