@@ -1,0 +1,36 @@
+/* Shared instruments use container sizing in the Lab and inside the embedded profiler. */
+#studioSide,#studioTimeline {min-width:0;max-width:100%;color:#eaf4fb}
+#studioSide {display:flex;flex-direction:column;gap:12px;container-type:inline-size}
+#studioSide [hidden],#studioSide[hidden],#studioTimeline[hidden],#studioTimeline [hidden]{display:none!important}
+#studioSide .ins-box {margin:0;min-width:0;padding:16px 18px;border:1px solid #273e52;border-radius:14px;background:linear-gradient(117deg,#112336,#0d1c2c 80%);font:14px/1.5 system-ui,sans-serif;color:#eaf4fb}
+.ins-box:last-child{flex:1}
+#studioSide .ins-row{display:flex;align-items:center;gap:9px;justify-content:space-between;flex-wrap:wrap}
+#studioSide .ins-title{margin:0;padding:0;line-height:1.3;font-size:16px;font-weight:630;letter-spacing:-.35px;text-transform:none;color:#eef6fc}
+#studioSide .ins-label{display:inline-flex;align-items:center;gap:6px;color:#ffd19b;font:600 10px/1.5 system-ui;letter-spacing:1px;text-transform:uppercase}
+.ins-label:before{content:"";width:5px;height:5px;background:currentColor;border-radius:50%}
+#studioSide .ins-meter{display:flex;align-items:baseline;gap:5px;margin-top:7px;min-width:0}
+#studioSide .ins-number {font:600 35px/1.1 system-ui,sans-serif;letter-spacing:-1.2px;color:#ffcd91;font-variant-numeric:tabular-nums}
+#studioSide .ins-unit {font-size:13px;color:#ffcd91}
+#studioSide .ins-delta {font:12px/1.4 ui-monospace,monospace;color:#caddf0;margin-left:4px}
+#studioSide .ins-crop{width:100%;height:auto;background:none;display:block;border:0;min-width:0;padding:0;position:static;float:none}
+#studioSide .ins-meter .ins-crop {margin-left:auto;width:47%;align-self:center;max-height:46px;background:repeating-linear-gradient(to bottom,transparent 0 10px,#274053 11px)}
+#studioSide .ins-hint{display:block;color:#a9bfd1;font:12px/1.5 system-ui,sans-serif;letter-spacing:0;margin:7px 0 0;overflow-wrap:anywhere}
+#studioSide .ins-pair,#studioSide .ins-zoom{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:9px;margin:12px 0 8px}
+#studioSide .ins-frame {margin:0;background:#081622;border:1px solid #2b4658;overflow:hidden;border-radius:8px;min-width:0}
+#studioSide .ins-caption{font-size:11px;color:#b9cede;letter-spacing:.3px;background:#152b3c;padding:3px 9px}
+#studioSide .ins-zoom>canvas:first-child {cursor:crosshair;width:auto;height:auto;max-width:100%;max-height:124px;margin:auto;touch-action:manipulation}
+#studioSide .ins-slider{flex:1;max-width:70%;accent-color:#61e5d5;padding:0;cursor:pointer}
+#studioSide button {width:auto;min-height:0;text-align:left;text-transform:none;letter-spacing:0;cursor:pointer;line-height:1.45;box-shadow:none;white-space:normal;min-width:0;display:inline-block}
+#studioSide .ins-link,#studioSide .ins-btn{background:transparent;color:#7ce9de;border:none;font:600 12px/1.4 system-ui,sans-serif;padding:3px 0}
+#studioSide .ins-btn{border:1px solid #37636b;border-radius:7px;background:#16383f;padding:8px 12px;margin-top:10px}
+#studioSide button:hover{color:#fff;background:#204257}
+#studioSide button:disabled{cursor:wait;opacity:.6}
+#studioSide .ins-words {position:relative;max-height:126px;overflow:auto;overscroll-behavior:contain;margin-top:9px;scrollbar-color:#35546e transparent;scrollbar-width:thin;font-size:14px;line-height:1.8}
+#studioSide .ins-word {border:0;background:transparent;color:#e0edf6;font:500 15px/1.55 system-ui,sans-serif;padding:0 1px;border-radius:3px;overflow-wrap:anywhere;max-width:100%}
+#studioSide .ins-word[aria-current=true],#studioSide .ins-word:hover{background:#61e5d5;color:#051824}
+#studioSide .ins-repeats{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:90px;overflow:auto}
+#studioSide .ins-repeat{background:#30284e;color:#d9c8ff;border:1px solid #534b7a;border-radius:6px;font:600 12px/1.4 system-ui,sans-serif;padding:5px 9px;overflow-wrap:anywhere}
+#studioSide .ins-repeat:before{content:"↻  "}
+#studioSide .ins-draft{width:100%;min-height:75px;display:block;background:#071624;border:1px solid #385367;border-radius:7px;font:14px/1.55 system-ui,sans-serif;color:#eaf4fb;padding:9px;margin-top:10px;resize:vertical}
+#studioSide :focus-visible{outline:2px solid #61e5d5;outline-offset:1px}
+@container (max-width:330px){#studioSide .ins-box{padding:12px}#studioSide .ins-number{font-size:29px}#studioSide .ins-meter .ins-crop{width:39%}}
