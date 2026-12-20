@@ -1,3 +1,5 @@
+import {mountStudio} from './studio.js';
+import {paintDemo} from './studio-demo.js';
 import {startFaceTracking} from './video-face.js';
 import {createMovementTracker, MOVEMENT_VERSION} from './observation-core.js';
 
@@ -90,39 +92,29 @@ function initialiseLab() {
   let replayEnd=null, replayOnly=false, latest=engine.snapshot(), editorDirty=false;
   let fileTimeout=null, stopping=false, lastQuality='';
   const getTime=()=>mode==='demo'?demoTime:mode==='camera'?(cameraElapsed+(stream?Math.max(0,(performance.now()-cameraStart)/1000):0)):video.currentTime||0;
-  const hasWork=()=>records.some(r=>r.review)||editorDirty;
+  const hasWork=()=>records.some(r=>r.review)||editorDirty||studio.hasEdits();
   const allowClear=()=>!hasWork()||window.confirm('Clear the observations and notes in this session? Export them first if you want to keep a copy.');
   const status=(message,error=false)=>{text('sessionStatus',message);$('sessionStatus').classList.toggle('error',error);};
-  const noCanvas=()=>status('The diagram could not be drawn. You can still write manual observations.',true);
-
+  function seek(time) {
+    replayEnd=null;replayOnly=false;
+    if(mode==='demo'){
+      if(running)stopMeasure();
+      engine.reset();latest=engine.snapshot();renderReadings();
+      status('Walkthrough paused. Select another moment or continue from here.');
+      demoTime=Math.min(DEMO_LENGTH,Math.max(0,time));renderDemo(demoTime);renderControls();
+    }else if(mode==='clip'&&fileReady){
+      video.pause();video.currentTime=Math.min(duration,Math.max(0,time));
+    }
+  }
+  const studio=mountStudio({video,getTime,seek,mark:t=>{
+    if(mode==='clip'||mode==='demo')seek(t);
+    openReview();
+  },canMark:()=>mode==='demo'||fileReady||!!stream});
   function renderDemo(time) {
-    const ctx=canvas.getContext('2d');
-    if(!ctx) return noCanvas();
-    const s=syntheticSample(time), mouthChanged=s.mouth<.08, eyesChanged=s.eyes<.15;
-    ctx.clearRect(0,0,960,540);
-    ctx.fillStyle='#071522';ctx.fillRect(0,0,960,540);
-    ctx.strokeStyle='#123044';ctx.lineWidth=1;
-    for(let x=0;x<960;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,540);ctx.stroke();}
-    for(let y=0;y<540;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(960,y);ctx.stroke();}
-    const glow=ctx.createRadialGradient(345,270,0,345,270,275);glow.addColorStop(0,'#15485e70');glow.addColorStop(1,'#07152200');ctx.fillStyle=glow;ctx.fillRect(0,0,960,540);
-    ctx.strokeStyle='#43697c';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(320,264,130,174,0,0,Math.PI*2);ctx.stroke();
-    ctx.setLineDash([4,8]);ctx.strokeStyle='#295167';ctx.beginPath();ctx.moveTo(320,95);ctx.lineTo(320,440);ctx.moveTo(185,255);ctx.lineTo(455,255);ctx.stroke();ctx.setLineDash([]);
-    const drawGap=(x,y,w,h,colour)=>{ctx.strokeStyle=colour;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle=colour;for(const px of [x-w,x+w]){ctx.beginPath();ctx.arc(px,y,4,0,Math.PI*2);ctx.fill();}};
-    drawGap(266,231,32,s.eyes*32,eyesChanged?'#ffd390':'#66e5dc');drawGap(374,231,32,s.eyes*32,eyesChanged?'#ffd390':'#66e5dc');
-    ctx.strokeStyle='#52778b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(320,248);ctx.lineTo(309,293);ctx.lineTo(329,293);ctx.stroke();
-    drawGap(320,335,49,Math.max(2,s.mouth*49),mouthChanged?'#ffd390':'#66e5dc');
-    ctx.fillStyle='#d4e7ef';ctx.font='500 23px system-ui';ctx.fillText('See the change.',555,125);
-    ctx.fillStyle='#91aebf';ctx.font='14px system-ui';ctx.fillText('Synthetic ratios · no face model',555,155);
-    const graph=(key,label,y,colour)=>{
-      ctx.fillStyle='#adc4d0';ctx.font='11px system-ui';ctx.fillText(label,555,y);
-      ctx.fillStyle='#d4eaf2';ctx.font='20px ui-monospace, monospace';ctx.fillText(s[key].toFixed(2),805,y+2);
-      ctx.strokeStyle='#29495d';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(555,y+62);ctx.lineTo(865,y+62);ctx.stroke();
-      ctx.strokeStyle=colour;ctx.lineWidth=2;ctx.beginPath();
-      for(let i=0;i<=Math.floor(time*8);i++){const x=555+i/(DEMO_LENGTH*8)*310;const val=syntheticSample(i/8)[key];const py=y+60-val*135;if(i===0)ctx.moveTo(x,py);else ctx.lineTo(x,py);}ctx.stroke();
-    };
-    graph('mouth','MOUTH GAP / WIDTH',217,mouthChanged?'#ffd390':'#66e5dc');graph('eyes','EYELID GAP / WIDTH',327,eyesChanged?'#ffd390':'#66e5dc');
-    ctx.fillStyle='#82a2b6';ctx.font='12px system-ui';ctx.fillText(time===0&&!running?'Run the walkthrough to begin':time<4?'Collecting a comparable reference':mouthChanged?'Simulated mouth-gap reduction':eyesChanged?'Simulated eyelid-gap reduction':time>=14?'Now review a moment in the panel':'Shapes change; meaning is not assigned',555,450);
-    ctx.fillStyle='#203b4c';ctx.fillRect(48,500,864,3);ctx.fillStyle='#66e5dc';ctx.fillRect(48,500,864*Math.min(1,time/DEMO_LENGTH),3);
+    if(mode!=='demo')return;
+    paintDemo(canvas,time,syntheticSample(time));
+    studio.demoFrame(canvas);
+    studio.tick(time);
   }
 
   function renderReadings(state=latest) {
@@ -147,9 +139,9 @@ function initialiseLab() {
     text('stageEmptyText',mode==='camera'?'Agree above, then start your own camera preview.':'Choose a short practice clip to begin.');
     text('sourceBadge',mode==='demo'?'Synthetic walkthrough':mode==='camera'?'Live · self-practice':'Local practice clip');
     const label=$('stageLabel');label.replaceChildren(Object.assign(document.createElement('span'),{}),document.createTextNode(mode==='demo'?'SYNTHETIC DATA · NO PERSON':mode==='camera'?'LIVE · NOT RECORDED · UNMIRRORED':'LOCAL CLIP · ON THIS DEVICE'));
-    text('startMeasurement',mode==='demo'?(demoTime>0?'Run walkthrough again':'Run walkthrough'):loading?'Loading model…':'Start measurement');
+    text('startMeasurement',mode==='demo'?(running?'Playing…':demoTime>=DEMO_LENGTH?'Replay demo':demoTime>0?'Resume demo':'Run walkthrough'):loading?'Loading model…':'Start measurement');
     $('startMeasurement').disabled=running||loading||(mode==='clip'&&!fileReady)||(mode==='camera'&&!stream);
-    show('stopMeasurement',running||loading);text('stopMeasurement',loading?'Cancel measurement':'Stop measurement');
+    show('stopMeasurement',running||loading);text('stopMeasurement',loading?'Cancel measurement':mode==='demo'?'Pause demo':'Stop measurement');
     $('startCamera').disabled=!$('cameraConsent').checked||cameraPending||!!stream;
     text('startCamera',cameraPending?'Waiting for camera…':'Start camera preview');
     show('stopCamera',cameraPending||!!stream);text('stopCamera',cameraPending?'Cancel camera request':'Stop camera');
@@ -158,6 +150,7 @@ function initialiseLab() {
     text('sessionClock',formatTime(getTime()));
   }
   function renderMoments() {
+    studio.marks(records.filter(r=>r.review?.decision!=='dismissed').map(r=>({time:r.time,label:r.review?.evidence||r.label})));
     const list=$('momentList');list.replaceChildren();
     for(const record of records){
       const button=document.createElement('button');button.type='button';button.className='moment';button.setAttribute('aria-pressed',String(selected===record.id));
@@ -185,13 +178,15 @@ function initialiseLab() {
   function drawClock() {cancelAnimationFrame(clockRaf);clockRaf=0;text('sessionClock',formatTime(getTime()));if(stream||!video.paused)clockRaf=requestAnimationFrame(drawClock);}
   function stopMeasure({pause=true,message}={}) {
     stopping=true;measureEpoch++;running=false;loading=false;
-    faceAbort?.abort();faceAbort=null;faceTracker?.stop();faceTracker=null;
+    faceAbort?.abort();faceAbort=null;faceTracker?.stop();faceTracker=null;studio.face(null);
     cancelAnimationFrame(demoRaf);demoRaf=0;
     if(pause) video.pause();
+    if(mode==='demo')renderDemo(demoTime);
     $('faceOverlay').getContext('2d')?.clearRect(0,0,$('faceOverlay').width,$('faceOverlay').height);
     stopping=false;renderControls();if(message)status(message);
   }
   function stopCamera(message) {
+    if(mode==='camera')studio.camera(false);
     cameraEpoch++;cameraPending=false;clearTimeout(cameraTimer);cameraTimer=null;
     if(stream)cameraElapsed+=Math.max(0,(performance.now()-cameraStart)/1000);
     stopMeasure();stream?.getTracks().forEach(track=>track.stop());stream=null;
@@ -201,7 +196,7 @@ function initialiseLab() {
     if(message)status(message);
   }
   function clearMedia() {
-    stopCamera();fileEpoch++;clearTimeout(fileTimeout);fileTimeout=null;
+    stopCamera();studio.clear();fileEpoch++;clearTimeout(fileTimeout);fileTimeout=null;
     video.pause();video.removeAttribute('src');video.load();
     if(clipUrl)URL.revokeObjectURL(clipUrl);clipUrl=null;fileReady=false;
     video.onloadedmetadata=null;video.onerror=null;replayEnd=null;replayOnly=false;
@@ -217,12 +212,12 @@ function initialiseLab() {
     if(next===mode)return;
     if(!allowClear())return;
     clearMedia();resetNotes();mode=next;duration=mode==='demo'?DEMO_LENGTH:0;
-    renderControls();renderDemo(0);
+    studio.source(mode);renderControls();renderDemo(0);
     status(mode==='demo'?'Start the walkthrough to see two simulated changes.':mode==='clip'?'Choose a practice clip. You can review it manually or start on-device measurement.':'Agree to camera use, then start your own live preview.');
   }
   function demoTick(now) {
     if(!running||mode!=='demo')return;
-    demoTime=Math.min(DEMO_LENGTH,(now-demoStart)/1000);
+    demoTime=Math.min(DEMO_LENGTH,Math.max(demoTime,(now-demoStart)/1000));
     const until=Math.floor(demoTime*8);
     for(let index=lastDemoSample+1;index<=until;index++){receive(syntheticSample(index/8));lastDemoSample=index;}
     renderDemo(demoTime);text('sessionClock',formatTime(demoTime));
@@ -233,8 +228,10 @@ function initialiseLab() {
     if(running||loading)return;
     replayEnd=null;replayOnly=false;
     if(mode==='demo'){
-      stopMeasure();engine.reset();latest=engine.snapshot();demoTime=0;lastDemoSample=-1;running=true;demoStart=performance.now();
-      status('Walkthrough running: first a short reference, then two simulated changes.');renderControls();renderReadings();demoRaf=requestAnimationFrame(demoTick);return;
+      stopMeasure();engine.reset();latest=engine.snapshot();
+      if(demoTime>=DEMO_LENGTH)demoTime=0;
+      lastDemoSample=-1;running=true;demoStart=performance.now()-demoTime*1000;
+      status(demoTime>0?'Resuming the simulated conversation.':'Watch for two changes after the short reference period.');renderControls();renderReadings();demoRaf=requestAnimationFrame(demoTick);return;
     }
     if((mode==='clip'&&!fileReady)||(mode==='camera'&&!stream))return;
     if(mode==='clip')video.pause();
@@ -246,6 +243,7 @@ function initialiseLab() {
       if(epoch!==measureEpoch||abort.signal.aborted)return;
       const tracker=await startFaceTracking(video,$('faceOverlay'),{
         signal:abort.signal,includeInvalid:true,
+        onLandmarks(points){if(epoch===measureEpoch)studio.face(points);},
         onStatus(message){
           if(epoch!==measureEpoch)return;
           status(message,/unavailable|stopped|failed/i.test(message));
@@ -276,7 +274,7 @@ function initialiseLab() {
       cameraTimer=setTimeout(()=>stopCamera('Camera stopped after three minutes. Your notes remain available; start another preview when ready.'),180000);
       await video.play();
       if(epoch!==cameraEpoch)return;
-      renderControls();drawClock();status('Live preview ready. Start measurement or mark a moment. The view is unmirrored and nothing is recorded.');
+      studio.camera(true);renderControls();drawClock();status('Live preview ready. Start measurement or mark a moment. The view is unmirrored and nothing is recorded.');
     } catch(error) {
       if(epoch!==cameraEpoch)return;
       stopCamera();
@@ -292,13 +290,13 @@ function initialiseLab() {
     clearMedia();resetNotes();mode='clip';renderControls();status('Checking the clip’s duration and playback support…');
     const epoch=++fileEpoch;
     clipUrl=URL.createObjectURL(file);video.src=clipUrl;video.muted=true;
-    const fail=message=>{if(epoch!==fileEpoch)return;clearMedia();renderControls();status(message,true);};
+    const fail=message=>{if(epoch!==fileEpoch)return;clearMedia();studio.source(mode);renderControls();status(message,true);};
     fileTimeout=setTimeout(()=>fail('The clip did not load. Try an MP4 or WebM supported by your browser.'),15000);
     video.onerror=()=>fail('This video could not be played. Try another MP4, WebM or MOV clip.');
     video.onloadedmetadata=()=>{
       if(epoch!==fileEpoch)return;clearTimeout(fileTimeout);fileTimeout=null;
       if(!Number.isFinite(video.duration)||video.duration<1||video.duration>180){fail('Choose a clip between one second and three minutes.');return;}
-      duration=video.duration;fileReady=true;text('clipName',file.name+' · '+formatTime(duration));renderControls();
+      duration=video.duration;fileReady=true;studio.clip(file,duration);text('clipName',file.name+' · '+formatTime(duration));renderControls();
       status('Clip ready. Use the playback controls, start measurement, or mark a moment yourself.');
     };
     video.load();
@@ -311,7 +309,7 @@ function initialiseLab() {
   }
   function openReview(record=null) {
     if(editorDirty&&!window.confirm('Discard the unsaved edits in the observation form?'))return;
-    if(mode==='demo'&&running)stopMeasure({message:'Walkthrough paused for your review. You can run it again at any time.'});
+    if(mode==='demo'&&running)stopMeasure({message:'Walkthrough paused for your review. Resume when you are ready.'});
     if(mode==='clip')video.pause();
     selected=record?.id||null;draftTime=record?.time??getTime();editorDirty=false;$('reviewForm').reset();
     const review=record?.review;
@@ -322,8 +320,8 @@ function initialiseLab() {
     text('candidateReason',record?(record.measurement||'')+(record.reason?' · '+record.reason:''):'You choose the observation and any BTE tag.');
     show('replayMoment',mode==='clip'&&fileReady);show('noReplay',mode==='camera');show('reviewEmpty',false);show('reviewForm',true);text('reviewStatus','');
     decisionFields();renderMoments();
-    if(mode==='demo'&&record){demoTime=record.time;renderDemo(demoTime);text('sessionClock',formatTime(demoTime));}
-    if(window.matchMedia('(max-width: 850px)').matches)$('reviewHeading').scrollIntoView({block:'start',behavior:'auto'});
+    if(record&&(mode==='demo'||(mode==='clip'&&fileReady)))seek(record.time);
+    $('reviewHeading').scrollIntoView({block:'center',behavior:'auto'});
     $('reviewDecision').focus({preventScroll:true});
   }
   async function replay() {
@@ -331,6 +329,7 @@ function initialiseLab() {
     stopMeasure({pause:true});const epoch=fileEpoch;const record=records.find(r=>r.id===selected);
     const range=replayRange(record?.time??draftTime,record?.end??draftTime,duration);
     replayOnly=true;replayEnd=range.end;video.currentTime=range.start;
+    $('stage').scrollIntoView({block:'center'});
     status('Replaying context from '+formatTime(range.start)+' to '+formatTime(range.end)+'. Measurement is paused.');
     try{await video.play();if(epoch!==fileEpoch||mode!=='clip')return;drawClock();}catch{if(epoch!==fileEpoch||mode!=='clip')return;status('Playback could not start. Use the clip’s playback controls.',true);replayEnd=null;replayOnly=false;}
   }
@@ -357,7 +356,7 @@ function initialiseLab() {
 
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>changeMode(button.dataset.mode)));
   $('startMeasurement').addEventListener('click',startMeasurement);
-  $('stopMeasurement').addEventListener('click',()=>stopMeasure({message:'Measurement stopped. Your moments and notes remain available.'}));
+  $('stopMeasurement').addEventListener('click',()=>stopMeasure({message:mode==='demo'?'Walkthrough paused. Resume when you are ready.':'Measurement stopped. Your moments and notes remain available.'}));
   $('chooseClip').addEventListener('click',()=>{$('clipFile').value='';$('clipFile').click();});
   $('clipFile').addEventListener('change',()=>chooseFile($('clipFile').files[0]));
   $('cameraConsent').addEventListener('change',()=>{if(!$('cameraConsent').checked&&(stream||cameraPending))stopCamera('Camera consent withdrawn. The camera is stopped.');renderControls();});
@@ -369,7 +368,7 @@ function initialiseLab() {
   $('cancelReview').addEventListener('click',()=>{if(editorDirty&&!window.confirm('Discard the unsaved edits in this observation?'))return;editorDirty=false;selected=null;show('reviewForm',false);show('reviewEmpty',true);renderMoments();});
   $('replayMoment').addEventListener('click',replay);
   $('exportMarkdown').addEventListener('click',()=>exportWork('md'));$('exportJson').addEventListener('click',()=>exportWork('json'));
-  $('clearSession').addEventListener('click',()=>{if(!allowClear())return;clearMedia();resetNotes();duration=mode==='demo'?DEMO_LENGTH:0;renderDemo(0);renderControls();status('Session cleared. Choose your next practice when ready.');});
+  $('clearSession').addEventListener('click',()=>{if(!allowClear())return;clearMedia();resetNotes();duration=mode==='demo'?DEMO_LENGTH:0;studio.source(mode);renderDemo(0);renderControls();status('Session cleared. Choose your next practice when ready.');});
   video.addEventListener('playing',drawClock);
   video.addEventListener('timeupdate',()=>{text('sessionClock',formatTime(getTime()));if(replayEnd!==null&&video.currentTime>=replayEnd){video.pause();replayEnd=null;replayOnly=false;status('Context replay complete. Check your observation against what you saw.');}});
   video.addEventListener('pause',()=>{if(running&&!stopping&&mode==='clip'){latest=engine.add({time:getTime(),valid:false,reason:'paused'});renderReadings();}});
@@ -378,6 +377,6 @@ function initialiseLab() {
   document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='camera')stopCamera('Camera stopped because this tab was hidden. Start a new preview when ready.');else stopMeasure({message:'Practice paused while this tab was hidden. Your notes remain available.'});}});
   window.addEventListener('pagehide',()=>{clearMedia();cancelAnimationFrame(demoRaf);cancelAnimationFrame(clockRaf);});
   window.addEventListener('beforeunload',event=>{if(hasWork()){event.preventDefault();event.returnValue='';}});
-  renderDemo(0);renderControls();renderReadings();renderMoments();
+  studio.source(mode);renderDemo(0);renderControls();renderReadings();renderMoments();
 }
 if(typeof document!=='undefined')initialiseLab();

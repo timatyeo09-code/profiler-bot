@@ -4,7 +4,7 @@ function check(signal) {
   if (signal?.aborted) throw new DOMException('Audio analysis cancelled.', 'AbortError');
 }
 
-export async function analyseAudio(file, { signal } = {}) {
+export async function analyseAudio(file, { signal, includeSamples = false } = {}) {
   check(signal);
   const Decoder = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   if (!Decoder) throw new Error('Audio analysis is unavailable in this browser. Mark times manually.');
@@ -21,6 +21,9 @@ export async function analyseAudio(file, { signal } = {}) {
   check(signal);
   if (!audio?.numberOfChannels || !audio.length || !(audio.duration > 0)) {
     throw new Error('No audio samples found. Mark times manually.');
+  }
+  if (includeSamples && (audio.sampleRate !== 16000 || audio.duration > 181)) {
+    throw new Error('This audio track could not be prepared for local analysis. Try another short clip.');
   }
 
   // RMS energy in 20 ms windows. Combine power, so channels cannot cancel out.
@@ -67,7 +70,27 @@ export async function analyseAudio(file, { signal } = {}) {
     const bin = Math.floor(i * wave.length / levels.length);
     wave[bin] = Math.max(wave[bin], Math.sqrt(value / peak));
   });
-  return { wave, pauses, duration: audio.duration };
+  const result = { wave, pauses, duration: audio.duration };
+  // Pitch and transcription use this same decode. Keep raw samples out of
+  // the normal review data, export, and remote stills-review request.
+  if (includeSamples) {
+    const mono = new Float32Array(audio.length);
+    let loudestPower = 0, loudestChannel = channels[0];
+    for (const channel of channels) {
+      let power = 0;
+      for (let j = 0; j < channel.length; j++) {
+        mono[j] += channel[j] / channels.length;
+        power += channel[j] * channel[j];
+      }
+      if (power > loudestPower) { loudestPower = power; loudestChannel = channel; }
+    }
+    // Opposite stereo polarity can cancel an otherwise clear voice.
+    let monoPower = 0;
+    for (let j = 0; j < mono.length; j++) monoPower += mono[j] * mono[j];
+    if (monoPower < loudestPower * 0.01) mono.set(loudestChannel);
+    result.samples = mono;
+  }
+  return result;
 }
 
 // Non-overlapping groups, bounded from their first event to avoid long chains.
