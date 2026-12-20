@@ -1,0 +1,71 @@
+/* Shared overlays in the live lab and clip review. Keep media controls usable. */
+.lab-modes .source-switch{grid-template-columns:repeat(4,minmax(0,1fr));width:53%}
+.lab-modes .source-switch button{line-height:1.32;padding:8px 4px}
+#shareSetup .check{font-size:12px;line-height:1.45;margin:6px 0}
+#shareSetup .source-actions{margin:8px 0 3px}
+#shareHint{color:#86dcd6}
+.lv-hud[hidden],.lv-tools [hidden],.lv-tools[hidden],.lv-hud [hidden],#liveInsights[hidden],#liveInsights [hidden]{display:none!important}
+#stage>.lv-hud{position:absolute;inset:0;height:100%;width:100%;pointer-events:none;z-index:2;container-type:inline-size;overflow:hidden}
+.lv-signal,.lv-cue,.lv-caption{background:rgba(2,13,23,.86);color:#f3fffc;box-shadow:0 2px 7px #0003;backdrop-filter:blur(5px)}
+.lv-hud .lv-signal{position:absolute;top:3%;right:2%;display:flex;align-items:center;gap:1cqw;border:1px solid #93f9e536;border-radius:7px;padding:.5cqw 1cqw;font:600 clamp(10px,1.7cqw,18px)/1.45 ui-monospace,monospace;letter-spacing:0;color:#9ffbeb}
+.lv-hud .lv-wave{position:static;display:block;max-width:none;width:14cqw;height:3.1cqw}
+.lv-hud .lv-sub{position:absolute;display:flex;justify-content:center;align-items:flex-end;inset:auto 3% 4%;text-align:center}
+.lv-hud[data-source=clip] .lv-sub{bottom:16%}
+.lv-hud .lv-caption{display:inline-block;max-width:98%;font:550 clamp(13px,3.05cqw,44px)/1.32 system-ui,sans-serif;letter-spacing:-.02em;padding:.5cqw 1.5cqw .7cqw;border-radius:.95cqw;overflow-wrap:anywhere;max-height:13cqw;overflow:hidden;text-wrap:balance}
+.lv-hud .lv-now{color:#6dffdf;text-shadow:0 0 15px #00dfac66}
+.lv-hud .lv-token[data-kind]:not([data-kind=""]){text-decoration:underline;text-decoration-color:#ffc18b;text-underline-offset:.15em;text-decoration-thickness:2px}
+.lv-hud .lv-cue{position:absolute;top:15%;left:2%;font:600 clamp(10px,1.7cqw,18px)/1.4 system-ui,sans-serif;max-width:55%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-left:3px solid #ffc478;padding:.4cqw 1cqw;border-radius:3px;color:#ffe1b6}
+#studioSide .ins-word[data-kind]:not([data-kind=""]):not([aria-current=true]){color:#ffd298;text-decoration:underline dotted #ffd29890;text-underline-offset:3px}
+#studioSide span.ins-word{cursor:default}
+.video-player .lv-hud .lv-cue{top:3%}
+.lv-tools,.lv-switch,.lv-heading{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.lv-tools{margin:10px 0 12px;min-width:0;container-type:inline-size}
+.lv-switch{margin-right:auto;gap:2px;padding:3px;background:#061322;border:1px solid #20394b;border-radius:9px}
+.lv-tools .lv-mini,#liveInsights .lv-mini{appearance:none;display:inline-flex;justify-content:center;align-items:center;color:#bed2e0;background:#0d2031;border:1px solid #304958;font:600 12px/1.2 system-ui;min-height:34px;border-radius:7px;cursor:pointer;min-width:0;padding:7px 10px;margin:0;text-transform:none;letter-spacing:0}
+.lv-switch .lv-mini{background:transparent;border-color:transparent;min-height:30px;padding:5px 9px}
+.lv-tools .lv-mini[aria-pressed=true]{color:#94ffee;background:#123f43;border-color:#246862}
+.lv-tools .lv-mini:hover,#liveInsights .lv-mini:hover{color:white;border-color:#77d6ca}
+#liveInsights{font:400 14px/1.5 system-ui,sans-serif;letter-spacing:0;margin:16px 0 22px;min-width:0;overflow-wrap:anywhere;border:1px solid #2a485e;border-radius:15px;background:radial-gradient(ellipse at 94% 0,#15364988,transparent 65%),#0b1b2b;color:#eef8fe;container-type:inline-size}
+.lv-heading{padding:14px 18px 12px;gap:13px}
+.lv-title{font-size:18px;letter-spacing:-.04em;font-weight:650}
+.lv-count{color:#74ead7;font-size:12px;margin-right:auto}
+#liveInsights .lv-empty,#liveInsights .lv-foot{color:#aac1d1;font-size:12px;padding:0 18px 14px;margin:0}
+.lv-grid{display:grid;grid-template-columns:minmax(235px,30%) 1fr;border-top:1px solid #213c4f;margin-bottom:12px;align-items:start}
+.lv-list{max-height:246px;overflow:auto;scrollbar-color:#375968 transparent;position:relative;padding:5px}
+#liveInsights .lv-item{font:530 13px/1.38 system-ui;display:flex;align-items:baseline;gap:12px;background:transparent;border:1px solid transparent;border-radius:8px;text-align:left;margin:1px 0;padding:12px;color:#c6d9e5;width:100%;cursor:pointer}
+#liveInsights .lv-item[aria-pressed=true]{background:#11393f;border-color:#1e625e;color:#ebfffc}
+#liveInsights .lv-item:hover{border-color:#66c9c5}
+.lv-stamp,.lv-when{font:550 11px/1.55 ui-monospace,monospace;letter-spacing:.04em;color:#73ebd8;flex:none}
+.lv-card{padding:15px 20px;border-left:1px solid #223e52;min-width:0;align-self:stretch}
+#liveInsights .lv-label{font:640 20px/1.25 system-ui;color:#f2f8fd;letter-spacing:-.03em;margin:5px 0}
+#liveInsights .lv-quote{color:#fff0d8;margin:8px 0 3px;font:500 17px/1.45 system-ui}
+#liveInsights .lv-detail{color:#b3cbdc;margin:5px 0;font:400 13px/1.5 system-ui}
+.lv-action{border-top:1px solid #234156;padding-top:10px;margin-top:12px}
+#liveInsights .lv-question{color:#f0f8ff;font:550 17px/1.4 system-ui;margin:3px 0 6px}
+:is(.lab-player,.video-player):fullscreen{background:#03111c;display:flex;flex-direction:column;padding:12px;justify-content:center;overflow:auto}
+:is(.lab-player,.video-player):fullscreen #stage{width:100%;max-height:none;aspect-ratio:auto;flex:1;min-height:55vh;margin:0}
+:is(.lab-player,.video-player):fullscreen :is(#tracking,#studioSignals,.status,#transcript){display:none}
+@container (max-width:630px){
+ .lv-grid{grid-template-columns:1fr}
+ .lv-list{max-height:146px}
+ .lv-card{border-top:1px solid #254255;border-left:0;padding:14px}
+ #liveInsights .lv-item{padding:8px 10px}
+}
+@container (max-width:485px){
+ .lv-tools .lv-mini{padding:5px 7px;font-size:11px}
+ .lv-switch{gap:0}
+ .lv-hud .lv-wave{display:none}
+ .lab-player .lv-hud .lv-cue{display:none}
+ .lv-hud .lv-caption{max-height:18cqw;font-size:clamp(12px,3.55cqw,16px)}
+ .lv-hud[data-source=clip] .lv-sub{bottom:max(24%,66px)}
+}
+@media(max-width:990px){
+ .lab-modes .source-switch{width:100%}
+ .lab-modes{display:block}
+ .lab-modes .source-help{padding-top:10px;max-width:none}
+}
+@media(max-width:610px){
+ .lab-modes .source-switch{grid-template-columns:1fr 1fr}
+ .lab-modes .source-switch button{font-size:12px}
+ .lv-tools{gap:5px}
+}

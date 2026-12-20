@@ -1,3 +1,5 @@
+import {drawMesh,meshEdges} from './live-mesh.js';
+
 // Optional playback aid. Download only fixed, integrity-checked assets.
 // No media, coordinates, user identifiers or notes are sent with these requests.
 const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
@@ -40,11 +42,13 @@ async function loadModel(signal) {
     signal.throwIfAborted();
     // Independent frames permit seeking in either direction. Detect a second face
     // to suspend measurements when the frame would be ambiguous.
-    return await FaceLandmarker.createFromOptions({wasmLoaderPath, wasmBinaryPath}, {
+    const detector = await FaceLandmarker.createFromOptions({wasmLoaderPath, wasmBinaryPath}, {
       baseOptions: {modelAssetBuffer, delegate: 'CPU'},
       runningMode: 'IMAGE', numFaces: 2, outputFaceBlendshapes: false,
       outputFacialTransformationMatrixes: false
     });
+    const edges = meshEdges(FaceLandmarker.FACE_LANDMARKS_TESSELATION ?? FaceLandmarker.FACE_LANDMARKS_TESSELLATION);
+    return {detector, edges};
   } finally {
     for (const url of urls) URL.revokeObjectURL(url);
   }
@@ -88,41 +92,16 @@ export function containRect(width, height, boxWidth, boxHeight) {
   return {x:(boxWidth - w) / 2, y:(boxHeight - h) / 2, w, h};
 }
 
-const mesh = [
-  [10,109,67,103,127,234,93,132,172,150,176,152,400,379,397,361,323,454,356,332,297,338,10],
-  [10,168,1,13], [67,70,127,33,234,61,172], [297,300,356,263,454,291,397],
-  [70,168,300], [33,70,133,168,362,300,263], [33,61,133,1,61,152,291,1,362,291,263]
-];
-const contours = [
-  [33,160,159,158,133,153,145,144,33], [362,385,386,387,263,373,374,380,362],
-  [61,81,13,311,291,402,14,178,61]
-];
-
-function drawOverlay(canvas, ctx, video, points) {
+function drawOverlay(canvas, ctx, video, points, edges) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const width = Math.round(canvas.clientWidth * dpr), height = Math.round(canvas.clientHeight * dpr);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const box = containRect(video.videoWidth, video.videoHeight, width, height);
-  const xy = i => [box.x + points[i].x * box.w, box.y + points[i].y * box.h];
-  function draw(paths, stroke, size) {
-    ctx.beginPath();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = size * dpr;
-    for (const [first,...rest] of paths) {
-      ctx.moveTo(...xy(first));
-      for (const i of rest) ctx.lineTo(...xy(i));
-    }
-    ctx.stroke();
-  }
-  draw(mesh, 'rgba(111,232,255,.49)', .85);
-  draw(contours, '#85efff', 1.25);
-  ctx.fillStyle = '#cbfbff';
-  for (const i of [10,70,300,33,133,362,263,168,1,61,291,152,234,454]) {
-    ctx.beginPath();
-    ctx.arc(...xy(i), 1.65 * dpr, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Graphics are optional. A drawable frame can disappear during a seek.
+  // A paint failure must not tear down the detector or its sample stream.
+  try { drawMesh(canvas,ctx,video,points,box,dpr,edges); }
+  catch { ctx.clearRect(0,0,width,height); }
 }
 
 // MediaPipe's CPU delegate still needs a browser graphics context for image
@@ -166,7 +145,7 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, onLa
   const controller = new AbortController();
   const {signal: active} = controller;
   const clear = () => ctx?.clearRect(0, 0, canvas.width, canvas.height);
-  let model, raf = 0, lastTime = -1, lastRun = -Infinity, resize, status;
+  let model, edges, raf = 0, lastTime = -1, lastRun = -Infinity, resize, status;
   function report(message) {
     if (status !== message && !signal?.aborted) onStatus?.(status = message);
   }
@@ -195,7 +174,7 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, onLa
   const timeout = setTimeout(stop, 45000);
   try {
     if (!ctx || !pixels) throw new Error('Canvas unavailable');
-    model = await loadModel(active);
+    ({detector:model, edges} = await loadModel(active));
     if (active.aborted) {
       model.close();
       active.throwIfAborted();
@@ -257,7 +236,7 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, onLa
       const {faceLandmarks} = model.detect(sample);
       const ratios = faceRatios(faceLandmarks, w, h);
       if (repaint) {
-        if (ratios) drawOverlay(canvas, ctx, video, faceLandmarks[0]);
+        if (ratios) drawOverlay(canvas, ctx, video, faceLandmarks[0], edges);
         lens(ratios ? faceLandmarks[0] : null);
         return;
       }
@@ -267,7 +246,7 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, onLa
           'Waiting for one clear, front-facing face.');
         return;
       }
-      drawOverlay(canvas, ctx, video, faceLandmarks[0]);
+      drawOverlay(canvas, ctx, video, faceLandmarks[0], edges);
       lens(faceLandmarks[0]);
       report('Tracking one face on this device. Angle and lighting can affect the readings.');
       onSample?.({time, valid:true, ...ratios});

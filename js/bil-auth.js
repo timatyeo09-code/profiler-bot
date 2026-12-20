@@ -3,7 +3,7 @@
   // Public browsing never grants access to account data or the AI APIs.
   const publicPaths = new Set([
     '/', '/index.html', '/active-support.html', '/cases.html', '/dashboard.html',
-    '/profiler.html', '/video.html', '/government-demo.html', '/governance.html', '/guided-demo.html',
+    '/profiler.html', '/video.html', '/observation.html', '/government-demo.html', '/governance.html', '/guided-demo.html',
     '/product-brief.html', '/cloud.html', '/admin.html', '/marac-assurance.html'
   ]);
   const publicPage = publicPaths.has(location.pathname);
@@ -197,7 +197,7 @@
   }
 
   window.BILAuth = { workspace, workspaceStorage, init, authHeaders, signOut, trackTool, state };
-  if (!location.pathname.endsWith('/login.html')) {
+  if (!location.pathname.endsWith('/login.html') && location.pathname !== '/observation.html') {
     if (!publicPage) document.documentElement.style.visibility = 'hidden';
     init().then(() => {
       document.documentElement.style.visibility = '';

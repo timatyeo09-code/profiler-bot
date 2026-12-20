@@ -39,6 +39,8 @@ test('Frames, forms, browser permissions and sensitive responses are restricted'
   assert.equal(site['referrer-policy'],'no-referrer');
   const defaultPermissions = headers('/((?!observation\\.html$).*)')['permissions-policy'];
   assert.match(defaultPermissions,/camera=\(\)/);
+  assert.match(defaultPermissions,/display-capture=\(\)/);
+  assert.match(headers('/observation.html')['permissions-policy'],/display-capture=\(self\)/);
   assert.match(defaultPermissions,/microphone=\(self\)/);
   assert.match(headers('/observation.html')['permissions-policy'],/camera=\(self\)/);
   assert.match(headers('/observation.html')['permissions-policy'],/microphone=\(self\)/);

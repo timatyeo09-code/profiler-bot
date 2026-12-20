@@ -1,3 +1,6 @@
+import {mountDisplay} from './live-display.js';
+import {createLiveCaptions} from './live-captions.js';
+import {findLivePauses,wordKind} from './live-events.js';
 // Shared, session-only instruments for Observation Lab and Video Analysis.
 import {analyseAudio} from './video-signals.js';
 import {analysePitch} from './studio-pitch.js';
@@ -60,6 +63,7 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
   };
   const assign=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
   const lens=mountLens({video,getTime,seek,toggle,playing,demoAt,side,make,button,canvas,header});
+  const display=mountDisplay({video,getTime,seek});
   const voice=make(side,'section','box');
   const vHead=header(voice,'Voice pitch');
   const sourceTag=make(vHead,'span','label');
@@ -70,7 +74,11 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
   const spark=canvas(meter,360,100,'Recent pitch trace');
   const vNote=make(voice,'p','hint');
   const micBtn=button(voice,'Enable live pitch',()=>{
-    if(micOn)mic.stop();else if(mode==='camera'&&cameraOn)mic.start();
+    if(micOn)mic.stop();
+    else if(mode==='camera'&&cameraOn){
+      if(!shared)mic.start();
+      else if(tabAudio?.getAudioTracks().some(t=>t.readyState==='live'))mic.start(tabAudio);
+    }
   });
   const talk=make(side,'section','box');
   const tHead=header(talk,'Transcript');
@@ -88,6 +96,10 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
   },'link');
   const start=button(talk,'Transcribe in English',requestTranscript);
   const speechNote=make(talk,'p','hint');speechNote.setAttribute('role','status');
+  const liveBtn=button(talk,'Start live captions',()=>{
+    if(captionOn){captioning.stop();return;}
+    if(mode==='camera'&&activeStream&&cameraOn)captioning.start(activeStream);
+  });
   const wordBox=make(talk,'div','words');wordBox.setAttribute('aria-label','Select a word to seek');
   const repeatsBox=make(talk,'div','repeats');
   const editbox=make(talk,'div','editor');
@@ -102,23 +114,45 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
   const timeline=mountTimeline(rack,{seek,mark,canMark});
   let mode='',duration=0,points=[],pauses=[],marks=[],repeats=[],words=[],median=null;
   let audio=null,load=null,asr=null,frame=0,active=-1,edited=false;
-  let cameraOn=false,micOn=false,lastDraw=-1,lastUpdate=-1;
+  let cameraOn=false,micOn=false,lastDraw=-1,lastUpdate=-1,sessionStart=0;
+  let shared=false,tabAudio=null,captionOn=false,activeStream=null;
+  const captionHint='Optional English captions · first download ≈65 MB. Audio is processed locally with a short delay.';
+  const captioning=createLiveCaptions({
+    getTime,
+    onWords(batch){
+      if(!captionOn||!cameraOn||mode!=='camera'||!batch.length)return;
+      setWords([...words,...batch].slice(-1000));
+    },
+    onStatus(state,msg){
+      captionOn=state==='starting'||state==='running';
+      if(mode!=='camera')return;
+      liveBtn.textContent=captionOn?(state==='starting'?'Cancel captions':'Stop captions'):'Start live captions';
+      speechNote.textContent=msg;
+    }
+  });
   const mic=createPitchMic({
     getTime,onPoint(p){
       if(!cameraOn||mode!=='camera')return;
       points.push(p);
       if(points.length>4800)points.splice(0,600);
     },
-    onStatus(state,msg){
+    onStatus(state,msg,stream){
       micOn=state==='starting'||state==='running';
       if(mode!=='camera')return;
-      micBtn.textContent=micOn?(state==='starting'?'Cancel mic request':'Stop microphone'):'Enable live pitch';
-      vNote.textContent=msg||'Microphone off.';
-      sourceTag.textContent=state==='running'?'Live mic':'Mic off';
+      activeStream=state==='running'?stream:null;
+      liveBtn.hidden=!activeStream;
+      if(!activeStream)captioning.stop();
+      speechNote.textContent=activeStream?captionHint:(shared?'Enable tab pitch to start English captions.':'Enable live pitch to start English captions.');
+      micBtn.textContent=shared?(micOn?'Stop tab pitch':'Enable tab pitch'):micOn?(state==='starting'?'Cancel mic request':'Stop microphone'):'Enable live pitch';
+      vNote.textContent=shared&&!micOn?'Tab pitch off.':msg||'Microphone off.';
+      sourceTag.textContent=shared?(micOn?'Tab audio':'Tab pitch off'):(state==='running'?'Live mic':'Mic off');
       if(!micOn){reading.textContent='—';shift.textContent='';}
     }
   });
   function plot(){
+    if(mode==='camera')pauses=findLivePauses(points);
+    const activeMarks=mode==='camera'?marks.filter(mark=>mark.time>=sessionStart):marks;
+    display.update({marks:activeMarks,words,points,pauses,repeats,median,live:mode==='camera'});
     timeline.set({duration,points,pauses,marks,repeats,live:mode==='camera'});
     timeline.tick(Math.min(duration,getTime()||0));
   }
@@ -129,12 +163,16 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
     wordBox.replaceChildren();repeatsBox.replaceChildren();
     wordBox.hidden=!words.length;edit.textContent=words.length?'Edit words':'Enter words';
     for(const word of words){
-      const link=button(wordBox,word.text,()=>seek(word.start),'word');
-      link.title='Go to '+word.start.toFixed(1)+' seconds';
+      const link=mode==='camera'?make(wordBox,'span','word',word.text):button(wordBox,word.text,()=>seek(word.start),'word');
+      const type=wordKind(word,words,repeats);
+      link.dataset.kind=type;
+      link.title=(type?type+' · ':'')+(mode==='camera'?'Approx. ':'Go to ')+word.start.toFixed(1)+' seconds';
       wordBox.append(document.createTextNode(' '));
     }
+    if(mode==='camera')wordBox.scrollTop=wordBox.scrollHeight;
     for(const entry of repeats){
       const el=button(repeatsBox,'“'+entry.text+'” ×'+entry.count,()=>seek(entry.start),'repeat');
+      if(mode==='camera')el.disabled=true;
       el.title='Repeated phrase · '+entry.start.toFixed(1)+'s';
     }
     if(words.length&&!repeats.length)make(repeatsBox,'span','hint','No nearby repeats found.');
@@ -189,7 +227,7 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
     }
     timeline.tick(t);
     if(Math.abs(lastDraw-t)<.035&&t>0&&t!==duration&&playing())return;
-    lastDraw=t;drawPitch(t);lens.tick(t);
+    lastDraw=t;drawPitch(t);lens.tick(t);display.tick(t);
     if(!words.length)return;
     const next=words.findIndex(w=>w.start<=t&&w.end>t);
     if(active===next)return;
@@ -212,7 +250,8 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
   video.addEventListener('seeking',()=>{lastDraw=-1;});
   function clear(){
     load?.abort();asr?.abort();load=asr=null;
-    cameraOn=false;mic.stop();micOn=false;mode='';
+    cameraOn=false;captioning.stop();mic.stop();micOn=false;mode='';tabAudio=activeStream=null;shared=false;
+    display.clear();liveBtn.hidden=true;micBtn.textContent='Enable live pitch';
     cancelAnimationFrame(frame);frame=0;
     duration=0;lastDraw=lastUpdate=-1;
     points=[];pauses=[];marks=[];repeats=[];words=[];median=audio=null;active=-1;
@@ -222,8 +261,9 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
     for(const el of [sourceTag,shift,vNote,speechNote])el.textContent='';
     reading.textContent='—';timeline.clear();
   }
-  function source(kind){
-    clear();mode=kind;lens.source(kind);start.disabled=true;
+  function source(kind,options={}){
+    clear();mode=kind;shared=!!options.shared;lens.source(kind);start.disabled=true;
+    display.source(mode,mode==='demo');
     micBtn.hidden=true;start.hidden=edit.hidden=true;
     talk.hidden=false;start.textContent='Transcribe in English';edit.textContent='Enter words';
     if(mode==='demo'){
@@ -232,27 +272,41 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
       speechNote.textContent='Scripted example · select a word to jump';
       setWords(demo.words);
     }else if(mode==='camera'){
-      duration=10;sourceTag.textContent='Mic off';vNote.textContent='Start the camera, then opt into live pitch.';
-      speechNote.textContent='Live practice is never recorded. To transcribe a conversation, choose a recorded clip.';
+      duration=10;sourceTag.textContent=shared?'Tab audio off':'Mic off';
+      vNote.textContent=shared?'Select tab audio in both the Lab and the browser picker.':'Start the camera, then opt into live pitch.';
+      speechNote.textContent='Live captions are optional and use a local speech model. No recording is saved.';
     }else{
       sourceTag.textContent='Local';vNote.textContent='Choose a clip to see pitch during playback.';
       speechNote.textContent='Select a clip with speech to check repeated words and phrases.';
     }
     plot();
   }
-  function camera(on){
+  function camera(on,borrowed=null){
     if(mode!=='camera')return;
-    cameraOn=on;micBtn.hidden=!on;lens.available(on);
+    cameraOn=on;micBtn.hidden=!on;lens.available(on);display.ready(on);
+    tabAudio=shared&&on?borrowed:null;
     if(!on){
-      mic.stop();
-      vNote.textContent='Microphone off. Start your camera to enable pitch.';cancelAnimationFrame(frame);
+      captioning.stop();mic.stop();activeStream=null;liveBtn.hidden=true;
+      sourceTag.textContent=shared?'Tab audio off':'Mic off';
+      vNote.textContent='Live audio stopped.';speechNote.textContent='Live captions stopped. Clear the session to remove any words.';cancelAnimationFrame(frame);
     }else{
-      vNote.textContent='Optional microphone · local pitch only. No recording.';animate();
+      // Start each source with a fresh speech history. Do not correlate between two different feeds.
+      sessionStart=getTime();points=[];pauses=[];median=null;lastUpdate=-1;setWords([]);
+      if(shared){
+        const hasAudio=!!tabAudio?.getAudioTracks().some(t=>t.readyState==='live');
+        micBtn.hidden=!hasAudio;micBtn.textContent='Enable tab pitch';
+        vNote.textContent=hasAudio?'Tab audio available. Enable pitch here.':'Video only. Share a browser tab with audio for pitch and captions.';
+        speechNote.textContent=hasAudio?'Enable tab pitch, then start live captions.':'No tab audio available.';
+      }else{
+        vNote.textContent='Optional microphone · no recording.';
+        speechNote.textContent='Enable live pitch, then start live captions.';
+      }
+      animate();
     }
     plot();
   }
   async function clip(file,seconds,decoded){
-    source('clip');duration=seconds;lens.available(true);edit.hidden=start.hidden=false;
+    source('clip');display.ready(true);duration=seconds;lens.available(true);edit.hidden=start.hidden=false;
     vNote.textContent='Measuring audio on this device…';
     speechNote.textContent='Optional local model · first download ≈65 MB from jsDelivr and Hugging Face. Audio stays here.';
     const job=new AbortController();load=job;plot();

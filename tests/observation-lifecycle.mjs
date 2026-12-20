@@ -12,7 +12,7 @@ const html = readFileSync(new URL('../observation.html', import.meta.url), 'utf8
 const deferred = () => { let resolve, reject; const promise = new Promise((yes,no) => {resolve=yes;reject=no;}); return {promise,resolve,reject}; };
 const settle = async () => { for(let i=0;i<8;i++) await Promise.resolve(); };
 
-function harness({camera, detector, play, playerTag='video', portrait=Promise.resolve(), paintDemo=()=>{}}={}) {
+function harness({camera, share, detector, play, playerTag='video', portrait=Promise.resolve(), paintDemo=()=>{}}={}) {
   const paint = new Proxy({}, {get:(_,key)=>key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true});
   class Element extends EventTarget {
     constructor(id='') { super(); Object.assign(this,{id,hidden:false,disabled:false,checked:false,value:'',textContent:'',style:{},dataset:{},children:[],classList:{toggle(){}},paused:true,ended:false,currentTime:0,duration:20,videoWidth:640,videoHeight:360,srcObject:null,files:[]}); }
@@ -33,7 +33,7 @@ function harness({camera, detector, play, playerTag='video', portrait=Promise.re
     const element=tag==='video'?new VideoElement(id):new Element(id);
     element.tagName=tag.toUpperCase();return [id,element];
   }));
-  const modes=['demo','clip','camera'].map(mode=>Object.assign(new Element(),{dataset:{mode}}));
+  const modes=['demo','clip','camera','share'].map(mode=>Object.assign(new Element(),{dataset:{mode}}));
   const selectors=[];
   const doc=Object.assign(new EventTarget(),{hidden:false,getElementById:id=>elements.get(id),querySelector:selector=>{
     selectors.push(selector);const [tag,id]=selector.split('#'),element=elements.get(id);
@@ -42,10 +42,11 @@ function harness({camera, detector, play, playerTag='video', portrait=Promise.re
   const win=Object.assign(new EventTarget(),{confirm:()=>true,matchMedia:()=>({matches:false})});
   const timers=new Map(),rafs=new Map(),revoked=[],blobs=[],objectSources=[];let task=0,now=0;
   const getUserMedia=camera||(()=>Promise.reject(new Error('No test camera')));
+  const liveCalls=[];
   vm.runInNewContext(controller,{
     // Dashboard rendering and microphone lifecycle have their own tests.
-    paintDemo,loadDemoPortrait:()=>portrait,mountStudio:()=>({marks(){},demoFrame(){},tick(){},stopLens(){},camera(){},clear(){},clip(){},face(){},source(){},hasEdits(){return false;}}),
-    document:doc,window:win,navigator:{mediaDevices:{getUserMedia}},performance:{now:()=>now},
+    paintDemo,loadDemoPortrait:()=>portrait,mountStudio:()=>({marks(){},demoFrame(){},tick(){},stopLens(){},camera(on,input){liveCalls.push({on,input});},clear(){},clip(){},face(){},source(){},hasEdits(){return false;}}),
+    document:doc,window:win,navigator:{mediaDevices:{getUserMedia,getDisplayMedia:share}},performance:{now:()=>now},
     createMovementTracker,MOVEMENT_VERSION,startFaceTracking:detector||(()=>Promise.resolve({stop(){}})),
     Event,AbortController,Blob,HTMLVideoElement:VideoElement,URL:{createObjectURL:source=>{objectSources.push(source);if(source instanceof Blob)blobs.push(source);return `blob:test-${++task}`;},revokeObjectURL:url=>revoked.push(url)},
     setTimeout:(fn,delay)=>{const id=++task;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),
@@ -54,13 +55,137 @@ function harness({camera, detector, play, playerTag='video', portrait=Promise.re
   const el=id=>elements.get(id);
   const mode=name=>modes.find(button=>button.dataset.mode===name).click();
   const startCamera=()=>{mode('camera');el('cameraConsent').checked=true;el('cameraConsent').emit('change');el('startCamera').click();};
+  const startShare=(audio=false)=>{
+    mode('share');
+    el('shareConsent').checked=true;el('shareConsent').emit('change');
+    el('shareSound').checked=audio;el('startShare').click();
+  };
   const file=(name='practice.mp4')=>{mode('clip');el('clipFile').files=[Object.assign(new Blob([new Uint8Array(1000)],{type:'video/mp4'}),{name})];el('clipFile').emit('change');el('practiceVideo').emit('loadedmetadata');};
-  return {el,mode,startCamera,file,doc,win,timers,rafs,revoked,blobs,objectSources,selectors,setTime:value=>{now=value;}};
+  return {el,mode,startCamera,startShare,liveCalls,file,doc,win,timers,rafs,revoked,blobs,objectSources,selectors,setTime:value=>{now=value;}};
 }
 function stream() {
   const track=Object.assign(new EventTarget(),{stopped:0,stop(){this.stopped++;}});
   return {track,getTracks:()=>[track],getVideoTracks:()=>[track]};
 }
+function displayStream(displaySurface) {
+  const input=stream();
+  input.track.getSettings=()=>({displaySurface});
+  input.audio=Object.assign(new EventTarget(),{readyState:'live',stop(){this.readyState='ended';}});
+  input.getAudioTracks=()=>[input.audio];
+  input.getTracks=()=>[input.track,input.audio];
+  return input;
+}
+
+test('sharing requires explicit consent in the correct mode and a supported browser',()=>{
+  const unsupported=harness();
+  unsupported.mode('share');
+  assert.equal(unsupported.el('startShare').disabled,true);
+  assert.equal(unsupported.el('shareConsent').disabled,true);
+  assert.match(unsupported.el('shareHint').textContent,/unavailable/i);
+  let calls=0;
+  const h=harness({share:()=>{calls++;return Promise.resolve(displayStream('browser'));}});
+  h.el('shareConsent').checked=true;h.el('startShare').click();
+  h.mode('share');
+  assert.equal(h.el('shareConsent').checked,false);
+  assert.equal(h.el('startShare').disabled,true);
+  h.el('startShare').click();
+  h.doc.hidden=true;h.startShare();
+  assert.equal(calls,0);
+});
+
+test('monitor, unknown and ended display tracks never reach playback or analysis',async()=>{
+  for(const source of ['monitor',undefined,'other','ended','unreadable']){
+    const input=displayStream(source==='ended'?'browser':source);
+    if(source==='ended')input.track.readyState='ended';
+    if(source==='unreadable')input.track.getSettings=()=>{throw Error('Settings unavailable');};
+    let plays=0;
+    const h=harness({share:async()=>input,play:()=>{plays++;}});
+    h.startShare(true);await settle();
+    assert.equal(plays,0);
+    assert.equal(h.liveCalls.some(item=>item.on),false);
+    assert.equal(input.track.stopped,1);
+    assert.equal(input.audio.readyState,'ended');
+    assert.equal(h.el('practiceVideo').srcObject,null);
+    assert.equal(h.el('startMeasurement').disabled,true);
+    assert.equal(h.el('shareConsent').checked,false);
+  }
+});
+
+test('only opted-in browser tabs can send audio to the analysis panel',async()=>{
+  for(const [surface,audio] of [['browser',false],['window',true],['browser',true]]){
+    const input=displayStream(surface),requests=[];
+    let cameraRequests=0;
+    const h=harness({share:async options=>{requests.push(options);return input;},camera:()=>{cameraRequests++;}});
+    h.startShare(audio);h.el('startShare').click();
+    await settle();
+    assert.equal(cameraRequests,0);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].systemAudio,'exclude');
+    assert.equal(requests[0].windowAudio,'exclude');
+    assert.equal(requests[0].monitorTypeSurfaces,'exclude');
+    assert.equal(Boolean(requests[0].audio),audio);
+    assert.equal(h.el('practiceVideo').srcObject,input);
+    assert.equal(h.el('practiceVideo').muted,true);
+    assert.equal(input.audio.readyState,surface==='browser'&&audio?'live':'ended');
+    assert.equal(h.liveCalls.at(-1).on,true);
+    assert.equal(h.liveCalls.at(-1).input,input);
+    assert.equal(h.el('shareSound').disabled,true);
+    h.el('stopShare').click();
+    assert.equal(input.audio.readyState,'ended');
+    assert.equal(h.el('shareSound').checked,false);
+  }
+});
+
+test('a stale share picker cannot attach after cancellation, consent withdrawal or switching source',async()=>{
+  for(const cancel of [
+    h=>h.el('stopShare').click(),
+    h=>{h.el('shareConsent').checked=false;h.el('shareConsent').emit('change');},
+    h=>h.mode('camera'),
+    h=>h.mode('clip')
+  ]){
+    const pending=deferred(),input=displayStream('browser');
+    const h=harness({share:()=>pending.promise});
+    h.startShare(true);
+    assert.equal(h.el('stopShare').hidden,false);
+    cancel(h);
+    pending.resolve(input);await settle();
+    assert.equal(input.track.stopped,1);
+    assert.equal(input.audio.readyState,'ended');
+    assert.equal(h.el('practiceVideo').srcObject,null);
+    assert.equal(h.liveCalls.some(item=>item.on),false);
+  }
+});
+
+test('shared preview releases video, tab audio and measurement on every exit including the three-minute limit',async()=>{
+  for(const end of [
+    h=>h.el('stopShare').click(),
+    h=>{h.el('shareConsent').checked=false;h.el('shareConsent').emit('change');},
+    h=>h.el('clearSession').click(),
+    h=>h.mode('camera'),
+    h=>{h.doc.hidden=true;h.doc.dispatchEvent(new Event('visibilitychange'));},
+    h=>h.win.dispatchEvent(new Event('pagehide')),
+    (_h,input)=>input.track.dispatchEvent(new Event('ended')),
+    h=>[...h.timers.values()].find(timer=>timer.delay===180000).fn()
+  ]){
+    let signal;
+    const input=displayStream('browser'),h=harness({
+      share:async()=>input,
+      detector:async(_video,_canvas,options)=>{signal=options.signal;return {stop(){}};}
+    });
+    h.startShare(true);await settle();
+    h.el('startMeasurement').click();await settle();
+    assert.equal(signal.aborted,false);
+    assert.equal(h.el('practiceVideo').srcObject,input);
+    end(h,input);await settle();
+    assert.equal(signal.aborted,true);
+    assert.equal(input.track.stopped,1);
+    assert.equal(input.audio.readyState,'ended');
+    assert.equal(h.liveCalls.at(-1).on,false);
+    assert.equal(h.el('shareConsent').checked,false);
+    assert.equal(h.el('practiceVideo').srcObject,null);
+    assert.equal(h.timers.size,0);
+  }
+});
 
 test('local clip object URLs are assigned to the explicitly selected native video element',()=>{
   const h=harness();h.file();

@@ -11,6 +11,10 @@
     }
   ],
   "functions": {
+    "api/next-question.js": {
+      "maxDuration": 60,
+      "regions": ["lhr1"]
+    },
     "api/video-review.js": {
       "maxDuration": 60,
       "regions": [
@@ -123,7 +127,7 @@
       "headers": [
         {
           "key": "Permissions-Policy",
-          "value": "camera=(self), geolocation=(), display-capture=(), payment=(), usb=(), microphone=(self), fullscreen=(self), clipboard-read=(), clipboard-write=(self)"
+          "value": "camera=(self), geolocation=(), display-capture=(self), payment=(), usb=(), microphone=(self), fullscreen=(self), clipboard-read=(), clipboard-write=(self)"
         }
       ]
     }

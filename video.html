@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="/video.css">
 <link rel="stylesheet" href="/studio.css">
 <link rel="stylesheet" href="/studio-timeline.css">
+<link rel="stylesheet" href="/live.css">
+<link rel="stylesheet" href="/live-question.css">
 <script src="/js/bil-auth.js?v=44"></script>
 <script type="module" src="/js/video.js"></script>
 </head>
@@ -22,7 +24,7 @@
     <nav aria-label="Practice mode">
       <a id="reviewMode" href="video.html">Review</a>
       <a id="trainingMode" href="video.html?mode=training">Training mode</a>
-      <a href="/observation.html" target="_top">Observation Lab · Live ↗</a>
+      <a href="/observation.html#live" target="_top">Live overlay ↗</a>
     </nav>
   </header>
   <p id="intro" class="lead"></p>
@@ -66,13 +68,14 @@
       <p class="sr-only" id="spoken" aria-live="polite"></p>
       <div id="tracking" hidden>
         <button id="track" aria-pressed="false">Show facial landmarks &amp; close-ups</button>
-        <p class="fine" id="faceStatus" role="status">Optional on-device model from Google and jsDelivr. Use one face in a continuous shot. No identity or emotion scoring.</p>
+        <p class="fine" id="faceStatus" role="status">Optional on-device model from Google and jsDelivr. Use one face in a continuous shot. Switch between a detailed mesh and contours. No identity or emotion scoring.</p>
         <p class="fine" id="reading"></p>
       </div>
       </div>
       <div id="studioSide" hidden></div>
       </div>
       <div id="studioTimeline" hidden></div>
+      <div id="liveInsights" hidden></div>
     </section>
     <section class="panel" aria-labelledby="timelineHeading">
       <div class="line"><h2 id="timelineHeading">Your timeline</h2><span class="label" id="count"></span></div>

@@ -111,25 +111,35 @@ export async function recognise(recogniser, pcm) {
   return timedWords(result.chunks ?? [], pcm.length / 16000, estimates);
 }
 
-if (typeof self !== 'undefined' && typeof document === 'undefined') {
+export function createSpeechHandler(loadModel, send) {
   let recogniser, started = false;
-  self.onmessage = async ({data}) => {
+  return async ({data}) => {
     try {
       if (data.type === 'load' && !started) {
         started = true;
-        recogniser = await load();
-        self.postMessage({type: 'ready'});
-      } else if (data.type === 'listen' && recogniser && data.pcm instanceof Float32Array) {
+        recogniser = await loadModel();
+        send({type: 'ready'});
+      } else if ((data.type === 'listen' || data.type === 'segment') && recogniser &&
+                 data.pcm instanceof Float32Array && data.pcm.length > 0 &&
+                 data.pcm.length <= (data.type === 'segment' ? 4.5 : 181) * 16000) {
         const model = recogniser;
         recogniser = null;
-        const words = await recognise(model, data.pcm);
-        self.postMessage({type: 'done', words});
+        let words;
+        try { words = await recognise(model, data.pcm); }
+        finally { if (data.pcm.length) data.pcm.fill(0); }
+        // Local live windows are processed serially. Clips stay one-shot.
+        if (data.type === 'segment') recogniser = model;
+        send({type: 'done', words});
       } else {
-        self.postMessage({type: 'failed'});
+        send({type: 'failed'});
       }
     } catch {
       // Never forward model exceptions, URLs or audio to logs.
-      self.postMessage({type: 'failed'});
+      send({type: 'failed'});
     }
   };
+}
+
+if (typeof self !== 'undefined' && typeof document === 'undefined') {
+  self.onmessage = createSpeechHandler(load, message => self.postMessage(message));
 }
