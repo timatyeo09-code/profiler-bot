@@ -6,7 +6,7 @@ The lab adds a standalone practice workspace to Behaviour Engine at `/observatio
 
 - Recorded practice clips: one adult in one uninterrupted shot, 1–180 seconds, up to 90 MB. Restart the reference after a cut, person or camera change.
 - Live self-practice: explicit camera consent, with separate optional microphone access for pitch. Neither stream is recorded or uploaded. There is no live replay because the frames are not retained.
-- Synthetic walkthrough: generated measurement values demonstrate the review workflow. It is labelled synthetic and is not evidence of vision-model performance.
+- The guided walkthrough animates Tim Atyeo’s photograph using scripted mouth and eyelid movements. All displayed ratios, speech, pitch and timings are simulated. No face detection or measurement is performed on the photograph.
 - Human review: visible evidence, context, an assumption, another explanation and a neutral question. Manual BTE tags remain distinct from automated geometry suggestions.
 
 ## Measurements and limits
@@ -19,9 +19,9 @@ Invalid readings, missing/multiple faces, backwards time and sampling gaps disca
 
 ## Eye detail and playback
 
-The guided example at `/observation.html#eyes` opens one second before a scripted change. Press **Play** to see it. The diagram uses the same synthetic values as the charts. For a clip in Video Analysis, select **Show facial landmarks & close-ups**. In the Observation Lab, select **Start measurement**. Training Mode keeps the instruments hidden until the learner saves an independent attempt.
+The guided example at `/observation.html#eyes` opens one second before a scripted change. Press **Play** to see it. The full portrait and both close-ups share a frame. The mouth narrows at 6 seconds and the eyelids at 11 seconds. A missing portrait leaves the timeline and other practice modes usable. For a clip in Video Analysis, select **Show facial landmarks & close-ups**. In the Observation Lab, select **Start measurement**. Training Mode keeps the instruments hidden until the learner saves an independent attempt.
 
-**Both**, **Left** and **Right** select a region by its position in the picture. **Guides** marks the measured eyelid points. **Contrast** changes only the eye display. **Expand** opens the same view with a larger crop. Playback and seek controls are available for the demo and recorded clips. Live camera practice has no replay.
+**Both**, **Left** and **Right** select a region by its position in the picture. **Guides** marks the scripted eyelid points for the animation or tracked points for a clip or camera. **Contrast** changes only the eye display. **Expand** opens the same view with a larger crop. Playback and seek controls are available for the demo and recorded clips. Live camera practice has no replay.
 
 The moving traces show the last five seconds of available eyelid and mouth gap ratios. Each value is divided by the corresponding width. The eyelid value remains the average of both eyes when one is enlarged. Missing faces and multiple faces clear the close-ups and traces. The original pixels determine the available detail. The lens does not read reflections, reconstruct text or infer gaze.
 

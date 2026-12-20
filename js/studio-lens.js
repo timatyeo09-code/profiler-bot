@@ -2,7 +2,7 @@
 // send a frame or feed the contrast treatment back into the measurement model.
 import {drawCloseups,drawManualCloseup} from './studio-face.js';
 import {faceRatios} from './video-face.js';
-import {paintDemoEyes} from './studio-demo.js';
+import {paintDemoEyes,paintDemoMouth} from './studio-demo.js';
 import {addReading,drawTrace} from './studio-trace.js';
 
 const set = (el,str) => { if(el.textContent!==str)el.textContent=str; };
@@ -48,7 +48,7 @@ export function mountLens({video, getTime, seek, toggle, playing, demoAt, side, 
     return btn;
   });
   const guideBtn=button(switches,'Guides',()=>{guides=!guides;updateLens();},'effect');
-  guideBtn.title='Show the measured eyelid points and gap';
+  guideBtn.title='Show the eyelid points and gap';
   const contrastBtn=button(switches,'Contrast',()=>{contrast=!contrast;display();},'effect');
   contrastBtn.title='Boost contrast on the eye close-up only';
   const note=make(body,'p','hint');
@@ -203,13 +203,13 @@ export function mountLens({video, getTime, seek, toggle, playing, demoAt, side, 
     if(mode!=='demo')return;
     // Recompute from the script on any seek, including a jump backwards.
     const t=sample.time;
-    if(demoSample && t>demoSample.time && t-demoSample.time<1/24 &&
+    if(playing() && demoSample && t>demoSample.time && t-demoSample.time<1/24 &&
        Math.abs(sample.eyes-demoSample.eyes)<.01 && Math.abs(sample.mouth-demoSample.mouth)<.01 && t!==18)return;
     history.length=0;
     for(let i=40;i>0;i--)if(t>=i/8)addReading(history,demoAt(t-i/8));
     demoSample=sample;
     paintDemoEyes(eyes,sample,{region,guides});
-    mouth.getContext('2d')?.drawImage(c,259,305,192,80,0,0,360,150);
+    paintDemoMouth(mouth,sample);
     readings(sample);
   }
   function stop(){
@@ -240,6 +240,7 @@ export function mountLens({video, getTime, seek, toggle, playing, demoAt, side, 
   }
   function source(kind){
     mode=kind;
+    guideBtn.title=mode==='demo'?'Show the scripted eyelid points and gap':'Show the measured eyelid points and gap';
     if(mode==='demo' && eyes.width!==1320){eyes.width=1320;eyes.height=400;}
     display();
   }
