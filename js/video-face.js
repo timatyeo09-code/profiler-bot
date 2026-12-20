@@ -221,6 +221,13 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, onLa
     lastRun = -Infinity;
     schedule();
   }
+  // Changing a lens setting while paused needs a redraw, but must not add
+  // duplicate samples to the reference window or retain the landmark array.
+  let refresh = false;
+  video.addEventListener('bil-lenschange', () => {
+    refresh = true;
+    schedule();
+  }, {signal:active});
   function update(now) {
     raf = 0;
     if (active.aborted) return;
@@ -234,7 +241,9 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, onLa
     }
     if (!video.paused && !video.ended) schedule();
     const time = video.currentTime;
-    if (time === lastTime || (!video.paused && now - lastRun < 125)) return;
+    const repaint = time === lastTime;
+    if (!refresh && (repaint || (!video.paused && now - lastRun < 125))) return;
+    refresh = false;
     lastTime = time;
     lastRun = now;
     clear();
@@ -247,6 +256,11 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, onLa
       pixels.drawImage(video, 0, 0, w, h);
       const {faceLandmarks} = model.detect(sample);
       const ratios = faceRatios(faceLandmarks, w, h);
+      if (repaint) {
+        if (ratios) drawOverlay(canvas, ctx, video, faceLandmarks[0]);
+        lens(ratios ? faceLandmarks[0] : null);
+        return;
+      }
       if (!ratios) {
         unavailable(faceLandmarks?.length > 1 ? 'multiple-faces' : faceLandmarks?.length === 0 ? 'no-face' : 'unclear-face');
         report(faceLandmarks?.length > 1 ? 'Multiple faces in view. Measurements paused.' :

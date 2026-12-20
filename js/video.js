@@ -20,7 +20,7 @@ const mode=training?'training':'review';
 $(mode+'Mode').setAttribute('aria-current','page');
 text('intro', training
   ? 'Play Sam’s case or choose a video. Mark three observations, check an assumption and write a question. Save your first attempt to reveal the review and any clip measurements.'
-  : 'Try Sam’s exercise or choose your own video to compare voice pitch, repeated phrases and facial close-ups on one timeline.');
+  : 'Choose a video to see eye detail, voice pitch and repeated phrases on one timeline. Or practise with Sam below.');
 for(const [code,name] of Object.entries(tags)) $('bte').append(new Option(code+' · '+name,code));
 text('scriptText',samContext);
 let source, round, tracker, preview, request;
@@ -28,7 +28,7 @@ let raf, last, cue, position=0, playing=false;
 const getTime=()=>source.sam ? position : video.currentTime;
 const independent=()=>training && !round.locked;
 const studio=mountStudio({
-  video,
+  video,toggle,playing:()=>!video.paused,
   getTime:()=>video.currentTime||0,
   seek:t=>{pause();seek(t);},
   // Training observations are fixed once the review tools are revealed.
@@ -251,7 +251,7 @@ $('lock').onclick=()=>{
 function stopTracking() {
   tracker?.abort();
   tracker=null;
-  studio.face(null);
+  studio.stopLens();
   text('track','Show facial landmarks & close-ups');
   $('track').setAttribute('aria-pressed','false');
   text('reading','');
@@ -295,7 +295,7 @@ function startRound() {
   $('speed').value=1;video.playbackRate=1;
   $('seek').max=source.duration;
   text('length',stamp(source.duration,false));
-  show('clip',!source.sam);show('sample',!source.sam);show('mute',!source.sam);
+  show('eyePreview',source.sam&&!training);show('clip',!source.sam);show('sample',!source.sam);show('mute',!source.sam);
   show('sam',source.sam);show('transcript',source.sam);
   $('source').replaceChildren(source.sam?'Sam':'Your clip',element('small',source.sam?'Timed transcript · 45s':'On this device'));
   seek(0);

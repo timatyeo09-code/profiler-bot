@@ -132,29 +132,178 @@ function backdrop(c) {
     c.restore();
   }
 }
-function eye(c, gap, colour) {
+// Render the illustrated iris just once at the resolution of the macro lens.
+// All fibres are deterministic so they remain stationary during a blink.
+let iris;
+function irisTexture() {
+  if (iris) return iris;
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=448;
+  const c=tile.getContext('2d');
+  if (!c) return null;
+  c.translate(224,224); c.scale(16,16);
+  ellipse(c,0,0,13.7,13.7,'#041023','#326c87',.3);
+  ellipse(c,0,0,12.9,12.9,gradient(c,[0,0,5,0,0,13],
+    '#124263','#4ff7e2','#0a91a7','#1b668d','#092849','#030f27'));
+  c.clip();
+  c.fillStyle=gradient(c,[9,-7,0,9,-7,21],'#7456eaed','#4153a644','#404aca00');
+  c.fillRect(-14,-14,28,28);
+  const polar=(angle,r)=>[Math.cos(angle)*r,Math.sin(angle)*r];
+  const fibres=['#031f4a90','#a1fff481','#04f6ca91','#072756a8','#6ab8ff96','#76ffe89f'];
+  for (let i=0;i<260;i++) {
+    const angle=i*Math.PI/130;
+    const bend=.035*Math.sin(i*13);
+    const flare=.6*Math.sin(i*2.7)+.36*Math.sin(i*.3);
+    const a=polar(angle,5.6+Math.abs(flare));
+    const b=polar(angle+bend,7.6+flare);
+    const d=polar(angle-bend*.5,9.3+flare);
+    const e=polar(angle,11.9+Math.sin(i*7));
+    path(c,[a,[...b,...d,...e]],null,fibres[i%fibres.length],.09+.14*(1+flare));
+    if (i%3===0) path(c,[b,d],null,'#a3ffefaf',.075);
+  }
+  c.fillStyle=gradient(c,[0,0,7.5,0,0,13],'#00ffd21a','#10559400','#020e2adb');
+  c.fillRect(-14,-14,28,28);
+  ellipse(c,0,0,6.1,6.1,null,'#75fce68c',.22);
+  ellipse(c,0,0,5.65,5.65,gradient(c,[0,-3,1,0,-3,8],'#0e2a41','#030b1d','#010716'),
+    '#063747',.32);
+  // Glassy crescent, small catchlights and a soft pool of light below.
+  c.fillStyle=gradient(c,[-5,-6,0,-5,-6,7],'#defdfff0','#77ebff4d','#37ceff00');
+  c.fillRect(-14,-14,28,28);
+  path(c,[[-10,-5],[-6,-12,3,-12,7,-9],[1,-10,-4,-8,-8,-3]],
+    gradient(c,[-10,-5,6,-8],'#8bfff9b3','#c3e7ff66','#ffffff00'));
+  ellipse(c,-4.3,-4.6,1.65,1.42,'#f6ffff');
+  ellipse(c,-6.65,-2.1,.66,.66,'#ddffff');
+  ellipse(c,5.9,4,.55,.55,'#cdfaffbb');
+  path(c,[[-6,8.7],[-2,11.4,2,11.1,5,9.1]],null,'#75fff0bd',.22);
+  iris=tile;
+  return tile;
+}
+
+function eye(c, gap, colour, detail = 0, guides = true, side = 1) {
   const opening=gap*76;
   const top=230-opening*.57, lower=230+opening*.43;
-  const lid=[[26,233],[48,top-4,75,top-5,102,228],[78,lower+5,52,lower+2,26,233]];
+  // Each half meets at a measured endpoint. The gap at x=63 is exactly 76×ratio.
+  const upper=[[26,233],[39,top+2,50,top,63,top],[79,top,87,top+1,102,228]];
+  const bottom=[[102,228],[89,lower-1,80,lower,63,lower],[47,lower,38,lower-1,26,233]];
+  const lid=[...upper,...bottom.slice(1)];
   c.save();
-  path(c,lid,'#113342');c.clip();
-  c.fillStyle=gradient(c,[0,top,0,lower],'#4e98ab','#c9fff3','#6dd6d7');
-  c.fillRect(25,210,80,40);
-  ellipse(c,63,229,13,13,'#083444','#0e4f5c',2);
-  ellipse(c,63,229,10,10,'#168596',colour,1.5);
-  for(let i=0;i<20;i++) {
-    const a=i*Math.PI/10;
-    path(c,[[63+Math.sin(a)*5,229+Math.cos(a)*5],[63+Math.sin(a)*10,229+Math.cos(a)*10]],null,'#9bffff99',.8);
+  path(c,lid,'#071f36'); c.clip();
+  c.fillStyle=gradient(c,[26,0,102,0],'#123557','#79c5d1','#defff8','#88d4e0','#152c61');
+  c.fillRect(25,183,80,90);
+  c.fillStyle=gradient(c,[63,224,13,63,224,32],'#0a526e77','#70fff035','#11375300');
+  c.fillRect(25,183,80,90);
+  const texture=irisTexture();
+  if (texture) {
+    // Match lighting direction between the two eyes despite mirrored outlines.
+    c.save(); c.translate(63,229); c.scale(side,1);
+    c.drawImage(texture,-14,-14,28,28);
+    c.restore();
   }
-  ellipse(c,63,229,5.5,5.5,'#031423');
-  ellipse(c,60,225,2.5,2.5,'white');
+  c.fillStyle=gradient(c,[0,top,0,lower],'#010e2ec4','#0b225000','#08163c00','#0855955c');
+  c.fillRect(25,183,80,90);
   c.restore();
-  path(c,lid,null,colour,1.8);
-  path(c,[[27,229],[55,top-14,76,top-14,104,224]],null,'#6ec5d6b9',1.2);
-  path(c,[[33,241],[59,lower+12,86,lower+8,102,233]],null,'#a7efe683',1.2);
-  path(c,[[63,top],[63,lower]],null,'#ffffff66',1);
-  for(const [x,y] of [[26,233],[102,228],[63,top],[63,lower]])ellipse(c,x,y,2.5,2.5,colour,'#102f42',.85);
+  if (detail) {
+    path(c,upper,null,'#040d23',2.4);
+    path(c,upper,null,'#388aadb8',.36);
+    path(c,bottom,null,'#041126',1.8);
+    path(c,bottom,null,gradient(c,[26,0,102,0],'#397388','#8cfff6','#478fc8'),.53);
+    path(c,[[24,231],[48,top-8,76,top-9,105,226]],null,'#051127bc',1.45);
+    path(c,[[24,230],[48,top-9,76,top-10,105,225]],null,'#76cae16e',.46);
+    path(c,[[28,236],[55,lower+9,83,lower+8,104,230]],null,'#75dae976',.45);
+    if (guides) {
+      // Size in local units so strokes remain crisp in either magnification.
+      const s=detail;
+      c.setLineDash([1.3*s,1.6*s]);
+      for (const y of [top,lower]) path(c,[[63,y],[110,y]],null,'#b2fff88c',.46*s);
+      c.setLineDash([]);
+      path(c,[[110,top],[110,lower]],null,colour,.95*s);
+      for (const y of [top,lower]) {
+        path(c,[[107.4,y],[112.6,y]],null,colour,1.1*s);
+        ellipse(c,63,y,1.65*s,1.65*s,colour,'#06192e',.59*s);
+      }
+    }
+  } else {
+    path(c,lid,null,colour,1.55);
+    path(c,[[27,229],[55,top-14,76,top-14,104,224]],null,'#6ec5d6b9',1.2);
+    path(c,[[33,241],[59,lower+12,86,lower+8,102,233]],null,'#a7efe683',1.2);
+    for(const [x,y] of [[26,233],[102,228],[63,top],[63,lower]])ellipse(c,x,y,2.3,2.3,colour,'#102f42',.85);
+  }
 }
+
+function eyeBackdrop(c) {
+  c.fillStyle=gradient(c,[-126,0,126,0],'#051529','#0d455c','#091e36','#212e56','#0d1129');
+  c.fillRect(-180,140,360,180);
+  c.save(); c.globalAlpha=.47; shell(c,head); c.restore();
+  for (const side of [-1,1]) {
+    c.save(); c.scale(side,1);
+    c.fillStyle=gradient(c,[63,228,8,63,228,69],'#031027f7','#03102796','#07122500');
+    c.fillRect(0,148,155,160);
+    path(c,[[19,203],[39,196],[77,189],[97,191],[114,204],[83,198],[47,204],[25,212],[19,203]],
+      '#051427ba',side<0?'#75faf799':'#b1a9fc88',.6);
+    path(c,[[19,227],[40,206,81,194,112,216]],null,'#7cc8f65c',.4);
+    path(c,[[20,233],[53,267,94,250,115,224]],null,'#8ebad660',.5);
+    c.restore();
+  }
+}
+
+// The lens and the walkthrough use the same illustrated lids and sample.
+// No magnification of a low-resolution screenshot and no video data involved.
+const eyeLayers = new WeakMap();
+export function paintDemoEyes(canvas, sample, {region = 'both', guides = false} = {}) {
+  const c=canvas.getContext('2d');
+  if (!c) return false;
+  const {width,height}=canvas;
+  c.clearRect(0,0,width,height);
+  if (!width || !height || !Number.isFinite(sample?.eyes) || sample.eyes < 0 || sample.eyes > 1) return false;
+  const side=region==='frame-left' ? -1 : region==='frame-right' ? 1 : 0;
+  const scale=Math.min(width/(side?108:246),height/(side?32:74));
+  const x=width/2-side*63*scale, y=height/2-229*scale;
+  let layer=eyeLayers.get(canvas);
+  if (!layer || layer.side!==side || layer.tile.width!==width || layer.tile.height!==height) {
+    const tile=document.createElement('canvas');
+    tile.width=width; tile.height=height;
+    const bg=tile.getContext('2d');
+    if (!bg) return false;
+    bg.fillStyle='#071522'; bg.fillRect(0,0,width,height);
+    bg.save(); bg.translate(x,y); bg.scale(scale,scale);
+    eyeBackdrop(bg);
+    bg.restore();
+    layer={side,tile};
+    eyeLayers.set(canvas,layer);
+  }
+  c.drawImage(layer.tile,0,0);
+  c.save(); c.translate(x,y); c.scale(scale,scale);
+  c.lineJoin='round'; c.lineCap='round';
+  for (const sign of side?[side]:[-1,1]) {
+    c.save(); c.scale(sign,1);
+    eye(c,sample.eyes,sample.eyes<.15?amber:aqua,side ? .54 : 1,guides,sign);
+    c.restore();
+  }
+  c.restore();
+  return true;
+}
+
+let motionPreference;
+function dial(c,time) {
+  motionPreference ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  if (motionPreference?.matches || !Number.isFinite(time)) return;
+  c.save();
+  c.translate(0,231); c.rotate(time*Math.PI/9-Math.PI*.65);
+  for (let i=0;i<2;i++) {
+    const colour=i===0?aqua:'#ac9dff';
+    c.rotate(Math.PI*i);
+    for (let j=0;j<12;j++) {
+      c.globalAlpha=(12-j)/16;
+      c.beginPath(); c.arc(0,0,228,-.032*(j+1),-.032*j);
+      c.strokeStyle=colour; c.lineWidth=2.5; c.stroke();
+    }
+    c.globalAlpha=1;
+    ellipse(c,228,0,8,8,colour+'33');
+    ellipse(c,228,0,3.5,3.5,colour);
+  }
+  c.restore();
+}
+
 function lips(c, gap, colour) {
   const h=gap*104/2, u=345-h, v=345+h;
   const top=[[0,u],[12,u-2],[27,u+1],[52,345]];
@@ -198,11 +347,12 @@ export function paintDemo(canvas, time, sample) {
   c.save();
   c.drawImage(layer,0,0);
   c.translate(355,0);
+  dial(c,time);
   const eyes=sample.eyes<.15, mouth=sample.mouth<.08;
   c.lineJoin='round'; c.lineCap='round';
   for(const sign of [-1,1]){
     c.save();c.scale(sign,1);
-    eye(c,sample.eyes,eyes?amber:aqua);
+    eye(c,sample.eyes,eyes?amber:aqua,0,true,sign);
     lips(c,sample.mouth,mouth?amber:aqua);
     c.restore();
   }

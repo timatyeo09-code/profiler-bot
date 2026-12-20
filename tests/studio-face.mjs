@@ -5,12 +5,80 @@ import {drawCloseups, drawManualCloseup} from '../js/studio-face.js';
 const frame = (videoWidth = 640, videoHeight = 360) => ({videoWidth, videoHeight, readyState: 2});
 function canvas(width = 360, height = 150) {
   const ctx = {
-    last: null,
-    clearRect(...args) { assert.deepEqual(args, [0,0,width,height]); this.last = null; },
+    last: null, dots: [], ticks: [], depth: 0,
+    clearRect(...args) {
+      assert.deepEqual(args, [0,0,width,height]);
+      this.last = null;
+      this.dots = [];
+      this.ticks = [];
+    },
+    save() { this.depth++; }, restore() { this.depth--; },
+    rect() {}, clip() {}, beginPath() {}, stroke() {}, fill() {},
+    moveTo(x,y) { this.ticks.push([x,y]); },
+    lineTo(x,y) { this.ticks.push([x,y]); },
+    arc(x,y) { this.dots.push([x,y]); },
     drawImage(...args) { this.last = args; }
   };
   return {width,height,ctx,getContext: type => type === '2d' ? ctx : null};
 }
+
+function project({ctx}, {x,y}) {
+  const [frame,sx,sy,sw,sh,dx,dy,dw,dh] = ctx.last;
+  return [dx + (x * frame.videoWidth - sx) * (dw / sw), dy + (y * frame.videoHeight - sy) * (dh / sh)];
+}
+
+test('single eye follows the frame side in mirrored video and stays centred across a blink', () => {
+  const video = frame(), eyes = canvas(660,200), lips = canvas();
+  for (const mirror of [false,true]) {
+    for (const region of ['frame-left','frame-right']) {
+      const p = face();
+      if (mirror) p.forEach(pt => { pt.x = 1 - pt.x; });
+      const first = (region === 'frame-left') !== mirror;
+      const ids = first ? [33,133,159,145] : [263,362,386,374];
+      assert.equal(drawCloseups(video,p,eyes,lips,{region}),true);
+      checkCrop(eyes,video,ids.map(i => p[i]));
+      checkCrop(lips,video,[p[61],p[291],p[13],p[14]]);
+      const crop = eyes.ctx.last;
+      assert.ok(crop[3] > .14 * video.videoWidth && crop[3] < .20 * video.videoWidth);
+      assert.equal(eyes.ctx.dots.length,0);
+      p[ids[2]] = p[ids[3]];
+      assert.equal(drawCloseups(video,p,eyes,lips,{region,guides:true}),true);
+      assert.deepEqual(eyes.ctx.last,crop);
+      assert.equal(eyes.ctx.ticks.length,0);
+      assert.equal(eyes.ctx.dots.length,2);
+    }
+  }
+});
+
+test('guides mark actual gap endpoints and length, respecting tilt, shifted crops and letterboxing', () => {
+  const eyes = canvas(660,200), lips = canvas();
+  for (const video of [frame(),frame(360,640)]) {
+    for (const region of ['both','frame-left','frame-right']) {
+      const p = face();
+      p[159].x -= .005;
+      p[33].x = .001;
+      assert.equal(drawCloseups(video,p,eyes,lips,{region,guides:true}),true);
+      const lids = region === 'both' ? [159,145,386,374] : region === 'frame-left' ? [159,145] : [386,374];
+      assert.equal(eyes.ctx.depth,0);
+      assert.equal(lips.ctx.dots.length,0);
+      assert.equal(eyes.ctx.dots.length,lids.length);
+      lids.forEach((id,i) => {
+        const [x,y] = project(eyes,p[id]), [a,b] = eyes.ctx.dots[i];
+        assert.ok(Math.hypot(x-a,y-b) < 1e-7);
+      });
+      const [, , , , ,dx,dy,dw,dh] = eyes.ctx.last;
+      for (const [x,y] of eyes.ctx.ticks) assert.ok(x >= dx && y >= dy && x <= dx + dw && y <= dy + dh);
+      if (region === 'frame-right') {
+        const [[a,b],[c,d]] = eyes.ctx.dots, [[x,y],[u,v]] = eyes.ctx.ticks;
+        assert.ok(Math.hypot((a-c)-(x-u),(b-d)-(y-v)) < 1e-7);
+        assert.ok(x > project(eyes,p[263])[0]);
+      }
+      assert.equal(drawCloseups(video,null,eyes,lips,{region,guides:true}),false);
+      assert.equal(eyes.ctx.dots.length,0);
+      assert.equal(eyes.ctx.ticks.length,0);
+    }
+  }
+});
 function face() {
   const points = [];
   for (const [i,x,y] of [

@@ -3,7 +3,8 @@ import {analyseAudio} from './video-signals.js';
 import {analysePitch} from './studio-pitch.js';
 import {createPitchMic} from './studio-mic.js';
 import {transcribe,repeatedPhrases} from './studio-speech.js';
-import {drawCloseups,drawManualCloseup} from './studio-face.js';
+import {mountLens} from './studio-lens.js';
+import {drawDot} from './studio-trace.js';
 import {mountTimeline} from './studio-timeline.js';
 
 export function distributeWords(str,start,end){
@@ -41,7 +42,7 @@ function medianPitch(points){
   return nums.length?nums[Math.floor(nums.length/2)]:null;
 }
 
-export function mountStudio({video,getTime,seek,mark,canMark}){
+export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demoAt}){
   const side=document.getElementById('studioSide'), rack=document.getElementById('studioTimeline');
   const make=(parent,tag,cls,text='')=>{
     const el=document.createElement(tag);el.className='ins-'+cls;
@@ -58,6 +59,7 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
     const bar=make(parent,'div','row');make(bar,'h3','title',label);return bar;
   };
   const assign=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+  const lens=mountLens({video,getTime,seek,toggle,playing,demoAt,side,make,button,canvas,header});
   const voice=make(side,'section','box');
   const vHead=header(voice,'Voice pitch');
   const sourceTag=make(vHead,'span','label');
@@ -70,26 +72,6 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
   const micBtn=button(voice,'Enable live pitch',()=>{
     if(micOn)mic.stop();else if(mode==='camera'&&cameraOn)mic.start();
   });
-  const lens=make(side,'section','box');
-  const lHead=header(lens,'Close-ups');
-  const manualBtn=button(lHead,'Manual zoom',()=>{
-    manual=!manual;manualMode();drawManual();
-  },'link');
-  const windows=make(lens,'div','pair');
-  const spot=label=>{
-    const fig=make(windows,'figure','frame');
-    const c=canvas(fig,360,150,label+' detail');
-    make(fig,'figcaption','caption',label);
-    return c;
-  };
-  const eyes=spot('Eyes'),mouth=spot('Mouth');
-  const zoomBox=make(lens,'div','zoom');
-  const nav=canvas(zoomBox,256,144,'Choose a point in this frame');
-  const detail=canvas(zoomBox,360,202,'Enlarged section of the current frame');
-  const zRow=make(lens,'div','row');
-  const zLabel=make(zRow,'label','hint','Zoom ×3');
-  const zoom=make(zRow,'input','slider');zoom.type='range';zoom.min='1';zoom.max='8';zoom.step='.5';zoom.value='3';zoom.id='studioZoom';zLabel.htmlFor=zoom.id;
-  const lensNote=make(lens,'p','hint');
   const talk=make(side,'section','box');
   const tHead=header(talk,'Transcript');
   const transcriptText=()=>words.map(w=>w.text).join(' ');
@@ -119,8 +101,8 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
   });
   const timeline=mountTimeline(rack,{seek,mark,canMark});
   let mode='',duration=0,points=[],pauses=[],marks=[],repeats=[],words=[],median=null;
-  let audio=null,load=null,asr=null,frame=0,active=-1,edited=false,manual=false,tracking=false;
-  let cameraOn=false,micOn=false,x=.5,y=.5,lastDraw=-1,lastUpdate=-1;
+  let audio=null,load=null,asr=null,frame=0,active=-1,edited=false;
+  let cameraOn=false,micOn=false,lastDraw=-1,lastUpdate=-1;
   const mic=createPitchMic({
     getTime,onPoint(p){
       if(!cameraOn||mode!=='camera')return;
@@ -140,50 +122,7 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
     timeline.set({duration,points,pauses,marks,repeats,live:mode==='camera'});
     timeline.tick(Math.min(duration,getTime()||0));
   }
-  function manualMode(){
-    manualBtn.setAttribute('aria-pressed',String(manual));
-    manualBtn.textContent=manual?'Auto crops':'Manual zoom';
-    windows.hidden=manual;zoomBox.hidden=zRow.hidden=!manual;
-    lensNote.textContent=manual?'Pick a point on the left or use the arrow keys.':
-      mode==='demo'?'Synthetic detail · linked to the diagram':
-      tracking?'Tracking the current frame on this device.':'Start face tracking or use manual zoom.';
-  }
-  function moveZoom(a,b){
-    x=Math.max(0,Math.min(1,a));y=Math.max(0,Math.min(1,b));drawManual();
-  }
-  nav.tabIndex=0;
-  nav.addEventListener('pointerdown',e=>{
-    const r=nav.getBoundingClientRect();
-    moveZoom((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
-  });
-  nav.addEventListener('keydown',e=>{
-    const step={ArrowRight:[.04,0],ArrowLeft:[-.04,0],ArrowUp:[0,-.04],ArrowDown:[0,.04]}[e.key];
-    if(step){e.preventDefault();moveZoom(x+step[0],y+step[1]);}
-  });
-  zoom.addEventListener('input',()=>{zLabel.textContent='Zoom ×'+zoom.value;drawManual();});
   function wipe(c){c.getContext('2d')?.clearRect(0,0,c.width,c.height);}
-  function drawManual(){
-    if(!manual)return;
-    if(!drawManualCloseup(video,x,y,detail,Number(zoom.value))){wipe(nav);return;}
-    const ctx=nav.getContext('2d');
-    const w=video.videoWidth,h=video.videoHeight;
-    const scale=Math.min(256/w,180/h);
-    if(nav.width!==Math.round(w*scale)||nav.height!==Math.round(h*scale)){
-      nav.width=Math.max(1,Math.round(w*scale));nav.height=Math.max(1,Math.round(h*scale));
-    }
-    ctx.drawImage(video,0,0,nav.width,nav.height);
-    ctx.strokeStyle='#61e5d5';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x*nav.width,y*nav.height,9,0,Math.PI*2);ctx.stroke();
-  }
-  function face(landmarks){
-    if(mode==='demo')return;
-    const ok=drawCloseups(video,landmarks,eyes,mouth);
-    if(ok!==tracking){tracking=ok;manualMode();}
-  }
-  function demoFrame(c){
-    if(mode!=='demo')return;
-    eyes.getContext('2d')?.drawImage(c,211,170,288,120,0,0,360,150);
-    mouth.getContext('2d')?.drawImage(c,259,305,192,80,0,0,360,150);
-  }
   function setWords(next){
     words=next;active=-1;
     repeats=repeatedPhrases(words);
@@ -237,7 +176,10 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
       if(pen&&p.time-prev<=.16)ctx.lineTo(a,b);else ctx.moveTo(a,b);
       prev=p.time;pen=true;
     }
-    ctx.stroke();ctx.fillStyle='#d6e7f1';ctx.fillRect((t-from)*60,0,2,100);
+    ctx.stroke();
+    const cursor=Math.min(358,Math.max(1,(t-from)*60));
+    ctx.fillStyle='#eefaff88';ctx.fillRect(cursor,0,2,100);
+    if(current&&visible)drawDot(ctx,cursor,92-84*Math.log2(current/60)/Math.log2(500/60),'#ffcd91');
   }
   function tick(t){
     if(!mode||!Number.isFinite(t))return;
@@ -246,8 +188,8 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
       if(micOn&&median)vNote.textContent='Live median '+Math.round(median)+' Hz · no audio saved';
     }
     timeline.tick(t);
-    if(Math.abs(lastDraw-t)<.035&&t>0)return;
-    lastDraw=t;drawPitch(t);drawManual();
+    if(Math.abs(lastDraw-t)<.035&&t>0&&t!==duration&&playing())return;
+    lastDraw=t;drawPitch(t);lens.tick(t);
     if(!words.length)return;
     const next=words.findIndex(w=>w.start<=t&&w.end>t);
     if(active===next)return;
@@ -267,7 +209,7 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
   }
   for(const name of ['playing','pause','timeupdate'])video.addEventListener(name,animate);
   for(const name of ['seeked','loadeddata'])video.addEventListener(name,()=>{lastDraw=-1;animate();});
-  video.addEventListener('seeking',()=>{face(null);wipe(nav);wipe(detail);lastDraw=-1;});
+  video.addEventListener('seeking',()=>{lastDraw=-1;});
   function clear(){
     load?.abort();asr?.abort();load=asr=null;
     cameraOn=false;mic.stop();micOn=false;mode='';
@@ -276,14 +218,13 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
     points=[];pauses=[];marks=[];repeats=[];words=[];median=audio=null;active=-1;
     draft.value='';editbox.hidden=true;edit.disabled=false;edited=false;
     wordBox.replaceChildren();repeatsBox.replaceChildren();wordBox.hidden=repeatsBox.hidden=true;
-    manual=tracking=false;x=y=.5;zoom.value='3';zLabel.textContent='Zoom ×3';
-    for(const c of [nav,detail,eyes,mouth,spark])wipe(c);
-    for(const el of [sourceTag,shift,vNote,speechNote,lensNote])el.textContent='';
+    lens.clear();wipe(spark);
+    for(const el of [sourceTag,shift,vNote,speechNote])el.textContent='';
     reading.textContent='—';timeline.clear();
   }
   function source(kind){
-    clear();mode=kind;manualMode();start.disabled=true;
-    micBtn.hidden=true;manualBtn.hidden=true;start.hidden=edit.hidden=true;
+    clear();mode=kind;lens.source(kind);start.disabled=true;
+    micBtn.hidden=true;start.hidden=edit.hidden=true;
     talk.hidden=false;start.textContent='Transcribe in English';edit.textContent='Enter words';
     if(mode==='demo'){
       const demo=demoSignals();points=demo.points;pauses=demo.pauses;duration=18;median=medianPitch(points);
@@ -301,9 +242,9 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
   }
   function camera(on){
     if(mode!=='camera')return;
-    cameraOn=on;micBtn.hidden=!on;manualBtn.hidden=!on;
+    cameraOn=on;micBtn.hidden=!on;lens.available(on);
     if(!on){
-      mic.stop();manual=false;face(null);manualMode();wipe(nav);wipe(detail);
+      mic.stop();
       vNote.textContent='Microphone off. Start your camera to enable pitch.';cancelAnimationFrame(frame);
     }else{
       vNote.textContent='Optional microphone · local pitch only. No recording.';animate();
@@ -311,7 +252,7 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
     plot();
   }
   async function clip(file,seconds,decoded){
-    source('clip');duration=seconds;manualBtn.hidden=edit.hidden=start.hidden=false;
+    source('clip');duration=seconds;lens.available(true);edit.hidden=start.hidden=false;
     vNote.textContent='Measuring audio on this device…';
     speechNote.textContent='Optional local model · first download ≈65 MB from jsDelivr and Hugging Face. Audio stays here.';
     const job=new AbortController();load=job;plot();
@@ -330,7 +271,7 @@ export function mountStudio({video,getTime,seek,mark,canMark}){
       if(!audio){speechNote.textContent='No readable audio. Enter words for approximate timings.';start.hidden=true;}
     }
   }
-  return {source,camera,clip,tick,face,demoFrame,clear,
+  return {source,camera,clip,tick,face:lens.face,stopLens:lens.stop,demoFrame:lens.demoFrame,showDemo:lens.showDemo,clear,
     hasEdits:()=>edited||hasDraft(),
     marks:next=>{marks=next;if(mode)plot();}};
 }

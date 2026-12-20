@@ -17,6 +17,14 @@ The new `observation-core.js` compares dimensionless mouth and eyelid gaps, plus
 
 Invalid readings, missing/multiple faces, backwards time and sampling gaps discard the reference. Camera cuts are not reliably detected; there is no identity continuity check. Head angle, occlusion, glasses, lighting, motion and ordinary speech may change the measurements. Brief movements can be missed at the sampling rate. A mouth-gap reduction is not automatically lip compression; eye-gap reduction is not a blink-rate or emotion measurement.
 
+## Eye detail and playback
+
+The guided example at `/observation.html#eyes` opens one second before a scripted change. Press **Play** to see it. The diagram uses the same synthetic values as the charts. For a clip in Video Analysis, select **Show facial landmarks & close-ups**. In the Observation Lab, select **Start measurement**. Training Mode keeps the instruments hidden until the learner saves an independent attempt.
+
+**Both**, **Left** and **Right** select a region by its position in the picture. **Guides** marks the measured eyelid points. **Contrast** changes only the eye display. **Expand** opens the same view with a larger crop. Playback and seek controls are available for the demo and recorded clips. Live camera practice has no replay.
+
+The moving traces show the last five seconds of available eyelid and mouth gap ratios. Each value is divided by the corresponding width. The eyelid value remains the average of both eyes when one is enlarged. Missing faces and multiple faces clear the close-ups and traces. The original pixels determine the available detail. The lens does not read reflections, reconstruct text or infer gaze.
+
 ## Using the dashboard
 
 - Choose a clip and tap any word, repeated phrase or moment on the timeline to inspect it. Measure pitch in hertz relative to the clip median. Blank pitch segments mean there is no reliable estimate. Quiet sections, overlapping voices and background sounds all need a human check.
