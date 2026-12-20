@@ -12,7 +12,7 @@ const html = readFileSync(new URL('../observation.html', import.meta.url), 'utf8
 const deferred = () => { let resolve, reject; const promise = new Promise((yes,no) => {resolve=yes;reject=no;}); return {promise,resolve,reject}; };
 const settle = async () => { for(let i=0;i<8;i++) await Promise.resolve(); };
 
-function harness({camera, detector, play, playerTag='video'}={}) {
+function harness({camera, detector, play, playerTag='video', portrait=Promise.resolve(), paintDemo=()=>{}}={}) {
   const paint = new Proxy({}, {get:(_,key)=>key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true});
   class Element extends EventTarget {
     constructor(id='') { super(); Object.assign(this,{id,hidden:false,disabled:false,checked:false,value:'',textContent:'',style:{},dataset:{},children:[],classList:{toggle(){}},paused:true,ended:false,currentTime:0,duration:20,videoWidth:640,videoHeight:360,srcObject:null,files:[]}); }
@@ -44,7 +44,7 @@ function harness({camera, detector, play, playerTag='video'}={}) {
   const getUserMedia=camera||(()=>Promise.reject(new Error('No test camera')));
   vm.runInNewContext(controller,{
     // Dashboard rendering and microphone lifecycle have their own tests.
-    paintDemo(){},mountStudio:()=>({marks(){},demoFrame(){},tick(){},stopLens(){},camera(){},clear(){},clip(){},face(){},source(){},hasEdits(){return false;}}),
+    paintDemo,loadDemoPortrait:()=>portrait,mountStudio:()=>({marks(){},demoFrame(){},tick(){},stopLens(){},camera(){},clear(){},clip(){},face(){},source(){},hasEdits(){return false;}}),
     document:doc,window:win,navigator:{mediaDevices:{getUserMedia}},performance:{now:()=>now},
     createMovementTracker,MOVEMENT_VERSION,startFaceTracking:detector||(()=>Promise.resolve({stop(){}})),
     Event,AbortController,Blob,HTMLVideoElement:VideoElement,URL:{createObjectURL:source=>{objectSources.push(source);if(source instanceof Blob)blobs.push(source);return `blob:test-${++task}`;},revokeObjectURL:url=>revoked.push(url)},
@@ -191,4 +191,19 @@ test('a session with only dismissed suggestions can still export its review deci
   assert.equal(report.observations.length,0);
   assert.equal(report.dismissals.length,1);
   assert.equal(report.dismissals[0].reason,'The available view did not support this observation.');
+});
+
+test('a slow portrait never delays the clip controls or paints over selected media',async()=>{
+  const portrait=deferred(),frames=[];
+  const h=harness({portrait:portrait.promise,paintDemo:(_,time)=>frames.push(time)});
+  h.file();
+  assert.match(h.el('practiceVideo').src,/^blob:/);
+  assert.equal(h.el('demoCanvas').hidden,true);
+  const count=frames.length;
+  portrait.resolve();
+  await settle();
+  assert.equal(frames.length,count);
+  h.mode('demo');
+  assert.equal(h.el('demoCanvas').hidden,false);
+  assert.ok(frames.length>count);
 });

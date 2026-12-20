@@ -1,5 +1,5 @@
 import {mountStudio} from './studio.js';
-import {paintDemo} from './studio-demo.js';
+import {paintDemo,loadDemoPortrait} from './studio-demo.js';
 import {startFaceTracking} from './video-face.js';
 import {createMovementTracker, MOVEMENT_VERSION} from './observation-core.js';
 
@@ -50,7 +50,7 @@ export function createPortfolio({mode, records, snapshot, createdAt = new Date()
   }));
   return {
     title:'BIL Observation Lab · reviewed practice portfolio',schemaVersion:1,createdAt,
-    source:{type:mode,description:mode==='demo'?'Synthetic walkthrough. No person or face detection.':mode==='camera'?'Live self-practice. Camera was not recorded. No replay exists.':'User-selected local practice clip. Media and filename are excluded.'},
+    source:{type:mode,description:mode==='demo'?'Synthetic walkthrough with an animated photograph of Tim Atyeo. The values and movements are scripted. No face detection.':mode==='camera'?'Live self-practice. Camera was not recorded. No replay exists.':'User-selected local practice clip. Media and filename are excluded.'},
     method:{model:mode==='demo'?'None · synthetic input':snapshot?.coverage?.totalSamples||records.some(r=>r.origin==='heuristic')?MODEL:'Not used · manual observations only',heuristicVersion:MOVEMENT_VERSION,status:'Heuristic suggestions, reviewed by the learner; not independently validated behaviour findings.',reference:snapshot?.baseline || null,sampleCoverage:snapshot?.coverage || null,coverageMeaning:'Usable samples divided by samples received. Not accuracy, confidence or whole-clip coverage.'},
     observations,
     dismissals:records.filter(r=>r.review?.decision==='dismissed').map(r=>({time:r.time,end:r.end??r.time,origin:r.origin,originalCandidate:r.label,measurement:r.measurement||null,heuristicReason:r.reason||null,decision:'dismissed',reason:r.review.dismissReason})),
@@ -147,7 +147,7 @@ function initialiseLab() {
     text('stageEmptyTitle',mode==='camera'?'Your practice. Your camera.':'Bring a moment into focus.');
     text('stageEmptyText',mode==='camera'?'Agree above, then start your own camera preview.':'Choose a short practice clip to begin.');
     text('sourceBadge',mode==='demo'?'Synthetic walkthrough':mode==='camera'?'Live · self-practice':'Local practice clip');
-    const label=$('stageLabel');label.replaceChildren(Object.assign(document.createElement('span'),{}),document.createTextNode(mode==='demo'?'SYNTHETIC DATA · NO PERSON':mode==='camera'?'LIVE · NOT RECORDED · UNMIRRORED':'LOCAL CLIP · ON THIS DEVICE'));
+    const label=$('stageLabel');label.replaceChildren(Object.assign(document.createElement('span'),{}),document.createTextNode(mode==='demo'?'ANIMATED PHOTO · SIMULATION':mode==='camera'?'LIVE · NOT RECORDED · UNMIRRORED':'LOCAL CLIP · ON THIS DEVICE'));
     text('startMeasurement',mode==='demo'?(running?'Playing…':demoTime>=DEMO_LENGTH?'Replay demo':demoTime>0?'Resume demo':'Run walkthrough'):loading?'Loading model…':'Start measurement');
     $('startMeasurement').disabled=running||loading||(mode==='clip'&&!fileReady)||(mode==='camera'&&!stream);
     show('stopMeasurement',running||loading);text('stopMeasurement',loading?'Cancel measurement':mode==='demo'?'Pause demo':'Stop measurement');
@@ -165,7 +165,7 @@ function initialiseLab() {
       const button=document.createElement('button');button.type='button';button.className='moment';button.setAttribute('aria-pressed',String(selected===record.id));
       const time=document.createElement('span');time.className='moment-time';time.textContent=formatTime(record.time);
       const detail=document.createElement('span');detail.className='moment-detail';const title=document.createElement('strong');title.textContent=record.review?.evidence||record.label;
-      const sub=document.createElement('small');sub.textContent=record.origin==='manual'?'Your manual mark':record.origin==='synthetic'?'Synthetic measurement · check the diagram':'On-device measurement · review required';detail.append(title,sub);
+      const sub=document.createElement('small');sub.textContent=record.origin==='manual'?'Your manual mark':record.origin==='synthetic'?'Synthetic measurement · check the animation':'On-device measurement · review required';detail.append(title,sub);
       const state=document.createElement('span');state.className='moment-status';state.dataset.status=record.review?.decision||'pending';state.textContent=({confirmed:'Reviewed',relabelled:'Relabelled',dismissed:'Dismissed'})[record.review?.decision]||'Review →';
       button.append(time,detail,state);button.addEventListener('click',()=>openReview(record));list.append(button);
     }
@@ -230,7 +230,7 @@ function initialiseLab() {
     const until=Math.floor(demoTime*8);
     for(let index=lastDemoSample+1;index<=until;index++){receive(syntheticSample(index/8));lastDemoSample=index;}
     renderDemo(demoTime);text('sessionClock',formatTime(demoTime));
-    if(demoTime>=DEMO_LENGTH){stopMeasure({message:'Walkthrough complete. Select a suggested moment and check what the diagram actually showed.'});return;}
+    if(demoTime>=DEMO_LENGTH){stopMeasure({message:'Walkthrough complete. Select a suggested moment and check what the animation showed.'});return;}
     demoRaf=requestAnimationFrame(demoTick);
   }
   async function startMeasurement() {
@@ -394,5 +394,7 @@ function initialiseLab() {
   window.addEventListener('beforeunload',event=>{if(hasWork()){event.preventDefault();event.returnValue='';}});
   studio.source(mode);renderDemo(0);renderControls();renderReadings();renderMoments();
   if(window.location?.hash==='#eyes')previewEyes();
+  // The demo image is optional. Never hold up the camera or clip controls.
+  loadDemoPortrait().then(()=>renderDemo(demoTime));
 }
 if(typeof document!=='undefined')initialiseLab();
