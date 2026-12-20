@@ -1,3 +1,65 @@
 <!DOCTYPE html><html lang="en-GB"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07111f"><title>Organisation Settings · BIL</title><style>
 :root{--bg:#07111f;--panel:#0e1b2e;--line:#24405f;--ink:#f4f7fb;--muted:#9fb0c5;--blue:#2478ff;--cyan:#61b7ff;--green:#54c987;--gold:#f4bd45}*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:linear-gradient(180deg,#06101d,#091526);color:var(--ink)}.wrap{max-width:1050px;margin:auto;padding:24px 16px 60px}.hero{display:flex;justify-content:space-between;gap:16px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:800}h1{font-size:clamp(34px,6vw,56px);margin:8px 0}.lead{color:var(--muted);line-height:1.6}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}.card{background:var(--panel);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:17px}label{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.1em;font-weight:800;margin:10px 0 5px}input,select,textarea{width:100%;background:#07111f;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:11px}.btn{border:1px solid var(--line);background:transparent;color:var(--ink);padding:11px 14px;border-radius:9px;font-weight:800;cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue)}.member{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:10px 0}.notice{border-left:3px solid var(--gold);padding:11px;background:rgba(244,189,69,.06);color:var(--muted);margin-top:14px}@media(max-width:760px){.hero{display:block}.grid{grid-template-columns:1fr}.hero .btn{margin-top:12px}}</style><link rel="stylesheet" href="mobile.css">
-<script src="js/bil-auth.js"></script></head><body><main class="wrap"><div class="hero"><div><div class="eyebrow">BIL Professional Suite · Version 4.0.4</div><h1>Organisation Settings</h1><p class="lead">Configure the local organisation, team roles and the name recorded in the local audit trail.</p></div><button class="btn" onclick="window.self!==window.top?parent.postMessage('home','*'):location.href='index.html'">← Suite</button></div><div class="grid"><section class="card"><h2>Organisation</h2><label>Organisation name</label><input id="org"><label>Service / team</label><input id="team"><label>Current local user</label><input id="user"><label>Default role</label><select id="role"><option>Practitioner</option><option>Manager</option><option>Administrator</option><option>Read-only reviewer</option></select><button class="btn primary" id="save" style="margin-top:14px">Save settings</button><div id="status" class="lead"></div></section><section class="card"><h2>Local team directory</h2><label>Name</label><input id="member"><label>Role</label><select id="memberRole"><option>Practitioner</option><option>Manager</option><option>Administrator</option><option>Read-only reviewer</option></select><button class="btn" id="add" style="margin-top:14px">Add member</button><div id="members"></div></section></div><div class="notice"><b>Important:</b> these settings and roles are local settings, not authentication. Secure deployment requires Microsoft Entra ID or another approved identity provider, MFA, role-based authorisation and central account lifecycle management.</div></main><script>const K='bil-org-settings-v1',$=id=>document.getElementById(id);let d={organisation:'Behavioural Intelligence Lab',team:'',currentUser:'Local user',role:'Practitioner',members:[]};try{d={...d,...JSON.parse(localStorage.getItem(K)||'{}')}}catch{}function render(){$('org').value=d.organisation||'';$('team').value=d.team||'';$('user').value=d.currentUser||'';$('role').value=d.role||'Practitioner';$('members').innerHTML=(d.members||[]).map((m,i)=>`<div class="member"><span><b>${m.name}</b><br><small>${m.role}</small></span><button class="btn" data-i="${i}">Remove</button></div>`).join('')||'<p class="lead">No local team members added.</p>';document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{d.members.splice(+b.dataset.i,1);save();render()})}function save(){localStorage.setItem(K,JSON.stringify(d))}$('save').onclick=()=>{d.organisation=$('org').value.trim();d.team=$('team').value.trim();d.currentUser=$('user').value.trim()||'Local user';d.role=$('role').value;save();$('status').textContent='Settings saved on this device.'};$('add').onclick=()=>{if(!$('member').value.trim())return;d.members.push({name:$('member').value.trim(),role:$('memberRole').value});$('member').value='';save();render()};render();</script></body></html>
+<script src="js/bil-auth.js?v=44"></script></head><body><main class="wrap"><div class="hero"><div><div class="eyebrow">BIL Professional Suite · Version 4.0.4</div><h1>Organisation Settings</h1><p class="lead">Configure the local organisation, team roles and the name recorded in the local audit trail.</p></div><button class="btn" id="suite">← Suite</button></div><div class="grid" id="settings" inert><section class="card"><h2>Organisation</h2><label>Organisation name</label><input id="org"><label>Service / team</label><input id="team"><label>Current local user</label><input id="user"><label>Default role</label><select id="role"><option>Practitioner</option><option>Manager</option><option>Administrator</option><option>Read-only reviewer</option></select><button class="btn primary" id="save" style="margin-top:14px">Save settings</button><div id="status" role="status" class="lead"></div></section><section class="card"><h2>Local team directory</h2><label>Name</label><input id="member"><label>Role</label><select id="memberRole"><option>Practitioner</option><option>Manager</option><option>Administrator</option><option>Read-only reviewer</option></select><button class="btn" id="add" style="margin-top:14px">Add member</button><div id="members"></div></section></div><div class="notice"><span id="scope" role="status">Opening workspace…</span> Local roles and names are labels for practice. They never grant account permissions.</div></main><script>
+'use strict';
+const K='bil-org-settings-v1', $=id=>document.getElementById(id);
+$('suite').onclick=()=>{
+  if(window.self!==window.top)parent.postMessage('home',location.origin);
+  else location.href='index.html';
+};
+async function openSettings(){
+  const workspace=await window.BILAuth.workspace();
+  let settings={
+    organisation:'Behavioural Intelligence Lab',team:'',currentUser:'Local user',
+    role:'Practitioner',members:[],...JSON.parse(workspace.getItem(K)||'{}')
+  };
+  if(!Array.isArray(settings.members))throw new Error('Unexpected team data');
+  function renderMembers(){
+    const list=$('members');
+    list.replaceChildren();
+    if(!settings.members.length)list.textContent='No local team members added.';
+    settings.members.forEach((member,index)=>{
+      const row=document.createElement('div');
+      row.className='member';
+      const label=document.createElement('span');
+      const name=document.createElement('b');
+      const role=document.createElement('small');
+      name.textContent=member.name;
+      role.textContent=member.role;
+      label.append(name,document.createElement('br'),role);
+      const remove=document.createElement('button');
+      remove.className='btn';
+      remove.textContent='Remove';
+      remove.onclick=()=>save({...settings,members:settings.members.filter((_,i)=>i!==index)});
+      row.append(label,remove);
+      list.append(row);
+    });
+  }
+  function save(next){
+    try{workspace.setItem(K,JSON.stringify(next));}
+    catch{$('status').textContent='Could not save settings. Check your session and available browser storage.';return false;}
+    settings=next;
+    renderMembers();
+    $('status').textContent='Settings saved in this workspace.';
+    return true;
+  }
+  $('org').value=settings.organisation||'';
+  $('team').value=settings.team||'';
+  $('user').value=settings.currentUser||'';
+  $('role').value=settings.role||'Practitioner';
+  $('save').onclick=()=>save({...settings,organisation:$('org').value.trim(),team:$('team').value.trim(),
+    currentUser:$('user').value.trim()||'Local user',role:$('role').value});
+  $('add').onclick=()=>{
+    const name=$('member').value.trim();
+    if(name && save({...settings,members:[...settings.members,{name,role:$('memberRole').value}]}))$('member').value='';
+  };
+  renderMembers();
+  $('scope').textContent=window.BILAuth.state.profile?.id
+    ? 'Settings are local to this account in this browser.'
+    : 'Guest settings last only in this tab.';
+  $('settings').removeAttribute('inert');
+}
+openSettings().catch(()=>{
+  $('scope').textContent='Workspace unavailable. Refresh the page or sign in again.';
+});
+</script></body></html>
