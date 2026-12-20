@@ -64,7 +64,22 @@ export function faceRatios(faces, width, height) {
   if (!(lipWidth >= 12 && right >= 8 && left >= 8)) return null;
   const mouth = distance(13,14) / lipWidth;
   const eyes = (distance(159,145) / right + distance(386,374) / left) / 2;
-  return Number.isFinite(eyes + mouth) ? {mouth, eyes} : null;
+  if (!Number.isFinite(eyes + mouth)) return null;
+  const ratios = {mouth, eyes};
+  // Optional 2D nose offset along the outer-eye line. This is not a calibrated
+  // angle, identity feature or emotion measurement. Raw points stay in this call.
+  const a = points[33], b = points[263], nose = points[1];
+  if (nose && [nose.x,nose.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) {
+    const dx = (b.x - a.x) * width, dy = (b.y - a.y) * height;
+    const spanSquared = dx * dx + dy * dy;
+    if (spanSquared >= 32 * 32) {
+      const nx = (nose.x - (a.x + b.x) / 2) * width;
+      const ny = (nose.y - (a.y + b.y) / 2) * height;
+      const headTurn = (nx * dx + ny * dy) / spanSquared;
+      if (Number.isFinite(headTurn) && Math.abs(headTurn) <= 1) ratios.headTurn = headTurn;
+    }
+  }
+  return ratios;
 }
 
 export function containRect(width, height, boxWidth, boxHeight) {
@@ -110,9 +125,32 @@ function drawOverlay(canvas, ctx, video, points) {
   }
 }
 
-export async function startFaceTracking(video, canvas, {onStatus, onSample, signal}) {
+// MediaPipe's CPU delegate still needs a browser graphics context for image
+// input. Probe a detached canvas without changing the player's contexts.
+export function graphicsAvailable(doc = globalThis.document) {
+  let probe;
+  try { probe = doc?.createElement('canvas'); } catch { return false; }
+  if (!probe) return false;
+  let context;
+  for (const kind of ['webgl2', 'webgl']) {
+    try { context = probe.getContext(kind); } catch { /* Try the other supported API. */ }
+    if (context) break;
+  }
+  if (!context) return false;
+  try { context.getExtension?.('WEBGL_lose_context')?.loseContext(); } catch { /* Cleanup is optional. */ }
+  return true;
+}
+
+export async function startFaceTracking(video, canvas, {onStatus, onSample, signal, includeInvalid = false}) {
   signal?.throwIfAborted();
   const ctx = canvas.getContext('2d');
+  if (!graphicsAvailable()) {
+    ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    const error = new Error('Facial measurement needs browser graphics support. Use a browser with WebGL enabled, or continue with manual observations.');
+    error.code = 'GRAPHICS_UNAVAILABLE';
+    onStatus?.(error.message);
+    throw error;
+  }
   const sample = document.createElement('canvas');
   const pixels = sample.getContext('2d', {alpha:false});
   const controller = new AbortController();
@@ -121,6 +159,13 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
   let model, raf = 0, lastTime = -1, lastRun = -Infinity, resize, status;
   function report(message) {
     if (status !== message && !signal?.aborted) onStatus?.(status = message);
+  }
+  // Opt-in preserves existing consumers that only accept mouth/eye readings.
+  function unavailable(reason) {
+    const time = video.currentTime;
+    if (includeInvalid && !active.aborted && Number.isFinite(time) && time >= 0) {
+      onSample?.({time, valid:false, reason});
+    }
   }
   function stop() {
     if (active.aborted) return;
@@ -165,7 +210,11 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
   }
   function update(now) {
     raf = 0;
-    if (active.aborted || video.seeking || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+    if (active.aborted) return;
+    if (video.seeking || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      unavailable(video.seeking ? 'seek' : 'unavailable-frame');
+      return;
+    }
     if (!video.paused && !video.ended) schedule();
     const time = video.currentTime;
     if (time === lastTime || (!video.paused && now - lastRun < 125)) return;
@@ -182,14 +231,16 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
       const {faceLandmarks} = model.detect(sample);
       const ratios = faceRatios(faceLandmarks, w, h);
       if (!ratios) {
+        unavailable(faceLandmarks?.length > 1 ? 'multiple-faces' : faceLandmarks?.length === 0 ? 'no-face' : 'unclear-face');
         report(faceLandmarks?.length > 1 ? 'Multiple faces in view. Measurements paused.' :
           'Waiting for one clear, front-facing face.');
         return;
       }
       drawOverlay(canvas, ctx, video, faceLandmarks[0]);
       report('Tracking one face on this device. Angle and lighting can affect the readings.');
-      onSample?.({time, ...ratios});
+      onSample?.({time, valid:true, ...ratios});
     } catch {
+      unavailable('tracking-error');
       stop();
       report('Tracking stopped. You can still mark the clip manually.');
     }
@@ -197,8 +248,8 @@ export async function startFaceTracking(video, canvas, {onStatus, onSample, sign
   for (const event of ['play','playing','pause','loadeddata','seeked','canplay']) {
     video.addEventListener(event, schedule, {signal:active});
   }
-  video.addEventListener('seeking', reset, {signal:active});
-  video.addEventListener('emptied', reset, {signal:active});
+  video.addEventListener('seeking', () => { unavailable('seek'); reset(); }, {signal:active});
+  video.addEventListener('emptied', () => { unavailable('source-change'); reset(); }, {signal:active});
   if (window.ResizeObserver) {
     resize = new ResizeObserver(reset);
     resize.observe(canvas);

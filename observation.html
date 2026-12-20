@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071321">
+<meta name="description" content="BIL Observation Lab. Practise noticing visible changes, reviewing the context and asking better questions.">
+<title>Observation Lab · BIL Behaviour Engine</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/observation.css">
+<script type="module" src="/js/observation.js"></script>
+</head>
+<body>
+<a class="skip" href="#lab">Skip to the lab</a>
+<div class="app-shell">
+<header class="masthead">
+  <a href="/profiler.html" class="brand" aria-label="BIL Behaviour Engine"><span class="brand-mark">BIL<span></span></span><span>BEHAVIOUR ENGINE<small>Observe. Check. Ask.</small></span></a>
+  <nav aria-label="Practice navigation"><a href="/video.html?mode=training">Sam’s challenge </a><a href="https://www.skool.com/ai-profiling/classroom/b548e547?md=49b5896fd5c8430ea69ba4fc39566ca0" target="_blank" rel="noopener">45-day pathway </a></nav>
+</header>
+<main>
+<section class="hero" aria-labelledby="page-title">
+  <div><p class="eyebrow">BETA · YOUR PRACTICE WORKSPACE</p><h1 id="page-title">Observation <span>Lab.</span></h1><p class="hero-copy">Notice the change. Check the context.<br>Choose a better next question.</p></div>
+  <div class="hero-note"><span class="mini-orbit" aria-hidden="true">◎</span><div><strong>Your judgement stays central.</strong><p>Movement measurements suggest moments to review. You decide what the evidence supports.</p></div></div>
+</section>
+<ol class="journey" aria-label="How the lab works"><li><span>01</span> Choose your practice</li><li><span>02</span> Review a visible change</li><li><span>03</span> Build your observation</li></ol>
+<div class="workspace" id="lab">
+<section class="workspace-main" aria-labelledby="practice-heading">
+  <div class="panel source-panel">
+    <div class="section-top"><h2 id="practice-heading">Your practice</h2><span class="pill" id="sourceBadge">Synthetic walkthrough</span></div>
+    <div class="source-switch" role="group" aria-label="Practice source">
+      <button type="button" data-mode="demo" aria-pressed="true"><span aria-hidden="true">◈</span> Walkthrough</button>
+      <button type="button" data-mode="clip" aria-pressed="false"><span aria-hidden="true">▷</span> Recorded clip</button>
+      <button type="button" data-mode="camera" aria-pressed="false"><span aria-hidden="true">◎</span> Live self-practice</button>
+    </div>
+    <div id="demoSetup" class="source-help"><p><strong>Try the workflow in 18 seconds.</strong> These animated shapes use synthetic measurements. No person, face detection or camera is involved.</p></div>
+    <div id="clipSetup" class="source-help" hidden><div class="source-actions"><button type="button" id="chooseClip" class="button secondary">Choose a practice clip</button><span class="fine" id="clipName">MP4, WebM or MOV · 1s–3min · up to 90 MB</span></div><input id="clipFile" type="file" accept="video/mp4,video/webm,video/quicktime,.m4v" hidden><p>Use a role-play you have permission to review: one adult in an uninterrupted shot. The clip stays in this browser session. Keep identifying or case information out of your notes.</p></div>
+    <div id="cameraSetup" class="source-help" hidden><p>Practise with your own face. Camera frames are processed on this device. This lab does not record, upload or request microphone access.</p><label class="check"><input type="checkbox" id="cameraConsent">I agree to use my camera for my own live practice.</label><div class="source-actions"><button type="button" id="startCamera" class="button secondary" disabled>Start camera preview</button><button type="button" id="stopCamera" class="button quiet" hidden>Stop camera</button><span class="fine">Camera closes after 3 minutes or when you leave this tab.</span></div></div>
+    <div class="stage" id="stage">
+      <canvas id="demoCanvas" width="960" height="540" role="img" aria-label="Synthetic diagram of eyelid and mouth measurements. Run the walkthrough to see a simulated change."></canvas>
+      <video id="practiceVideo" playsinline muted preload="metadata" hidden aria-label="Practice video"></video>
+      <canvas id="faceOverlay" aria-hidden="true" hidden></canvas>
+      <div id="stageEmpty" class="stage-empty" hidden><span aria-hidden="true">◎</span><h3 id="stageEmptyTitle">Bring a moment into focus.</h3><p id="stageEmptyText">Choose a short practice clip to begin.</p></div>
+      <div class="stage-label" id="stageLabel"><span></span> SYNTHETIC DATA · NO PERSON</div>
+    </div>
+    <div class="control-bar"><div class="control-buttons"><button type="button" id="startMeasurement" class="button primary">Run walkthrough </button><button type="button" id="stopMeasurement" class="button secondary" hidden>Stop measurement</button><button type="button" id="manualMark" class="button quiet">+ Mark a moment</button></div><span class="clock" id="sessionClock">00:00.0</span></div>
+    <p class="status" id="sessionStatus" role="status">Start the walkthrough, or choose a clip or your camera above.</p>
+    <div class="readings" aria-label="Measurement status"><div><span class="reading-label">REFERENCE</span><strong id="baselineState">Ready to begin</strong><div class="baseline-rail" aria-hidden="true"><i id="baselineProgress"></i></div></div><div><span class="reading-label">SAMPLE QUALITY</span><strong id="qualityState">No samples yet</strong><small id="coverageState">Measurement starts when you choose</small></div><div><span class="reading-label">MEASURED RATIOS</span><strong id="ratioState">— / —</strong><small>Mouth gap / eyelid gap</small></div></div>
+    <details class="method"><summary>What the measurements can tell you</summary><p>The on-device model locates facial landmarks. The lab compares mouth-gap, eyelid-gap and optional head-offset ratios with a short reference window. Head offset is a two-dimensional proxy, not a calibrated angle. A change creates an unverified review candidate; it is not an emotion, deception or personality finding. Head angle, speech, lighting, cuts and tracking errors can change the numbers.</p><p>A reference needs about four seconds of usable samples. Stop and restart measurement after a cut, camera move or change of person; the lab cannot identify people or reliably detect cuts. If tracking is lost or you seek, a fresh reference is collected. Sample coverage describes the samples received, not accuracy or the proportion of the whole clip analysed. Manual BTE tags are selected by you; automatic suggestions do not assign BTE codes.</p><p id="modelDisclosure">The walkthrough uses synthetic values. For clips and camera practice, starting measurement downloads Google MediaPipe model files from Google and jsDelivr. Media, measurements and notes are not sent with these requests. No lab analytics or remote AI calls are made. The face model needs compatible browser graphics (WebGL), even when running on the CPU. If graphics are unavailable, continue with manual observations or the synthetic walkthrough.</p></details>
+  </div>
+  <section class="panel moments-panel" aria-labelledby="momentsHeading"><div class="section-top"><div><p class="eyebrow">NOTICE → REVIEW</p><h2 id="momentsHeading">Moments to check</h2></div><span class="pill" id="momentCount" role="status" aria-live="polite">0 moments</span></div><p class="fine">Select a suggestion, check what happened and record your own description.</p><div id="momentList" class="moment-list"></div><div id="momentsEmpty" class="empty-moments"><span aria-hidden="true">⌁</span><div><strong>A small change is a place to look.</strong><p>Measured changes appear here. You can also mark a moment yourself.</p></div></div><p class="fine" id="limitMessage" role="status"></p></section>
+</section>
+<aside class="workspace-side">
+  <section class="panel review-panel" aria-labelledby="reviewHeading">
+    <div class="section-top"><div><p class="eyebrow">YOUR JUDGEMENT</p><h2 id="reviewHeading">Build the observation</h2></div><span class="pill">Beta</span></div>
+    <div id="reviewEmpty"><p class="review-intro">Turn a moment into something you can explain.</p><ol class="review-steps"><li><span>1</span><div><strong>Describe the visible action.</strong><p>Separate what happened from what you think it means.</p></div></li><li><span>2</span><div><strong>Check another explanation.</strong><p>Consider the context and what the camera could have missed.</p></div></li><li><span>3</span><div><strong>Ask a neutral question.</strong><p>Give the person space to correct your interpretation.</p></div></li></ol><button class="button secondary wide" id="startManual" type="button">Write my own observation</button><p class="fine">Try the walkthrough to review your first suggested moment.</p></div>
+    <form id="reviewForm" hidden>
+      <div class="candidate-summary"><div class="section-top"><span class="pill" id="reviewOrigin">Manual observation</span><strong class="clock" id="reviewTime">00:00.0</strong></div><p id="candidateDescription"></p><small id="candidateReason"></small><button type="button" class="button quiet small" id="replayMoment" hidden>↻ Replay context ±2 seconds</button><p class="fine" id="noReplay" hidden>Live practice is not recorded, so there is no replay.</p></div>
+      <label for="reviewDecision">Your review decision</label><select id="reviewDecision"><option value="confirmed">Confirm the visible change</option><option value="relabelled">Relabel in my own words</option><option value="dismissed">Dismiss this suggestion</option></select>
+      <div id="reviewFields"><label for="evidence">What did you actually see or hear?</label><textarea id="evidence" rows="3" maxlength="700" required placeholder="Describe the action, or quote the exact words."></textarea><label for="bteTag">BTE code <span class="optional">optional · chosen by you</span></label><select id="bteTag"><option value="">No BTE code</option><option value="Lc">Lc · Lip compression</option><option value="Ht">Ht · Head tilt</option><option value="Ss">Ss · Single shrug</option><option value="Ef">Ef · Eyebrow flash</option><option value="Ft">Ft · Facial touching</option><option value="Sq">Sq · Squint</option></select><div class="field-grid"><div><label for="contextBefore">Just before</label><textarea id="contextBefore" rows="2" maxlength="500" placeholder="What was said or changed?"></textarea></div><div><label for="contextAfter">Just after</label><textarea id="contextAfter" rows="2" maxlength="500" placeholder="What happened next?"></textarea></div></div><label for="assumption">What might you be assuming?</label><textarea id="assumption" rows="2" maxlength="500" placeholder="Keep your interpretation separate."></textarea><label for="alternative">Another possible explanation</label><textarea id="alternative" rows="2" maxlength="500" required placeholder="Speech, angle, lighting, or something to check…"></textarea><label for="nextQuestion">Your next neutral question</label><textarea id="nextQuestion" rows="2" maxlength="500" required placeholder="What was happening for you at that point?"></textarea></div>
+      <div id="dismissFields" hidden><label for="dismissReason">Why dismiss it?</label><textarea id="dismissReason" rows="3" maxlength="500" placeholder="For example: the camera moved, so this was not comparable."></textarea></div>
+      <div class="form-actions"><button type="submit" class="button primary" id="saveReview">Save reviewed observation</button><button type="button" class="button quiet" id="cancelReview">Cancel</button></div><p id="reviewStatus" class="fine" role="status"></p>
+    </form>
+  </section>
+  <section class="panel portfolio-panel" aria-labelledby="portfolioHeading"><div class="section-top"><h2 id="portfolioHeading">Your practice portfolio</h2><span id="reviewedCount" class="portfolio-count">0</span></div><p>Save your reviewed observations, alternative explanations, next questions and dismissal decisions.</p><div class="export-buttons"><button type="button" class="button secondary" id="exportMarkdown" disabled>Export notes <span class="filetype">.md</span></button><button type="button" class="button quiet" id="exportJson" disabled>JSON</button></div><p class="fine" id="exportStatus" role="status">Your work stays in memory until you choose to export. Nothing is saved automatically.</p><button type="button" class="text-button" id="clearSession">Clear this session</button></section>
+  <a class="next-card" href="/video.html?mode=training"><span class="eyebrow">PUT IT INTO PRACTICE</span><strong>Meet Sam.</strong><span>A 45-second conversation. What would you ask next?</span></a>
+</aside>
+</div>
+<footer><span>BIL · WITH TIM ATYEO</span><p>AI organises. You judge. No mind reading.</p><a href="/video.html">Optional AI review workspace</a></footer>
+</main>
+</div>
+<noscript><p class="noscript">This practice workspace needs JavaScript. You can still open <a href="https://www.skool.com/ai-profiling/classroom/b548e547?md=49b5896fd5c8430ea69ba4fc39566ca0">the 45-day pathway</a>.</p></noscript>
+</body>
+</html>

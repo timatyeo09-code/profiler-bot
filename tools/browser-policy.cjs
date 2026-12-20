@@ -76,7 +76,17 @@ function build(root) {
     else headers.push({key,value});
   }
   set('Content-Security-Policy',policy(root));
-  set('Permissions-Policy','camera=(), geolocation=(), display-capture=(), payment=(), usb=(), microphone=(self), fullscreen=(self), clipboard-read=(), clipboard-write=(self)');
+  // A standalone self-practice page may request its own camera. Every other
+  // route retains the existing denial; overlapping headers cannot widen it.
+  const permissions = 'geolocation=(), display-capture=(), payment=(), usb=(), microphone=(self), fullscreen=(self), clipboard-read=(), clipboard-write=(self)';
+  const old = headers.findIndex(h => h.key.toLowerCase() === 'permissions-policy');
+  if (old >= 0) headers.splice(old,1);
+  const cameraRoutes = ['/((?!observation\\.html$).*)','/observation.html'];
+  config.headers = config.headers.filter(r => !cameraRoutes.includes(r.source));
+  config.headers.push(
+    {source:cameraRoutes[0],headers:[{key:'Permissions-Policy',value:'camera=(), '+permissions}]},
+    {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('microphone=(self)','microphone=()')}]}
+  );
   set('Referrer-Policy','no-referrer');
   return config;
 }

@@ -1,0 +1,192 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {createMovementTracker, MOVEMENT_VERSION} from '../js/observation-core.js';
+
+// Execute the real controller against browser-shaped fakes. Only module syntax
+// is removed; all source switching, permission and teardown logic is unchanged.
+const controller = readFileSync(new URL('../js/observation.js', import.meta.url), 'utf8')
+  .replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const html = readFileSync(new URL('../observation.html', import.meta.url), 'utf8');
+const deferred = () => { let resolve, reject; const promise = new Promise((yes,no) => {resolve=yes;reject=no;}); return {promise,resolve,reject}; };
+const settle = async () => { for(let i=0;i<8;i++) await Promise.resolve(); };
+
+function harness({camera, detector, play, playerTag='video'}={}) {
+  const paint = new Proxy({}, {get:(_,key)=>key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true});
+  class Element extends EventTarget {
+    constructor(id='') { super(); Object.assign(this,{id,hidden:false,disabled:false,checked:false,value:'',textContent:'',style:{},dataset:{},children:[],classList:{toggle(){}},paused:true,ended:false,currentTime:0,duration:20,videoWidth:640,videoHeight:360,srcObject:null,files:[]}); }
+    setAttribute(name,value) { this[name]=value; }
+    removeAttribute(name) { delete this[name]; }
+    replaceChildren(...items) { this.children=items; }
+    append(...items) { this.children.push(...items); }
+    remove() {} focus() {} scrollIntoView() {} reset() {} load() {}
+    getContext() { return paint; }
+    emit(name) { const event=new Event(name,{cancelable:true}); this.dispatchEvent(event); this['on'+name]?.(event); }
+    click() { this.emit('click'); }
+    pause() { const changed=!this.paused;this.paused=true;if(changed)this.emit('pause'); }
+    play() { this.paused=false;this.emit('playing');return play?.(this)||Promise.resolve(); }
+  }
+  class VideoElement extends Element {}
+  const elements=new Map([...html.matchAll(/<([a-z][\w-]*)\b[^>]*\bid="([^"]+)"/gi)].map(([,tag,id])=>{
+    if(id==='practiceVideo')tag=playerTag;
+    const element=tag==='video'?new VideoElement(id):new Element(id);
+    element.tagName=tag.toUpperCase();return [id,element];
+  }));
+  const modes=['demo','clip','camera'].map(mode=>Object.assign(new Element(),{dataset:{mode}}));
+  const selectors=[];
+  const doc=Object.assign(new EventTarget(),{hidden:false,getElementById:id=>elements.get(id),querySelector:selector=>{
+    selectors.push(selector);const [tag,id]=selector.split('#'),element=elements.get(id);
+    return element?.tagName===tag.toUpperCase()?element:null;
+  },querySelectorAll:()=>modes,createElement:()=>new Element(),createTextNode:value=>({textContent:value}),body:new Element()});
+  const win=Object.assign(new EventTarget(),{confirm:()=>true,matchMedia:()=>({matches:false})});
+  const timers=new Map(),rafs=new Map(),revoked=[],blobs=[],objectSources=[];let task=0,now=0;
+  const getUserMedia=camera||(()=>Promise.reject(new Error('No test camera')));
+  vm.runInNewContext(controller,{
+    document:doc,window:win,navigator:{mediaDevices:{getUserMedia}},performance:{now:()=>now},
+    createMovementTracker,MOVEMENT_VERSION,startFaceTracking:detector||(()=>Promise.resolve({stop(){}})),
+    Event,AbortController,Blob,HTMLVideoElement:VideoElement,URL:{createObjectURL:source=>{objectSources.push(source);if(source instanceof Blob)blobs.push(source);return `blob:test-${++task}`;},revokeObjectURL:url=>revoked.push(url)},
+    setTimeout:(fn,delay)=>{const id=++task;timers.set(id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),
+    requestAnimationFrame:fn=>{const id=++task;rafs.set(id,fn);return id;},cancelAnimationFrame:id=>rafs.delete(id)
+  });
+  const el=id=>elements.get(id);
+  const mode=name=>modes.find(button=>button.dataset.mode===name).click();
+  const startCamera=()=>{mode('camera');el('cameraConsent').checked=true;el('cameraConsent').emit('change');el('startCamera').click();};
+  const file=(name='practice.mp4')=>{mode('clip');el('clipFile').files=[Object.assign(new Blob([new Uint8Array(1000)],{type:'video/mp4'}),{name})];el('clipFile').emit('change');el('practiceVideo').emit('loadedmetadata');};
+  return {el,mode,startCamera,file,doc,win,timers,rafs,revoked,blobs,objectSources,selectors,setTime:value=>{now=value;}};
+}
+function stream() {
+  const track=Object.assign(new EventTarget(),{stopped:0,stop(){this.stopped++;}});
+  return {track,getTracks:()=>[track],getVideoTracks:()=>[track]};
+}
+
+test('local clip object URLs are assigned to the explicitly selected native video element',()=>{
+  const h=harness();h.file();
+  assert.deepEqual(h.selectors,['video#practiceVideo']);
+  assert.equal(h.el('practiceVideo').tagName,'VIDEO');
+  assert.match(h.el('practiceVideo').src,/^blob:/);
+  assert.equal(h.objectSources.length,1);
+  assert.equal(h.objectSources[0],h.el('clipFile').files[0]);
+  assert.ok(h.objectSources[0] instanceof Blob);
+});
+
+test('a non-video element with the player ID cannot become a media URL target',()=>{
+  const h=harness({playerTag:'script'});h.file();
+  assert.equal(h.objectSources.length,0);
+  assert.equal(h.el('practiceVideo').src,undefined);
+  assert.match(h.el('sessionStatus').textContent,/video player is unavailable/);
+});
+
+test('clip loading rejects non-Blob input before creating or assigning an object URL',()=>{
+  const h=harness();h.mode('clip');
+  h.el('clipFile').files=[{name:'practice.mp4',size:1000,type:'video/mp4'}];h.el('clipFile').emit('change');
+  assert.equal(h.objectSources.length,0);
+  assert.equal(h.el('practiceVideo').src,undefined);
+  assert.equal(h.el('sessionStatus').textContent,'Choose a local video file.');
+});
+
+test('cancelled permission requests stop any camera that resolves later',async()=>{
+  const pending=deferred(),h=harness({camera:()=>pending.promise});
+  h.startCamera();
+  assert.equal(h.el('stopCamera').hidden,false);
+  h.el('stopCamera').click();
+  const acquired=stream();pending.resolve(acquired);await settle();
+  assert.equal(acquired.track.stopped,1);
+  assert.equal(h.el('practiceVideo').srcObject,null);
+  assert.equal(h.el('cameraConsent').checked,false);
+  assert.equal(h.el('startMeasurement').disabled,true);
+});
+
+test('changing source while camera permission is pending cannot attach the late stream',async()=>{
+  const pending=deferred(),h=harness({camera:()=>pending.promise});
+  h.startCamera();h.mode('clip');const acquired=stream();pending.resolve(acquired);await settle();
+  assert.equal(acquired.track.stopped,1);
+  assert.equal(h.el('practiceVideo').srcObject,null);
+  assert.equal(h.el('sourceBadge').textContent,'Local practice clip');
+});
+
+test('hidden tabs and pagehide release active camera tracks, including BFCache navigation',async()=>{
+  for(const event of ['visibilitychange','pagehide']){
+    const acquired=stream(),h=harness({camera:()=>Promise.resolve(acquired)});
+    h.startCamera();await settle();assert.equal(h.el('practiceVideo').srcObject,acquired);
+    if(event==='visibilitychange'){h.doc.hidden=true;h.doc.dispatchEvent(new Event(event));}
+    else {const e=new Event(event);Object.defineProperty(e,'persisted',{value:true});h.win.dispatchEvent(e);}
+    assert.equal(acquired.track.stopped,1,event);
+    assert.equal(h.el('practiceVideo').srcObject,null,event);
+    assert.equal(h.el('cameraConsent').checked,false,event);
+  }
+});
+
+test('a superseded model load is aborted and its eventual tracker is closed',async()=>{
+  const pending=deferred();let options,stops=0;
+  const h=harness({detector:(_video,_canvas,opts)=>{options=opts;return pending.promise;}});
+  h.file();h.el('startMeasurement').click();await settle();
+  assert.equal(options.signal.aborted,false);
+  h.mode('demo');assert.equal(options.signal.aborted,true);
+  pending.resolve({stop(){stops++;}});await settle();
+  options.onSample({time:99,valid:true,mouth:0.2,eyes:0.2});
+  assert.equal(stops,1);
+  assert.equal(h.el('sourceBadge').textContent,'Synthetic walkthrough');
+  assert.equal(h.el('ratioState').textContent,'— / —');
+});
+
+test('clearing a recorded clip revokes its object URL and invalidates queued metadata',()=>{
+  const h=harness();h.file();const media=h.el('practiceVideo'),url=media.src,loaded=media.onloadedmetadata;
+  h.el('clearSession').click();loaded();
+  assert.deepEqual(h.revoked,[url]);
+  assert.equal(h.el('startMeasurement').disabled,true);
+  assert.equal(media.onloadedmetadata,null);
+  assert.equal(h.el('clipName').textContent,'MP4, WebM or MOV · 1s–3min · up to 90 MB');
+});
+
+test('recorded playback waits for the model even when the learner was already watching',async()=>{
+  for(const wasPlaying of [false,true]) {
+    const pending=deferred();let plays=0;
+    const h=harness({detector:()=>pending.promise,play:()=>{plays++;return Promise.resolve();}});
+    h.file();const media=h.el('practiceVideo');media.paused=!wasPlaying;
+    h.el('startMeasurement').click();await settle();
+    assert.equal(media.paused,true,'clip is paused while its model is loading');
+    assert.equal(plays,0);
+    pending.resolve({stop(){}});await settle();
+    assert.equal(plays,1);assert.equal(media.paused,false);
+  }
+});
+
+test('camera timestamps remain distinct across preview restarts and reset on clear',async()=>{
+  const h=harness({camera:()=>Promise.resolve(stream())});
+  h.startCamera();await settle();h.setTime(12000);h.el('stopCamera').click();
+  assert.equal(h.el('sessionClock').textContent,'00:12.0');
+  h.setTime(50000);h.startCamera();await settle();h.setTime(57000);
+  h.el('manualMark').click();
+  assert.equal(h.el('reviewTime').textContent,'00:19.0');
+  h.el('clearSession').click();assert.equal(h.el('sessionClock').textContent,'00:00.0');
+});
+
+test('starting a new measurement cancels the prior context replay endpoint',async()=>{
+  const h=harness();h.file();const media=h.el('practiceVideo');media.currentTime=10;
+  h.el('manualMark').click();h.el('replayMoment').click();await settle();
+  h.el('startMeasurement').click();await settle();
+  media.currentTime=13;media.emit('timeupdate');
+  assert.equal(media.paused,false,'the old 12-second replay endpoint must not pause a new measurement');
+});
+
+test('a late replay rejection cannot overwrite the status after a source change',async()=>{
+  const pending=deferred(),h=harness({play:()=>pending.promise});
+  h.file();h.el('manualMark').click();h.el('replayMoment').click();h.mode('demo');
+  const current=h.el('sessionStatus').textContent;pending.reject(new Error('superseded'));await settle();
+  assert.equal(h.el('sessionStatus').textContent,current);
+});
+
+test('a session with only dismissed suggestions can still export its review decisions',async()=>{
+  const h=harness();h.el('manualMark').click();
+  h.el('reviewDecision').value='dismissed';h.el('reviewDecision').emit('change');
+  h.el('dismissReason').value='The available view did not support this observation.';
+  h.el('reviewForm').emit('submit');
+  assert.equal(h.el('exportJson').disabled,false);
+  h.el('exportJson').click();
+  assert.equal(h.blobs.length,1);
+  const report=JSON.parse(await h.blobs[0].text());
+  assert.equal(report.observations.length,0);
+  assert.equal(report.dismissals.length,1);
+  assert.equal(report.dismissals[0].reason,'The available view did not support this observation.');
+});

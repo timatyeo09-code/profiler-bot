@@ -37,8 +37,14 @@ test('Frames, forms, browser permissions and sensitive responses are restricted'
   assert.equal(site['x-content-type-options'],'nosniff');
   assert.equal(site['x-frame-options'],'SAMEORIGIN');
   assert.equal(site['referrer-policy'],'no-referrer');
-  assert.match(site['permissions-policy'],/camera=\(\)/);
-  assert.match(site['permissions-policy'],/microphone=\(self\)/);
+  const defaultPermissions = headers('/((?!observation\\.html$).*)')['permissions-policy'];
+  assert.match(defaultPermissions,/camera=\(\)/);
+  assert.match(defaultPermissions,/microphone=\(self\)/);
+  assert.match(headers('/observation.html')['permissions-policy'],/camera=\(self\)/);
+  assert.match(headers('/observation.html')['permissions-policy'],/microphone=\(\)/);
+  const denied = new RegExp('^' + '/((?!observation\\.html$).*)' + '$');
+  for (const route of ['/','/index.html','/video.html','/observation.html/','/observation.htmlx']) assert.ok(denied.test(route));
+  assert.equal(denied.test('/observation.html'),false);
   assert.equal(headers('/api/(.*)')['cache-control'],'no-store');
 });
 
