@@ -30,7 +30,7 @@
       <button type="button" data-mode="clip" aria-pressed="false"><span aria-hidden="true">▷</span> Recorded clip</button>
       <button type="button" data-mode="camera" aria-pressed="false"><span aria-hidden="true">◎</span> Live self-practice</button>
     </div>
-    <div id="demoSetup" class="source-help"><p><strong>Try the workflow in 18 seconds.</strong> All signals and words are simulated. Select a word or a point on the timeline to inspect it.</p></div>
+    <div id="demoSetup" class="source-help"><p><button type="button" id="eyeDemo">Preview eye zoom</button> <span>Watch the simulated change at 11 seconds.</span></p></div>
     <div id="clipSetup" class="source-help" hidden><div class="source-actions"><button type="button" id="chooseClip" class="button secondary">Choose a practice clip</button><span class="fine" id="clipName">MP4, WebM or MOV · 1s–3min · up to 90 MB</span></div><input id="clipFile" type="file" accept="video/mp4,video/webm,video/quicktime,.m4v" hidden><p>Use a role-play you have permission to review: one adult in an uninterrupted shot. The clip stays in this browser session. Keep identifying or case information out of your notes.</p></div>
     <div id="cameraSetup" class="source-help" hidden><p>Practise with your own face. Camera frames are processed on this device. The camera starts silently. Enable pitch separately if you want to use your microphone. Neither stream is recorded.</p><label class="check"><input type="checkbox" id="cameraConsent">I agree to use my camera for my own live practice.</label><div class="source-actions"><button type="button" id="startCamera" class="button secondary" disabled>Start camera preview</button><button type="button" id="stopCamera" class="button quiet" hidden>Stop camera</button><span class="fine">Camera closes after 3 minutes or when you leave this tab.</span></div></div>
 </div>
@@ -44,6 +44,7 @@
       <div class="stage-label" id="stageLabel"><span></span> SYNTHETIC DATA · NO PERSON</div>
     </div>
     <div class="control-bar"><div class="control-buttons"><button type="button" id="startMeasurement" class="button primary">Run walkthrough </button><button type="button" id="stopMeasurement" class="button secondary" hidden>Stop measurement</button><button type="button" id="manualMark" class="button quiet">+ Mark a moment</button></div><span class="clock" id="sessionClock">00:00.0</span></div>
+    <div id="studioSignals" role="group" aria-label="Gap to width ratios over the last five seconds" hidden></div>
     <p class="status" id="sessionStatus" role="status">Start the walkthrough, or choose a clip or your camera above.</p>
   </section>
   <div id="studioSide"></div>

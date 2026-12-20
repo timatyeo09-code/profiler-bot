@@ -106,14 +106,23 @@ function initialiseLab() {
       video.pause();video.currentTime=Math.min(duration,Math.max(0,time));
     }
   }
-  const studio=mountStudio({video,getTime,seek,mark:t=>{
+  const studio=mountStudio({video,getTime,seek,demoAt:syntheticSample,
+    playing:()=>mode==='demo'?running:!video.paused,
+    toggle:()=>{
+      if(mode==='demo'){
+        if(running)stopMeasure({message:'Walkthrough paused.'});else startMeasurement();
+      }else if(mode==='clip'&&fileReady){
+        if(video.paused)video.play().catch(()=>status('Cannot play this clip.',true));else video.pause();
+      }
+    },mark:t=>{
     if(mode==='clip'||mode==='demo')seek(t);
     openReview();
   },canMark:()=>mode==='demo'||fileReady||!!stream});
   function renderDemo(time) {
     if(mode!=='demo')return;
-    paintDemo(canvas,time,syntheticSample(time));
-    studio.demoFrame(canvas);
+    const sample=syntheticSample(time);
+    paintDemo(canvas,time,sample);
+    studio.demoFrame(canvas,sample);
     studio.tick(time);
   }
 
@@ -178,7 +187,7 @@ function initialiseLab() {
   function drawClock() {cancelAnimationFrame(clockRaf);clockRaf=0;text('sessionClock',formatTime(getTime()));if(stream||!video.paused)clockRaf=requestAnimationFrame(drawClock);}
   function stopMeasure({pause=true,message}={}) {
     stopping=true;measureEpoch++;running=false;loading=false;
-    faceAbort?.abort();faceAbort=null;faceTracker?.stop();faceTracker=null;studio.face(null);
+    faceAbort?.abort();faceAbort=null;faceTracker?.stop();faceTracker=null;studio.stopLens();
     cancelAnimationFrame(demoRaf);demoRaf=0;
     if(pause) video.pause();
     if(mode==='demo')renderDemo(demoTime);
@@ -355,6 +364,12 @@ function initialiseLab() {
   }
 
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>changeMode(button.dataset.mode)));
+  function previewEyes(){
+    if(mode!=='demo')return;
+    seek(10);
+    studio.showDemo();
+  }
+  $('eyeDemo').addEventListener('click',previewEyes);
   $('startMeasurement').addEventListener('click',startMeasurement);
   $('stopMeasurement').addEventListener('click',()=>stopMeasure({message:mode==='demo'?'Walkthrough paused. Resume when you are ready.':'Measurement stopped. Your moments and notes remain available.'}));
   $('chooseClip').addEventListener('click',()=>{$('clipFile').value='';$('clipFile').click();});
@@ -378,5 +393,6 @@ function initialiseLab() {
   window.addEventListener('pagehide',()=>{clearMedia();cancelAnimationFrame(demoRaf);cancelAnimationFrame(clockRaf);});
   window.addEventListener('beforeunload',event=>{if(hasWork()){event.preventDefault();event.returnValue='';}});
   studio.source(mode);renderDemo(0);renderControls();renderReadings();renderMoments();
+  if(window.location?.hash==='#eyes')previewEyes();
 }
 if(typeof document!=='undefined')initialiseLab();

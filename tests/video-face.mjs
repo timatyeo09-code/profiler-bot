@@ -271,3 +271,22 @@ test('optional lens rendering errors do not stop movement measurements', async t
   tracker.stop();
   assert.equal(f.closes(),1);
 });
+
+test('switching lenses while paused repaints without adding observations',async t=>{
+  const f=trackingFixture(t);
+  f.video.paused=true;
+  const samples=[], frames=[];
+  const tracker=await startFaceTracking(f.video,f.canvas,{
+    onLandmarks:p=>frames.push(Boolean(p)),onSample:s=>samples.push(s),includeInvalid:true
+  });
+  f.tick(1,[f.face]);
+  f.video.dispatchEvent(new Event('bil-lenschange'));
+  f.tick(1,[f.face]);
+  assert.deepEqual(frames,[true,true]);
+  assert.equal(samples.length,1);
+  f.video.dispatchEvent(new Event('bil-lenschange'));
+  f.tick(1,[f.face,f.face]);
+  assert.equal(frames.at(-1),false);
+  assert.equal(samples.length,1);
+  tracker.stop();
+});

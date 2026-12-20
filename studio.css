@@ -2,7 +2,7 @@
 #studioSide,#studioTimeline {min-width:0;max-width:100%;color:#eaf4fb}
 #studioSide {display:flex;flex-direction:column;gap:12px;container-type:inline-size}
 #studioSide [hidden],#studioSide[hidden],#studioTimeline[hidden],#studioTimeline [hidden]{display:none!important}
-#studioSide .ins-box {margin:0;min-width:0;padding:16px 18px;border:1px solid #273e52;border-radius:14px;background:linear-gradient(117deg,#112336,#0d1c2c 80%);font:14px/1.5 system-ui,sans-serif;color:#eaf4fb}
+#studioSide .ins-box {margin:0;min-width:0;padding:14px 16px;border:1px solid #273e52;border-radius:14px;background:linear-gradient(117deg,#102437,#0b1a29 80%);font:14px/1.5 system-ui,sans-serif;color:#eaf4fb}
 .ins-box:last-child{flex:1}
 #studioSide .ins-row{display:flex;align-items:center;gap:9px;justify-content:space-between;flex-wrap:wrap}
 #studioSide .ins-title{margin:0;padding:0;line-height:1.3;font-size:16px;font-weight:630;letter-spacing:-.35px;text-transform:none;color:#eef6fc}
@@ -15,9 +15,7 @@
 #studioSide .ins-crop{width:100%;height:auto;background:none;display:block;border:0;min-width:0;padding:0;position:static;float:none}
 #studioSide .ins-meter .ins-crop {margin-left:auto;width:47%;align-self:center;max-height:46px;background:repeating-linear-gradient(to bottom,transparent 0 10px,#274053 11px)}
 #studioSide .ins-hint{display:block;color:#a9bfd1;font:12px/1.5 system-ui,sans-serif;letter-spacing:0;margin:7px 0 0;overflow-wrap:anywhere}
-#studioSide .ins-pair,#studioSide .ins-zoom{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:9px;margin:12px 0 8px}
-#studioSide .ins-frame {margin:0;background:#081622;border:1px solid #2b4658;overflow:hidden;border-radius:8px;min-width:0}
-#studioSide .ins-caption{font-size:11px;color:#b9cede;letter-spacing:.3px;background:#152b3c;padding:3px 9px}
+#studioSide .ins-zoom{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:9px;margin:12px 0 8px}
 #studioSide .ins-zoom>canvas:first-child {cursor:crosshair;width:auto;height:auto;max-width:100%;max-height:124px;margin:auto;touch-action:manipulation}
 #studioSide .ins-slider{flex:1;max-width:70%;accent-color:#61e5d5;padding:0;cursor:pointer}
 #studioSide button {width:auto;min-height:0;text-align:left;text-transform:none;letter-spacing:0;cursor:pointer;line-height:1.45;box-shadow:none;white-space:normal;min-width:0;display:inline-block}
@@ -34,3 +32,140 @@
 #studioSide .ins-draft{width:100%;min-height:75px;display:block;background:#071624;border:1px solid #385367;border-radius:7px;font:14px/1.55 system-ui,sans-serif;color:#eaf4fb;padding:9px;margin-top:10px;resize:vertical}
 #studioSide :focus-visible{outline:2px solid #61e5d5;outline-offset:1px}
 @container (max-width:330px){#studioSide .ins-box{padding:12px}#studioSide .ins-number{font-size:29px}#studioSide .ins-meter .ins-crop{width:39%}}
+
+/* Optical panel. The guides frame the crop, never the source recording. */
+#studioSide .ins-lens {
+  background:radial-gradient(ellipse at 18% -10%,#14404780,transparent 65%),linear-gradient(130deg,#0e2433,#0a182a);
+  border-color:#29525f;
+  box-shadow:inset 0 1px #76ead31c,0 8px 22px #02081330;
+}
+#studioSide .ins-lens .ins-title {display:flex;align-items:center;gap:10px;margin-right:auto}
+.ins-lens .ins-title:before {
+  content:"";width:16px;height:16px;transform:rotate(45deg);border:1.6px solid #71f8dc;border-radius:78% 5%;
+  background:radial-gradient(circle,#0b1b2c 17%,#71f8dc 19% 35%,transparent 38%);
+}
+#studioSide .ins-expand,#studioSide .ins-option,#studioSide .ins-effect {
+  font:600 12px/1.25 system-ui,sans-serif;color:#c0d6e2;min-height:32px;border:1px solid #345264;
+  background:#132a3d;padding:6px 10px;text-align:center;border-radius:7px;
+}
+#studioSide .ins-expand {min-height:29px;color:#8ef4e1;background:#10333b;border-color:#2b5e67}
+.ins-lens .ins-expand:after {
+  content:'';display:inline-block;vertical-align:middle;width:11px;height:11px;margin-left:8px;
+  --stroke:linear-gradient(currentColor,currentColor);
+  background:var(--stroke) 0 100%,var(--stroke) 0 100%,var(--stroke) 100% 0,var(--stroke) 100% 0;
+  background-repeat:no-repeat;background-size:6px 1.5px,1.5px 6px;
+}
+#studioSide .ins-expand:disabled {cursor:default;opacity:.5}
+.ins-view {
+  position:relative;isolation:isolate;margin:12px 0 10px;overflow:hidden;border:1px solid #396171;border-radius:9px;
+  background:radial-gradient(ellipse at center,#10323d66,transparent),repeating-linear-gradient(90deg,#19364255 0 1px,transparent 1px 24px),
+    repeating-linear-gradient(0deg,#19364255 0 1px,transparent 1px 24px),#04121f;
+}
+.ins-corners {
+  pointer-events:none;position:absolute;inset:8px;
+  --trim:linear-gradient(#a7fff2,#a7fff2);
+  background:var(--trim) 0 0,var(--trim) 0 0,var(--trim) 100% 0,var(--trim) 100% 0,
+             var(--trim) 0 100%,var(--trim) 0 100%,var(--trim) 100% 100%,var(--trim) 100% 100%;
+  background-size:13px 2px,2px 13px;background-repeat:no-repeat;
+  filter:drop-shadow(0 0 3px #031820);opacity:.9;
+}
+.ins-eyes {aspect-ratio:3.3}
+.ins-contrast {filter:contrast(1.28) brightness(1.045)}
+#studioSide .ins-blank {position:absolute;inset:0;display:grid;place-content:center;font:500 13px/1.4 system-ui;text-align:center;margin:0;padding:10px;color:#c0d6e2}
+.ins-switches,.ins-tabs {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ins-tabs {background:#06131f;border:1px solid #2e4658;border-radius:8px;padding:2px;gap:2px;flex:1}
+#studioSide .ins-option {flex:1;padding:5px 7px;border-color:transparent;background:transparent;border-radius:5px;min-height:28px}
+#studioSide .ins-option[aria-pressed=true] {color:#031e27;background:#74efdc}
+#studioSide .ins-effect {background:transparent}
+#studioSide .ins-effect[aria-pressed=true] {color:#8bfbe5;background:#133f43;border-color:#357276}
+#studioSide .ins-effect[aria-pressed=true]:before {content:'';display:inline-block;width:7px;height:4px;transform:translateY(-2px) rotate(-45deg);border:solid currentColor;border-width:0 0 1.5px 1.5px;margin-right:5px}
+#studioSide .ins-switches button:hover,#studioSide .ins-expand:hover:enabled {background:#225264;color:white}
+#studioSide .ins-switches button:focus-visible {outline-offset:2px}
+.ins-theatre {
+  width:min(94vw,1140px);max-width:100%;max-height:96dvh;margin:auto;
+  background:radial-gradient(ellipse at 12% -20%,#123c48,transparent 60%),#071625;
+  padding:clamp(12px,2.4vw,28px);color:#dcebf2;box-shadow:0 20px 80px #02050dcc;
+  border:1px solid #356974;border-radius:16px;overscroll-behavior:contain;
+}
+.ins-theatre::backdrop {background:#010710ed}
+.ins-theatre .ins-time {margin-left:auto;color:#97fbe8;font:500 15px/1.3 ui-monospace,monospace}
+.ins-theatre .ins-tabs {flex:initial}
+.ins-theatre .ins-switches {gap:10px}
+.ins-theatre .ins-transport {display:flex;align-items:center;gap:15px;margin-top:16px}
+#studioSide .ins-theatre .ins-btn {margin:0;min-width:72px;text-align:center}
+.ins-scrub {min-width:0;flex:1;accent-color:#71f8dc;cursor:pointer;height:34px;padding:0}
+@media(min-width:620px) {
+  #studioSide .ins-theatre .ins-option,#studioSide .ins-theatre .ins-effect {min-width:78px;min-height:38px;font-size:14px}
+  #studioSide .ins-theatre .ins-title {font-size:20px}
+  .ins-theatre .ins-view {margin:20px 0 16px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ins-theatre[open] {animation:lens-enter .22s ease-out}
+  .ins-eyes {transition:filter .18s ease-out}
+  .ins-view.ins-ready .ins-corners {animation:align-guides .34s ease-out}
+  .ins-switches button,.ins-word {transition:color .14s,background-color .14s}
+  @keyframes lens-enter {from{opacity:.2;transform:translateY(6px) scale(.98)}}
+  @keyframes align-guides {from{opacity:0;inset:16%}}
+}
+@container(max-width:380px) {
+  #studioSide .ins-lens {padding:12px}
+  #studioSide .ins-option,#studioSide .ins-effect {padding-inline:6px;font-size:11px}
+  #studioSide .ins-lens .ins-row {gap:6px}
+  #studioSide .ins-lens .ins-title {font-size:15px}
+  .ins-switches {gap:4px}
+}
+@container(max-width:300px) {
+  #studioSide .ins-lens .ins-title:before {display:none}
+  .ins-tabs {flex:1 1 100%}
+  .ins-effect {flex:1}
+}
+
+/* No chart interpolation across missing samples. */
+#studioSignals[hidden],#workspace:not(.with-studio) #studioSignals {display:none!important}
+#studioSignals {
+  display:grid;grid-template-columns:1fr 1fr minmax(82px,20%);gap:10px;align-items:center;
+  background:linear-gradient(108deg,#081926,#081422);border:1px solid #243d50;border-radius:10px;
+  padding:9px 10px 9px 16px;margin-top:12px;container-type:inline-size;
+}
+.ins-metric {min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#71f8dc}
+.ins-metric:nth-child(2) {border-left:1px solid #294051;padding-left:14px;color:#b9a6ff}
+.ins-key {font:550 11px/1.4 system-ui;color:#b8ccda;white-space:nowrap}
+.ins-value {display:block;font:600 23px/1.15 ui-monospace,monospace;letter-spacing:-1px}
+.ins-metric canvas {display:block;position:static;width:65%;min-width:0;height:44px;background:repeating-linear-gradient(0deg,#29465777 0 1px,transparent 1px 14px)}
+.ins-lip {border-radius:6px;overflow:hidden;border:1px solid #304657;max-width:158px;justify-self:end}
+.ins-lip canvas {width:100%;height:auto;display:block;position:static}
+@container(max-width:450px) {
+  .ins-metric {display:block}
+  .ins-metric:nth-child(2){padding-left:9px}
+  .ins-value {font-size:18px}
+  .ins-metric canvas {width:100%;height:22px}
+  .ins-key {font-size:10px}
+}
+@media(max-width:550px) {
+  #studioSignals {padding:7px 8px;gap:6px;grid-template-columns:1fr 1fr 28%}
+  .ins-theatre .ins-switches {gap:5px}
+  .ins-theatre .ins-time {font-size:12px}
+  #studioSide .ins-theatre .ins-title {font-size:14px}
+  .ins-theatre .ins-tabs {flex:1 1 100%}
+  .ins-theatre .ins-effect {flex:1}
+}
+
+#eyeDemo,#eyePreview {
+  display:inline-flex;align-items:center;justify-content:center;font:600 12px/1.4 system-ui;
+  color:#83f6e4;background:#103039;border:1px solid #305e69;border-radius:8px;
+  padding:9px 12px;text-decoration:none;white-space:nowrap;
+}
+#demoSetup p {display:flex;align-items:center;gap:12px}
+#eyeDemo {flex:none}
+#eyeDemo:hover,#eyePreview:hover {background:#194352;color:white}
+#studioSide .ins-theatre .ins-metric canvas {width:65%;height:44px;background:repeating-linear-gradient(0deg,#29465777 0 1px,transparent 1px 14px)}
+#studioSide .ins-theatre .ins-lip {max-width:144px}
+#studioSide .ins-theatre #studioSignals {margin-top:14px}
+@container(max-width:450px) {
+  #studioSide .ins-theatre .ins-metric canvas {width:100%;height:22px}
+}
+@media(max-width:550px) {
+  #eyeDemo,#eyePreview {font-size:11px;padding:8px}
+  #demoSetup p {gap:8px}
+  #studioSide .ins-theatre .ins-metric canvas {width:100%;height:24px}
+}

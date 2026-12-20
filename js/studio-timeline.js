@@ -1,6 +1,6 @@
 // All tracks use media seconds. The playhead is a separate layer so playback
 // doesn't repaint the waveform, text or pins on every video frame.
-const HEIGHT = 172, AQUA = '#61e5d5', GOLD = '#ffbe78', PURPLE = '#b19bff';
+const HEIGHT = 172, AQUA = '#67f5d8', GOLD = '#ffc176', PURPLE = '#c2acff';
 const clamp = (v, max) => Math.min(max, Math.max(0, v));
 function stamp(t, tenths = true) {
   const n = Math.floor(t * 10 + 1e-6);
@@ -19,6 +19,23 @@ export function timelineEvents({duration, pauses = [], marks = [], repeats = []}
   for (const m of marks) add(m.time,m.time,m.label || 'Observation',2);
   for (const r of repeats) add(r.start,r.end,(r.text || 'Repetition') + (r.count ? ' ×' + r.count : ''),3);
   return events.sort((a,b) => a.time - b.time);
+}
+
+// Point marks have no duration. Keep the most recent one legible for a short
+// time, without stretching its position on the chart or anticipating a cue.
+export function currentEvent(events, time) {
+  let active = null;
+  for (const event of events) {
+    if (event.time > time) break;
+    const until = event.end > event.time ? event.end : event.time + 0.9;
+    if (time < until && (!active || event.time > active.time || event.lane === 2)) active = event;
+  }
+  return active;
+}
+
+function cueLabel(event) {
+  if (event.lane === 0) return event.label + ' · ' + (event.end - event.time).toFixed(1) + ' s';
+  return (event.lane === 2 ? 'Mark · ' : 'Repeat · ') + event.label;
 }
 
 function paint(canvas, duration, points, events) {
@@ -70,11 +87,18 @@ function paint(canvas, duration, points, events) {
     prev = p;
     voiced = true;
   }
+  ctx.shadowColor = '#ffb85655';
+  ctx.shadowBlur = 5;
   ctx.stroke();
+  ctx.shadowBlur = 0;
+  const amplitude = ctx.createLinearGradient(0,30,0,66);
+  amplitude.addColorStop(0,'#2ba4a9');
+  amplitude.addColorStop(.5,AQUA);
+  amplitude.addColorStop(1,'#2ba4a9');
   bars.forEach((v,i) => {
     if (!v) return;
     const h = Math.sqrt(v)*18;
-    rect(AQUA,i*3,48-h,2,2*h);
+    rect(amplitude,i*3,48-h,2,2*h);
   });
   ctx.textAlign = 'left';
   ctx.font = '12px system-ui,sans-serif';
@@ -87,8 +111,14 @@ function paint(canvas, duration, points, events) {
     items.forEach((e,i) => {
       const at = x(e.time), span = x(e.end) - at;
       if (lane === 0) {
-        rect('#ffbe783b',at,27,Math.max(2,span),43);
+        rect('#ffbe7822',at,27,Math.max(2,span),43);
         rect(GOLD,at,67,Math.max(2,span),2);
+        if (span > 53) {
+          ctx.fillStyle = GOLD;
+          ctx.textAlign = 'center';
+          ctx.fillText((e.end-e.time).toFixed(1)+' s',at+span/2,48);
+          ctx.textAlign = 'left';
+        }
         return;
       }
       const y = lane === 2 ? 127 : 157, colour = lane === 2 ? AQUA : PURPLE;
@@ -125,6 +155,9 @@ export function mountTimeline(container, {seek, mark, canMark} = {}) {
   const head = make(root,'div','head');
   make(head,'strong','title','Timeline');
   const clock = make(head,'span','clock');
+  const cue = make(head,'div','cue');
+  const cueTime = make(cue,'span','when');
+  const cueText = make(cue,'span','what');
   const actions = make(head,'div','actions');
   const button = (label, action) => {
     const el = make(actions,'button','btn',label);
@@ -141,16 +174,29 @@ export function mountTimeline(container, {seek, mark, canMark} = {}) {
   const chart = make(tracks,'div','chart');
   const canvas = make(chart,'canvas','canvas');
   canvas.setAttribute('aria-hidden','true');
+  const progress = make(chart,'div','progress');
+  progress.setAttribute('aria-hidden','true');
+  const played = make(progress,'span','played');
+  make(played,'span','pin');
   const range = make(chart,'input','range');
   range.type = 'range';
   range.min = '0';
   range.step = '0.01';
   range.setAttribute('aria-label','Seek timeline in seconds');
-  const headPin = make(chart,'span','pin');
   const tip = make(chart,'span','tip');
   const hint = make(root,'div','hint');
   let duration = 0, points = [], events = [], hitAreas = [], time = 0, live = false;
+  let shown, lastState;
 
+  function showCue(event, state) {
+    if (shown === event && lastState === state) return;
+    shown = event;
+    lastState = state;
+    cue.dataset.lane = event && (state === 'At' || state === 'From') ? String(event.lane) : '';
+    cueTime.textContent = event ? state + ' · ' + stamp(event.time) : 'No events yet';
+    cueText.textContent = event ? cueLabel(event) : '';
+    cue.title = cueText.textContent;
+  }
   function target(forward) {
     return forward ? events.find(e => e.time > time + 0.005) : events.findLast(e => e.time < time - 0.005);
   }
@@ -163,15 +209,21 @@ export function mountTimeline(container, {seek, mark, canMark} = {}) {
   }
   function tick(t) {
     time = clamp(Number.isFinite(t) ? t : 0,duration);
-    clock.textContent = stamp(time) + (live ? ' · Live' : ' / ' + stamp(duration));
+    const reading = stamp(time) + (live ? ' · Live' : ' / ' + stamp(duration));
+    if (clock.textContent !== reading) clock.textContent = reading;
     range.value = String(time);
-    headPin.style.left = (duration ? time/duration*100 : 0)+'%';
+    const percent = duration ? time / duration * 100 : 0;
+    played.style.transform = 'translateX('+(percent-100)+'%)';
     if (add) add.disabled = canMark ? !canMark() : !duration;
+    const active = currentEvent(events,time);
+    const upcoming = live ? null : target(true);
+    if (active) showCue(active,active.end === active.time ? 'At' : 'From');
+    else if (upcoming) showCue(upcoming,'Next');
+    else showCue(events.at(-1),'Last');
+    range.setAttribute('aria-valuetext',stamp(time) + (active ? ' · ' + cueText.textContent : ''));
     if (live) return;
-    const near = events.filter(e => Math.abs(e.time-time)<0.05).map(e => e.label).join(', ');
-    range.setAttribute('aria-valuetext',stamp(time) + (near ? ' · ' + near : ''));
     for (const el of [back,next]) {
-      const event = target(el===next);
+      const event = el===next ? upcoming : target(false);
       el.disabled = !event || !seek;
       el.title = event ? event.label + ' · ' + stamp(event.time) : 'No further events';
     }
@@ -184,12 +236,12 @@ export function mountTimeline(container, {seek, mark, canMark} = {}) {
     events = timelineEvents({...data,duration});
     tip.hidden = true;
     back.hidden = next.hidden = live;
-    headPin.hidden = !duration;
+    progress.hidden = !duration;
     range.max = String(duration);
     range.disabled = live || !duration || !seek;
     chart.classList.toggle('stl-seekable',!range.disabled);
     hint.textContent = live ? 'Live self-practice · No replay' : !duration ? 'Choose a clip to begin.' :
-      'Select a point to seek. Previous and Next jump between marks, repeats and quiet intervals.';
+      'Select a point to seek. Previous and Next jump between events.';
     tick(time);
     draw();
   }
@@ -222,6 +274,7 @@ export function mountTimeline(container, {seek, mark, canMark} = {}) {
     if (range.disabled || e.target === range) return;
     range.focus({preventScroll:true});
     move(hover(e));
+    if (e.pointerType === 'touch') tip.hidden = true;
   });
   const clear = () => { tip.textContent = ''; set({}); };
   clear();

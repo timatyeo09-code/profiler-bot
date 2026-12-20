@@ -33,6 +33,7 @@
       <div class="line">
         <h2 id="source">Sam <small>Timed transcript · 45s</small></h2>
         <div class="tools">
+          <a id="eyePreview" href="/observation.html#eyes" target="_blank" rel="noopener">Preview eye zoom ↗</a>
           <button type="button" id="sample" hidden>Use Sam</button>
           <button type="button" id="choose" class="accent">Choose video</button>
           <input type="file" accept="video/mp4,video/webm,video/quicktime,.m4v" id="file" hidden>
@@ -60,6 +61,7 @@
         <select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
         <button id="mute" hidden>Mute</button>
       </div>
+      <div id="studioSignals" role="group" aria-label="Gap to width ratios over the last five seconds" hidden></div>
       <details id="transcript"><summary>Read the Sam transcript</summary><div id="scriptText"></div></details>
       <p class="sr-only" id="spoken" aria-live="polite"></p>
       <div id="tracking" hidden>
