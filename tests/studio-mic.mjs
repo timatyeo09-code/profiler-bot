@@ -64,7 +64,7 @@ function setup(t) {
     async close() { this.closed++; this.state = 'closed'; }
   });
   state.mic = createPitchMic({
-    onStatus: (name, message) => { state.statuses.push(name); state.message = message; },
+    onStatus: (name, message, input) => { state.statuses.push(name); state.message = message; state.input = input; },
     getTime: () => state.time,
     onPoint: p => state.points.push(p)
   });
@@ -77,6 +77,47 @@ function setup(t) {
   };
   return state;
 }
+
+test('pitch can borrow tab audio without requesting a microphone or stopping the share',async t=>{
+  const h=setup(t),input=stream();
+  const video={stops:0,stop(){this.stops++;}};
+  input.getTracks=()=>[input.track,video];
+  await h.mic.start(input);
+  assert.equal(h.requests.length,0);
+  assert.equal(h.input,input);
+  assert.equal(h.contexts[0].stream,input);
+  [...h.intervals][0]();
+  assert.equal(h.points.length,1);
+  h.mic.stop();
+  assert.equal(h.intervals.size,0);
+  assert.equal(h.contexts[0].closed,1);
+  assert.equal(h.input,undefined);
+  assert.equal(input.track.stops,0);
+  assert.equal(video.stops,0);
+  await h.mic.start(input);
+  input.track.dispatchEvent(new Event('ended'));
+  assert.equal(h.intervals.size,0);
+  assert.equal(h.statuses.at(-1),'stopped');
+  assert.equal(video.stops,0);
+});
+
+test('missing, ended and cancelled tab audio never fall back to the microphone',async t=>{
+  const h=setup(t);
+  for(const cause of ['missing','ended','cancelled']){
+    const input=stream();
+    if(cause==='missing')input.getAudioTracks=()=>[];
+    if(cause==='ended')input.track.readyState='ended';
+    const ready=h.mic.start(input);
+    if(cause==='cancelled')h.mic.stop();
+    await ready;
+    assert.equal(h.requests.length,0);
+    assert.equal(h.input,undefined);
+    assert.equal(h.statuses.at(-1),cause==='cancelled'?'stopped':'error');
+    assert.equal(input.track.stops,0);
+    assert.equal(h.intervals.size,0);
+    assert.equal(h.timers.size,0);
+  }
+});
 
 test('no auto-start or audio feedback, emits only timed pitch and peak, releases all resources', async t => {
   const h = setup(t);

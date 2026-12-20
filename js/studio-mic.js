@@ -1,7 +1,7 @@
 import {pitchFrame} from './studio-pitch.js';
 
 // A short, local analysis window only. The analyser has no connection to a
-// speaker, recorder, storage or network. Only the numerical readings escape.
+// speaker, recorder, storage or network. The opted-in caption worker can also consume the active audio stream.
 function release(stream) {
   for (const track of stream?.getTracks() ?? []) {
     try { track.stop(); } catch { /* Already detached. */ }
@@ -17,7 +17,7 @@ export function createPitchMic({onPoint, onStatus, getTime}) {
     session.life.abort();
     clearTimeout(session.deadline);
     clearInterval(session.poll);
-    release(session.stream);
+    if (!session.borrowed) release(session.stream);
     session.samples?.fill(0);
     for (const node of [session.source, session.analyser]) {
       try { node?.disconnect(); } catch { /* Already detached. */ }
@@ -30,11 +30,11 @@ export function createPitchMic({onPoint, onStatus, getTime}) {
     finish(current, 'stopped', 'Microphone off.');
   }
 
-  async function start() {
+  async function start(shared = null) {
     if (current) return;
     const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
     const media = globalThis.navigator?.mediaDevices;
-    if (!Context || !media?.getUserMedia || !globalThis.document || document.hidden) {
+    if (!Context || (!shared && !media?.getUserMedia) || !globalThis.document || document.hidden) {
       onStatus('error', 'Open this page in a visible, secure browser tab with microphone support.');
       return;
     }
@@ -45,7 +45,7 @@ export function createPitchMic({onPoint, onStatus, getTime}) {
     try {
       document.addEventListener('visibilitychange', () => { if (document.hidden) end(); }, {signal});
       window.addEventListener('pagehide', end, {signal});
-      onStatus('starting', 'Waiting for microphone permission…');
+      onStatus('starting', shared ? 'Connecting tab audio…' : 'Waiting for microphone permission…');
       if (signal.aborted) return;
 
       // Start Web Audio in the button gesture. If permission arrives after
@@ -53,9 +53,10 @@ export function createPitchMic({onPoint, onStatus, getTime}) {
       const ctx = session.context = new Context();
       const cancelled = new Promise(resolve => signal.addEventListener('abort', resolve, {once: true}));
       session.deadline = setTimeout(() => finish(session, 'error', 'Microphone request timed out. Try again.'), 45000);
-      const permission = media.getUserMedia({audio: true, video: false}).then(stream => {
-        if (signal.aborted) return release(stream);
-        session.stream = stream;
+      // Borrowed tab audio must never fall back to the local microphone.
+      const permission = (shared ? Promise.resolve(shared) : media.getUserMedia({audio: true, video: false})).then(stream => {
+        if (signal.aborted) { if (!shared) release(stream); return; }
+        session.stream = stream; session.borrowed = !!shared;
         const tracks = stream.getAudioTracks();
         if (!tracks.length || tracks.some(track => track.readyState === 'ended')) return fail();
         for (const track of tracks) track.addEventListener('ended', end, {signal});
@@ -93,7 +94,7 @@ export function createPitchMic({onPoint, onStatus, getTime}) {
         } catch { fail(); }
         finally { samples.fill(0); }
       }, 60);
-      onStatus('running', 'Live pitch on. Audio stays on this device.');
+      onStatus('running', 'Live pitch on. Audio stays on this device.', session.stream);
     } catch (error) {
       if (error?.name === 'NotAllowedError') {
         finish(session, 'error', 'Microphone permission was not granted. Allow access to enable live pitch.');

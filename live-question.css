@@ -1,0 +1,15 @@
+details.bil-ask{border-top:1px solid #30505e;margin:12px 0 0;padding:9px 0 0;min-width:0;overflow-wrap:anywhere;color:#eaf6ff;text-align:left}
+.bil-ask summary,.bil-ask a{color:#80efde;font-size:14px;font-weight:680;line-height:1.5;cursor:pointer}
+.bil-ask summary{padding:7px 0}
+.bil-ask p,.bil-ask label,.bil-ask a{margin:6px 0;line-height:1.48;font-size:13px}
+.bil-ask p,.bil-ask label.bil-ask-check{font-weight:400;color:#c5d7e7}
+.bil-ask label{display:block;color:#f0f6fc;font-weight:600}
+.bil-ask textarea,.bil-ask select,.bil-ask button{display:block;width:100%;min-width:0;min-height:42px;color:#f5fbff;background:#081929;border:1px solid #395a71;border-radius:9px;padding:9px 11px;margin:5px 0 10px;font:400 16px/1.4 system-ui,sans-serif}
+.bil-ask textarea{resize:vertical}
+.bil-ask label.bil-ask-check{display:flex;align-items:flex-start;gap:10px;margin:12px 0;cursor:pointer}
+.bil-ask input[type=checkbox]{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:#69decf}
+.bil-ask button{font-size:14px;font-weight:650;color:#b1edff}
+.bil-ask button.bil-ask-send{color:#081923;background:#6be6d9;border-color:#6be6d9}
+.bil-ask button.bil-ask-send:hover:enabled{color:#081923;background:#96f6e7}
+.bil-ask blockquote{color:#ecfaf9;font-size:16px;font-weight:600;border-left:3px solid #66e5dc;padding:5px 12px;white-space:pre-line;margin:8px 0}
+.bil-ask [hidden],.bil-ask[hidden],.bil-ask p:empty{display:none!important}

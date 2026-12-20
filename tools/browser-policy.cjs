@@ -96,7 +96,7 @@ function build(root) {
   config.headers=config.headers.filter(r=>![pagePath,workerPath].includes(r.source));
   config.headers.push({source:pagePath,headers:[{key:csp,value:policy(root)}]},
     {source:workerPath,headers:[{key:csp,value:speechPolicy()}]});
-  // A standalone self-practice page may request its own camera. Every other
+  // Only the lab can request a camera or shared call. Every other
   // route retains the existing denial; overlapping headers cannot widen it.
   const permissions = 'geolocation=(), display-capture=(), payment=(), usb=(), microphone=(self), fullscreen=(self), clipboard-read=(), clipboard-write=(self)';
   const old = headers.findIndex(h => h.key.toLowerCase() === 'permissions-policy');
@@ -105,7 +105,7 @@ function build(root) {
   config.headers = config.headers.filter(r => !cameraRoutes.includes(r.source));
   config.headers.push(
     {source:cameraRoutes[0],headers:[{key:'Permissions-Policy',value:'camera=(), '+permissions}]},
-    {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions}]}
+    {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('display-capture=()', 'display-capture=(self)')}]}
   );
   set('Referrer-Policy','no-referrer');
   return config;

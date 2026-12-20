@@ -240,7 +240,7 @@ export function mountTimeline(container, {seek, mark, canMark} = {}) {
     range.max = String(duration);
     range.disabled = live || !duration || !seek;
     chart.classList.toggle('stl-seekable',!range.disabled);
-    hint.textContent = live ? 'Live self-practice · No replay' : !duration ? 'Choose a clip to begin.' :
+    hint.textContent = live ? 'Live session · No replay' : !duration ? 'Choose a clip to begin.' :
       'Select a point to seek. Previous and Next jump between events.';
     tick(time);
     draw();

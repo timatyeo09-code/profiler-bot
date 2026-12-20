@@ -130,7 +130,7 @@ export function mountLens({video, getTime, seek, toggle, playing, demoAt, side, 
     expand.disabled=!tracking;
     blank.hidden=tracking;
     const waiting=measuring || dialog.open;
-    const prompt=mode==='camera'?'Start camera and measurement':
+    const prompt=mode==='camera'?'Start a live source and measurement':
       demoAt?'Start measurement to see the eyes':'Select “Show facial landmarks & close-ups”';
     blank.textContent=waiting?'Waiting for one clear face':prompt;
     switches.hidden=!tracking&&!dialog.open;
