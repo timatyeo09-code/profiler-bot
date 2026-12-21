@@ -178,13 +178,14 @@ test('review notes are bounded and saved data does not borrow mutable input obje
 });
 
 test('Markdown export preserves quoted content without active HTML, links or injected headings',()=>{
-  const malicious='[click](javascript:alert(1))\n# Forged heading\n<script>alert(1)</script>\n<img src=x onerror=alert(1)>';
+  const malicious='[click](javascript:alert(1))\n# Forged heading\n<script>alert(1)</script>\n<SCRIPT>alert(2)</SCRIPT>\n<img src=x onerror=alert(1)>';
   const saved=makeReview(input({a:{...first,text:malicious},observation:malicious,question:'What happened next?'}),options).review;
   assert.ok(saved);
   const snapshot={version:1,source:{mode:'clip',shared:false,duration:18},words:[],reviews:[saved],hasUnsavedDraft:false};
   const output=exportConversationMarkdown(snapshot);
   assert.match(output,/Forged heading/);
-  assert.doesNotMatch(output,/<script>|<img|\[click\]\(javascript:|\n# Forged heading/);
+  assert.equal(output.includes('<'),false,'All HTML opening delimiters must be escaped regardless of tag spelling.');
+  assert.doesNotMatch(output,/\[click\]\(javascript:|\n# Forged heading/);
   assert.match(output,/What happened next/);
   assert.match(output,/1[.:]0|00:01|1\s*[–-]\s*4/);
 });
