@@ -2,6 +2,7 @@ import {drawSam, samContext, samDuration, samReview, samCue, samQuestions} from 
 import {analyseAudio, sampleTimes} from './video-signals.js';
 import {startFaceTracking} from './video-face.js';
 import {mountStudio} from './studio.js';
+import {exportConversationMarkdown} from './conversation-core.js';
 import {tags, nameOf, observations, stamp, eventLine, localReview, reviewContext} from './video-core.js';
 
 const $ = id => document.getElementById(id);
@@ -20,7 +21,7 @@ const mode=training?'training':'review';
 $(mode+'Mode').setAttribute('aria-current','page');
 text('intro', training
   ? 'Play Sam’s case or choose a video. Mark three observations, check an assumption and write a question. Save your first attempt to reveal the review and any clip measurements.'
-  : 'Choose a video to see eye detail, voice pitch and repeated phrases on one timeline. Or practise with Sam below.');
+  : 'Choose a video to review face movements, speech and two selected statements together. Conversation Review helps you check the words, consider context and decide what to ask next. Or practise with Sam below.');
 for(const [code,name] of Object.entries(tags)) $('bte').append(new Option(code+' · '+name,code));
 text('scriptText',samContext);
 let source, round, tracker, preview, request;
@@ -179,7 +180,7 @@ function render() {
   show('tracking',!source.sam && !independent());
   const showStudio=!source.sam && !independent();
   $('workspace').classList.toggle('with-studio',showStudio);
-  show('studioSide',showStudio);show('studioTimeline',showStudio);
+  show('studioSide',showStudio);show('studioTimeline',showStudio);show('conversationReview',showStudio);
   if(showStudio && !source.analysis) beginAnalysis();
   show('findings',!independent());
   show('empty',!round.events.length);
@@ -530,6 +531,8 @@ function report() {
     source.audioMessage,
     $('otherHeading').textContent+'\n'+$('otherRead').textContent
   ];
+  const conversation=studio.review?.();
+  if(conversation?.reviews?.length)sections.push(exportConversationMarkdown(conversation));
   if(round.ai?.earlier) sections.push('The AI review predates the latest edits to your timeline.');
   if(round.ai) sections.push('AI reviewed selected stills only · '+round.ai.times.join(', ')+'\n'+(round.ai.model||'BIL')+'\n'+round.ai.context);
   if(field('revised')) sections.push('My improved question\n'+field('revised'));
@@ -546,6 +549,7 @@ $('copy').onclick=async()=>{
   try {await navigator.clipboard.writeText(report());text('saved','Report copied.');}
   catch {text('saved','Clipboard unavailable. Download the text report instead.');}
 };
+window.addEventListener('beforeunload',event=>{if(dirty()){event.preventDefault();event.returnValue='';}});
 window.addEventListener('beforeprint',()=>text('printout',report()));
 $('print').onclick=()=>{text('printout',report());window.print();};
 window.addEventListener('pagehide',e=>{

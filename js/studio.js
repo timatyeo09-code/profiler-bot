@@ -1,4 +1,5 @@
 import {mountDisplay} from './live-display.js';
+import {mountConversationReview} from './conversation-review.js';
 import {createLiveCaptions} from './live-captions.js';
 import {findLivePauses,wordKind} from './live-events.js';
 // Shared, session-only instruments for Observation Lab and Video Analysis.
@@ -45,7 +46,7 @@ function medianPitch(points){
   return nums.length?nums[Math.floor(nums.length/2)]:null;
 }
 
-export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demoAt}){
+export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demoAt,onReviewChange}){
   const side=document.getElementById('studioSide'), rack=document.getElementById('studioTimeline');
   const make=(parent,tag,cls,text='')=>{
     const el=document.createElement(tag);el.className='ins-'+cls;
@@ -64,6 +65,7 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
   const assign=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
   const lens=mountLens({video,getTime,seek,toggle,playing,demoAt,side,make,button,canvas,header});
   const display=mountDisplay({video,getTime,seek});
+  const conversation=mountConversationReview({parent:document.getElementById('conversationReview'),seek,getTime,onChange:onReviewChange});
   const voice=make(side,'section','box');
   const vHead=header(voice,'Voice pitch');
   const sourceTag=make(vHead,'span','label');
@@ -155,6 +157,7 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
     display.update({marks:activeMarks,words,points,pauses,repeats,median,live:mode==='camera'});
     timeline.set({duration,points,pauses,marks,repeats,live:mode==='camera'});
     timeline.tick(Math.min(duration,getTime()||0));
+    conversation.update({mode,duration:mode==='camera'?Math.max(0,getTime()||0):duration,words,marks,pauses,liveActive:cameraOn,shared});
   }
   function wipe(c){c.getContext('2d')?.clearRect(0,0,c.width,c.height);}
   function setWords(next){
@@ -259,7 +262,7 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
     wordBox.replaceChildren();repeatsBox.replaceChildren();wordBox.hidden=repeatsBox.hidden=true;
     lens.clear();wipe(spark);
     for(const el of [sourceTag,shift,vNote,speechNote])el.textContent='';
-    reading.textContent='—';timeline.clear();
+    reading.textContent='—';timeline.clear();conversation.clear();
   }
   function source(kind,options={}){
     clear();mode=kind;shared=!!options.shared;lens.source(kind);start.disabled=true;
@@ -326,6 +329,7 @@ export function mountStudio({video,getTime,seek,mark,canMark,toggle,playing,demo
     }
   }
   return {source,camera,clip,tick,face:lens.face,stopLens:lens.stop,demoFrame:lens.demoFrame,showDemo:lens.showDemo,clear,
-    hasEdits:()=>edited||hasDraft(),
+    hasEdits:()=>edited||hasDraft()||conversation.hasEdits(),
+    review:()=>conversation.snapshot(),
     marks:next=>{marks=next;if(mode)plot();}};
 }
