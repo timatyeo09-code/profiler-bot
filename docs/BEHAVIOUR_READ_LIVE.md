@@ -29,3 +29,5 @@ Open `/behaviour-read.html` from the portal's **AI Profiling Lab · Start here**
 Video and measurement processing run in the browser. There is no media recording, upload, automatic save or device sync. Reports contain notes and measurements, not video/audio. Optional browser speech transcription is a separate microphone service; it may send audio to the browser vendor and requires its own opt-in. It is supported only for live-camera practice, not uploaded or shared-call audio; checked words may be entered manually for those sources.
 
 Shared-call capture generally needs a supported desktop browser. Model downloads need an internet connection and suitable browser graphics support. Browser and device compatibility varies. The interface describes clip-size, duration and live-session limits; stopping, hiding the page or changing source clears current measurement readings.
+
+If the browser cannot start or run the graphics model, the source keeps playing in manual review mode. Facial and body measurements remain unavailable; the clock, source audio measurements, question markers, notes and exports continue. A new source retries automatic measurements.
