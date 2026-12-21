@@ -1,4 +1,5 @@
 import {LIMITS,reviewTime,normaliseWords,segmentsForReview,makeReview,exportConversationMarkdown} from './conversation-core.js';
+import {filterReviewSegments,excerptAtTime,QUESTION_TEMPLATES,exportReviewHtml} from './conversation-tools.js';
 
 // Local, session-only evidence review shared by the two video workspaces.
 // Transcript excerpts are copied when selected; later ASR batches cannot rewrite them.
@@ -21,9 +22,18 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
   const badge=add(head,'span','badge');
   add(root,'p','intro','Select two statements, check the wording and decide what to ask next. A difference in wording is not proof of deception.');
   const sourceNote=add(root,'p','source');sourceNote.setAttribute('role','status');
+  const readiness=add(root,'ol','readiness');readiness.setAttribute('aria-label','Conversation review readiness');
+  const stages={};
+  for(const [key,label] of [['source','Source'],['words','Words'],['saved','Saved reviews']]){
+    const stage=add(readiness,'li','stage');add(stage,'span','stage-label',label);stages[key]={stage,detail:add(stage,'strong','stage-detail')};
+  }
+  const setupNote=add(root,'p','setup');setupNote.setAttribute('role','status');
   const picker=add(root,'details','picker');picker.open=true;
   add(picker,'summary','summary','1. Choose two statements');
   const pickerHint=add(picker,'p','hint');
+  const search=field(picker,'Search transcript excerpts','input');search.type='search';search.maxLength=160;search.placeholder='Find words or a phrase in this session';
+  search.addEventListener('input',()=>renderSnippets());
+  const results=add(picker,'p','results');results.setAttribute('role','status');results.setAttribute('aria-live','polite');
   const snippetList=add(picker,'div','snippets');snippetList.setAttribute('aria-label','Transcript excerpts');
   const manual=button(picker,'Enter statements manually',()=>{pair.scrollIntoView?.({block:'nearest'});fields.a.text.focus();},'text-button');
   const pair=add(root,'div','pair');
@@ -58,27 +68,43 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
   alternative.placeholder='Could context, wording or a transcription error explain this?';
   const question=field(noteGrid,'Your next neutral question');
   question.placeholder='Give the speaker space to clarify or correct your understanding.';
-  const questionBtn=button(notes,'Suggest a neutral question',()=>{
-    if(question.value.trim()&&!window.confirm('Replace your current question with a local suggestion?'))return;
-    question.value='How would you clarify what you meant in each statement?';notes.open=true;changed();
-  },'small');
-  questionBtn.title='Local wording suggestion. Nothing is sent to AI.';
-  add(notes,'p','hint','This suggestion is generated locally. Check that it fits the conversation.');
+  const templates=add(notes,'div','templates');templates.setAttribute('aria-label','Local neutral question templates');
+  for(const template of QUESTION_TEMPLATES){
+    const choice=button(templates,template.label,()=>{
+      if(question.value.trim()&&!window.confirm('Replace your current question with this local template?'))return;
+      question.value=template.text;notes.open=true;changed();question.focus();
+    },'small');
+    choice.title=template.text;
+  }
+  add(notes,'p','hint','Choose a local question template, then edit it to fit the conversation. Nothing is sent to AI.');
   for(const el of [observation,alternative,question])el.addEventListener('input',()=>changed());
   const controls=add(root,'div','save-row');
   const save=button(controls,'Save conversation review',saveDraft,'button cr-primary');
-  const cancel=button(controls,'Clear draft',()=>{resetDraft();status.textContent='Draft cleared. Saved reviews remain below.';onChange();},'button');
+  const cancel=button(controls,'Clear draft',()=>{resetDraft();refresh();status.textContent='Draft cleared. Saved reviews remain below.';onChange();},'button');
   const status=add(root,'p','status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const savedHead=add(root,'div','saved-heading');add(savedHead,'h3','subtitle','Saved reviews');
   const count=add(savedHead,'span','badge','0');
-  const exports=add(savedHead,'div','actions');
-  const md=button(exports,'Export review .md',()=>download('md'),'small');
-  const json=button(exports,'JSON',()=>download('json'),'small');
   const savedList=add(root,'div','saved');
   const savedEmpty=add(root,'p','hint','Your saved comparisons will appear here.');
+  const exportPanel=add(root,'section','export-panel');exportPanel.setAttribute('aria-label','Review export controls');
+  add(exportPanel,'h3','subtitle','Take your review with you');
+  const reviewTitle=field(exportPanel,'Review title (optional)','input');reviewTitle.type='text';reviewTitle.maxLength=120;reviewTitle.placeholder='For example: Monday planning conversation';
+  reviewTitle.addEventListener('input',()=>{refreshExport();onChange();});
+  const includeLabel=add(exportPanel,'label','check');
+  const includeTranscript=add(includeLabel,'input','checkbox');includeTranscript.type='checkbox';includeTranscript.checked=false;includeTranscript.setAttribute('aria-label','Include current transcript in exports');
+  add(includeLabel,'span','check-label','Include current transcript in exports');
+  includeTranscript.addEventListener('change',()=>{refreshExport();onChange();});
+  const exportHint=add(exportPanel,'p','hint');
+  const exportPreview=add(exportPanel,'details','export-preview');
+  add(exportPreview,'summary','summary','Preview export');
+  const preview=add(exportPreview,'pre','preview');preview.setAttribute('aria-label','Conversation review export preview');preview.tabIndex=0;
+  const exports=add(exportPanel,'div','actions');
+  const md=button(exports,'Export review .md',()=>download('md'),'small');
+  const json=button(exports,'JSON',()=>download('json'),'small');
+  const html=button(exports,'Download print-ready HTML',()=>download('html'),'small');
   add(root,'p','foot','Everything stays in this tab until you export. No recording, identity matching, emotion labels or truth/lie scores are created here.');
 
-  let mode='',shared=false,duration=0,liveActive=false,words=[],wordSignature='',reviews=[],editing='',serial=0;
+  let mode='',shared=false,duration=0,liveActive=false,words=[],wordSignature='',reviews=[],editing='',serial=0,setupMessage='';
   const ready=()=>!!mode&&duration>0;
   const hasDraft=()=>!!(editing||['a','b'].some(k=>fields[k].text.value.trim()||fields[k].start.value||fields[k].end.value)||
     observation.value.trim()||alternative.value.trim()||question.value.trim());
@@ -88,7 +114,7 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
     observation:observation.value,alternative:alternative.value,question:question.value});
   function changed(key){
     if(key)showProvenance(key);
-    cancel.disabled=!hasDraft();save.disabled=!ready();status.textContent='';onChange();
+    refresh();status.textContent='';onChange();
   }
   function showProvenance(key){
     const f=fields[key],o=f.original;
@@ -108,14 +134,27 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
   }
   function select(segment,key){
     const f=fields[key];
-    if(f.text.value.trim()&&!window.confirm('Replace statement '+key.toUpperCase()+' with this excerpt?'))return;
+    if(f.text.value.trim()&&!window.confirm('Replace statement '+key.toUpperCase()+' with this excerpt?'))return false;
     f.original=Object.freeze({...segment});f.text.value=segment.text;f.start.value=String(segment.start);f.end.value=String(segment.end);
     changed(key);status.textContent='Statement '+key.toUpperCase()+' copied. Check the words and timing before saving.';
+    return true;
+  }
+  function selectMoment(time,key){
+    if(!['a','b'].includes(key)||!ready())return false;
+    const segment=excerptAtTime(words,time,duration);
+    if(!segment){
+      status.textContent='No transcript words are available near this moment. Enter the statement and its time manually; your existing statements are unchanged.';
+      pair.scrollIntoView?.({block:'nearest'});fields[key].text.focus();return false;
+    }
+    if(!select(segment,key))return false;
+    pair.scrollIntoView?.({block:'nearest'});fields[key].text.focus();return true;
   }
   function renderSnippets(){
     snippetList.replaceChildren();
-    const segments=segmentsForReview(words,duration);
-    pickerHint.textContent=segments.length?'Choose A and B from the transcript. Copies stay fixed if captions or words change.':'No transcript yet. Use the transcript controls above, or enter two statements and their times below.';
+    const allSegments=segmentsForReview(words,duration),segments=filterReviewSegments(allSegments,search.value);
+    pickerHint.textContent=allSegments.length?'Choose A and B from the transcript. Copies stay fixed if captions or words change.':'No transcript yet. Use the transcript controls above, or enter two statements and their times below.';
+    results.textContent=allSegments.length?(segments.length?segments.length+' of '+allSegments.length+' excerpts'+(search.value.trim()?' match your search.':' available.'):
+      'No excerpts match. Try different words or clear the search. Your selected statements are unchanged.'):'0 excerpts available. Manual entry is available when a source is ready.';
     for(const segment of segments){
       const row=add(snippetList,'article','snippet');
       const when=add(row,'span','stamp',reviewTime(segment.start)+'–'+reviewTime(segment.end));
@@ -171,13 +210,28 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
     resetDraft();renderReviews();refresh();status.textContent='Saved in this session. Export a copy before leaving.';onChange();
   }
   function snapshot(){
-    return JSON.parse(JSON.stringify({version:1,source:{mode,shared,duration},words:normaliseWords(words,duration),reviews,hasUnsavedDraft:hasDraft(),
+    return JSON.parse(JSON.stringify({version:1,metadata:{reviewTitle:reviewTitle.value.trim().slice(0,120)},source:{mode,shared,duration},words:normaliseWords(words,duration),reviews,hasUnsavedDraft:hasDraft(),
       limits:['Quoted words and timings need human review.','A difference in wording does not establish deception.','No media is included in this export.']}));
   }
+  function exportSnapshot(){
+    const report=snapshot();if(!includeTranscript.checked)report.words=[];
+    report.exportOptions={includeCurrentTranscript:!!includeTranscript.checked};return report;
+  }
+  function markdownReport(report){
+    return exportConversationMarkdown(report);
+  }
+  function canExport(){return reviews.length>0||(includeTranscript.checked&&words.length>0);}
+  function refreshExport(){
+    md.disabled=json.disabled=html.disabled=!canExport();
+    exportHint.textContent='Exports include saved reviews'+(includeTranscript.checked?' and the current transcript.':' only. The current transcript is excluded.')+
+      ' Unfinished drafts and media are not included. Open the HTML file in a browser to print or save as PDF.';
+    const content=canExport()?markdownReport(exportSnapshot()):'Save a review to preview your export, or choose to include an available transcript.';
+    if(preview.textContent!==content)preview.textContent=content;
+  }
   function download(type){
-    if(!words.length&&!reviews.length)return;
-    const report=snapshot(),content=type==='json'?JSON.stringify(report,null,2):exportConversationMarkdown(report);
-    const blob=new Blob([content],{type:type==='json'?'application/json':'text/markdown;charset=utf-8'});
+    if(!canExport())return;
+    const report=exportSnapshot(),content=type==='json'?JSON.stringify(report,null,2):type==='html'?exportReviewHtml(report):markdownReport(report);
+    const blob=new Blob([content],{type:type==='json'?'application/json':type==='html'?'text/html;charset=utf-8':'text/markdown;charset=utf-8'});
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download='BIL-Conversation-Review.'+type;document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -190,19 +244,29 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
       mode==='demo'?'Scripted example. The displayed words and movements are simulated.':
       duration>0?'Recorded clip. Check each quotation and its timing against playback.':'Choose a recorded clip above to start reviewing statements.';
     save.disabled=manual.disabled=!ready();cancel.disabled=!hasDraft();
-    md.disabled=json.disabled=!words.length&&!reviews.length;
+    stages.source.detail.textContent=ready()?'Ready':'Choose a source above';
+    stages.words.detail.textContent=words.length?words.length+' words available':fields.a.text.value.trim()||fields.b.text.value.trim()?'Manual statements entered':'Add words or enter statements';
+    stages.saved.detail.textContent=reviews.length?reviews.length+' saved':'Save your comparison';
+    for(const [key,done] of [['source',ready()],['words',!!(words.length||fields.a.text.value.trim()||fields.b.text.value.trim())],['saved',!!reviews.length]]){
+      stages[key].stage.className='cr-stage'+(done?' cr-stage-ready':'');
+    }
+    setupNote.textContent=setupMessage||(!ready()?'Choose a clip or start a consented practice source using the controls above. This review panel does not start capture.':
+      !words.length?'No transcript is available yet. You can enter the words and times manually, or use the transcript controls above.':'Words are ready to review. Select two statements and check them before saving.');
+    refreshExport();
     for(const f of Object.values(fields)){
       f.now.disabled=!ready();f.replay.hidden=mode==='camera';f.replay.disabled=!ready();f.start.max=f.end.max=String(duration);
     }
   }
   function clear(){
-    mode='';shared=false;duration=0;liveActive=false;words=[];wordSignature='';reviews=[];editing='';serial=0;
+    mode='';shared=false;duration=0;liveActive=false;words=[];wordSignature='';reviews=[];editing='';serial=0;setupMessage='';
+    search.value='';includeTranscript.checked=false;reviewTitle.value='';exportPreview.open=false;
     resetDraft();renderSnippets();renderReviews();status.textContent='';notes.open=false;refresh();onChange();
   }
   function update(next={}){
     if(!['demo','clip','camera'].includes(next.mode))return;
     if(mode&&(next.mode!==mode||(next.mode==='camera'&&shared!==!!next.shared)))clear();
     mode=next.mode;shared=mode==='camera'&&!!next.shared;
+    setupMessage=typeof next.setup?.message==='string'?next.setup.message.slice(0,500):'';
     duration=Number.isFinite(next.duration)?Math.max(0,Math.min(mode==='camera'?LIMITS.liveDuration:LIMITS.duration,next.duration)):0;liveActive=!!next.liveActive;
     // Do not rebuild focused controls on every playback tick or overwrite a draft.
     words=normaliseWords(next.words,duration);
@@ -211,5 +275,5 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
     refresh();
   }
   clear();
-  return {update,clear,hasEdits:()=>reviews.length>0||hasDraft(),snapshot};
+  return {update,clear,hasEdits:()=>reviews.length>0||hasDraft()||!!reviewTitle.value.trim(),snapshot,exportSnapshot,selectMoment};
 }

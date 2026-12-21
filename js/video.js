@@ -532,7 +532,7 @@ function report() {
     $('otherHeading').textContent+'\n'+$('otherRead').textContent
   ];
   const conversation=studio.review?.();
-  if(conversation?.reviews?.length)sections.push(exportConversationMarkdown(conversation));
+  if(conversation?.reviews?.length||conversation?.words?.length)sections.push(exportConversationMarkdown(conversation));
   if(round.ai?.earlier) sections.push('The AI review predates the latest edits to your timeline.');
   if(round.ai) sections.push('AI reviewed selected stills only · '+round.ai.times.join(', ')+'\n'+(round.ai.model||'BIL')+'\n'+round.ai.context);
   if(field('revised')) sections.push('My improved question\n'+field('revised'));

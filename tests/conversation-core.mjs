@@ -209,3 +209,13 @@ test('exports distinguish a live source from a replayable recording and acknowle
   assert.match(output,/draft|unsaved/i);
   assert.match(output,/no.*replay|not.*record|record.*not/i);
 });
+
+
+test('an optional review title is bounded and escaped in Markdown',()=>{
+  const output=exportConversationMarkdown({source:{mode:'clip',duration:18},metadata:{reviewTitle:'<b>Practice</b> [link](https://example.test)'}});
+  assert.match(output,/Review title/);
+  assert.equal(output.includes('<'),false);
+  assert.equal(output.includes('[link](https://example.test)'),false);
+  const long=exportConversationMarkdown({metadata:{reviewTitle:'A'.repeat(121)}});
+  assert.equal(long.includes('A'.repeat(121)),false);
+});

@@ -15,7 +15,7 @@ const stamp=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(1).pa
 const assign=(el,s)=>{if(el.textContent!==s)el.textContent=s;};
 const key=m=>m?m.time+'|'+m.label:'';
 
-export function mountDisplay({video,getTime,seek}) {
+export function mountDisplay({video,getTime,seek,onReviewMoment}) {
   const stage=document.getElementById('stage'),panel=document.getElementById('liveInsights');
   const mesh=document.getElementById('faceOverlay')||document.getElementById('overlay');
   const lab=!!document.getElementById('faceOverlay');
@@ -69,6 +69,15 @@ export function mountDisplay({video,getTime,seek}) {
   add(action,'span','when','TRY ASKING');
   const question=add(action,'p','question');
   const ai=mountQuestion(action);
+  const compare=add(card,'div','action');
+  const comparisonButtons=['a','b'].map(target=>{
+    const button=add(compare,'button','mini','Use words as '+target.toUpperCase());
+    button.disabled=true;
+    button.title='Copy a nearby transcript excerpt into Conversation Review. Check the words and timing.';
+    button.onclick=()=>{if(current&&onReviewMoment)onReviewMoment(current.time,target);};
+    return button;
+  });
+  compare.hidden=typeof onReviewMoment!=='function';
   const footer=add(panel,'p','foot','Check the timing and context. A nearby word may come from another speaker. Changes alone cannot establish feelings or honesty.');
   let mode='',events=[],fixed='',current=null,previous='',speech=[],kinds=[],points=[],lastSeen=-1,delayUntil=0,signalAt=-1;
   let subtitles=true,available=false;
@@ -86,6 +95,7 @@ export function mountDisplay({video,getTime,seek}) {
     }
     assign(when,stamp(m.time)+(mode==='demo'?'   /   SIMULATION':m.kind==='combined'?'   /   LINKED MOMENT':'   /   FOR REVIEW'));
     assign(title,m.label);assign(quote,m.quote?'“'+m.quote+'”':'');quote.hidden=!m.quote;assign(detail,m.detail);assign(question,m.question);
+    for(const button of comparisonButtons)button.disabled=!m.quote;
     ai.set(m);
   }
   function reviewAt(t){
@@ -166,6 +176,7 @@ export function mountDisplay({video,getTime,seek}) {
   function clear(){
     ai.clear();mode='';events=[];current=null;fixed=previous='';speech=[];points=[];kinds=[];
     available=false;lastSeen=signalAt=-1;delayUntil=0;
+    for(const button of comparisonButtons)button.disabled=true;
     for(const el of [caption,cue,title,detail,question,quote,list,when,number])el.replaceChildren();
     wave.getContext('2d')?.clearRect(0,0,280,52);
     tool.hidden=panel.hidden=overlay.hidden=line.hidden=data.hidden=cue.hidden=follow.hidden=true;
