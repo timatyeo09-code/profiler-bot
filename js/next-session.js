@@ -1,4 +1,5 @@
 import {CARD_LIMITS,emptyCard,exampleCard,normaliseCard,completion,hasCardWork,exportCardText,serializeCard,parseCardFile,openCardLibrary} from './next-session-core.js';
+import {mountFollowupForm} from './next-session-followup.js';
 
 // The card stays in memory until an explicit save/export. No card content is
 // sent to an API. Saved storage uses the existing verified BILAuth workspace.
@@ -10,14 +11,15 @@ export function mountNextSessionCard({doc=document,win=window,libraryFactory=ope
   const available=()=>!win.BILAuth?.state?.closed;
   const status=(message,error=false)=>{$('status').textContent=message;$('status').className='status'+(error?' error':'');};
   const snapshot=()=>normaliseCard({version:1,source,...Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value])),questions:questions.map(input=>input.value)});
+  const followup=mountFollowupForm({doc,win,snapshot,getRevision:()=>epoch,available,download});
   const add=(parent,tag,text,cls='')=>{const e=doc.createElement(tag);e.textContent=text;if(cls)e.className=cls;parent.append(e);return e;};
-  function changed(){epoch++;dirty=true;render();status(savedId?'Unsaved changes to this card. Select Save card to update the saved copy.':'Unsaved draft. Select Save card or download a backup before leaving.');}
+  function changed(){epoch++;dirty=true;followup.cardChanged();render();status(savedId?'Unsaved changes to this card. Select Save card to update the saved copy.':'Unsaved draft. Select Save card or download a backup before leaving.');}
   function replace(card,{id='',saved=false}={}){
-    const clean=normaliseCard(card);source=clean.source;savedId=id;epoch++;dirty=!saved&&hasCardWork(clean);
+    const clean=normaliseCard(card);source=clean.source;savedId=id;epoch++;dirty=!saved&&hasCardWork(clean);followup.cardChanged();
     for(const [key,input] of Object.entries(fields))input.value=clean[key];
     questions.forEach((input,i)=>input.value=clean.questions[i]);render();
   }
-  function confirmReplace(message){return !hasCardWork(snapshot())||win.confirm(message);}
+  function confirmReplace(message){return (!hasCardWork(snapshot())&&!followup.hasEdits())||win.confirm(message);}
   function cardSections(c){return [['Exact words or observable facts',c.facts],['My initial assumption',c.assumption],['Other possible explanations',c.alternatives],...c.questions.map((v,i)=>['Question '+(i+1),v]),['Next step to agree',c.nextStep],['What happened afterwards',c.outcome]];}
   function renderCard(parent,card,print=false){
     parent.replaceChildren();const progress=completion(card);
@@ -34,6 +36,7 @@ export function mountNextSessionCard({doc=document,win=window,libraryFactory=ope
     for(const id of ['print','downloadText','downloadJson'])$(id).disabled=!has;
     if(has)renderCard($('cardPreview'),card);else{$('cardPreview').replaceChildren();add($('cardPreview'),'p','Your notes and questions will appear here as you write.','empty');}
     $('save').textContent=savedId?'Save card · update':'Save card';
+    followup.refresh();
   }
   function download(name,content,type){
     if(!available())return;
@@ -98,9 +101,9 @@ export function mountNextSessionCard({doc=document,win=window,libraryFactory=ope
       replace(card);status('Card imported into the editor. Review it, then select Save card if you want to keep it here.');fields.title.focus();
     }catch(error){status(error.message,true);}
   });
-  win.addEventListener('beforeunload',event=>{if(dirty&&available()&&hasCardWork(snapshot())){event.preventDefault();event.returnValue='';}});
+  win.addEventListener('beforeunload',event=>{if(available()&&((dirty&&hasCardWork(snapshot()))||followup.hasEdits())){event.preventDefault();event.returnValue='';}});
   win.addEventListener('pageshow',event=>{if(event.persisted){doc.documentElement.style.visibility='hidden';win.location.reload();}});
-  render();return {snapshot,hasEdits:()=>dirty};
+  render();return {snapshot,hasEdits:()=>dirty||followup.hasEdits()};
 }
 // Bind the verified account (or guest tab) before editing begins. Otherwise a
 // draft typed under one identity could be saved to another on its first save.
@@ -118,3 +121,4 @@ export async function bootNextSessionCard({doc=document,win=window,authLoader=()
   }catch(error){loading.textContent=error.message+' Reload this page to try again. Your draft has not been opened.';loading.hidden=false;return null;}
 }
 if(typeof document!=='undefined'&&document.getElementById('cardForm'))bootNextSessionCard();
+
