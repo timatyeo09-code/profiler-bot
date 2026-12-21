@@ -37,11 +37,36 @@
   <div class="actions editor-actions"><button type="submit" class="button primary" id="save">Save card</button><button type="button" class="button secondary" id="previewButton">Preview my card</button></div>
   </form>
   <p id="status" class="status" role="status" aria-live="polite">Choose an example or start writing. Your draft stays on this page until you save or export.</p>
+  <section class="followup" aria-labelledby="followupTitle">
+    <p class="eyebrow">AFTER YOU HAVE AGREED THE ACTION</p><h2 id="followupTitle">Prepare the follow-up</h2>
+    <p class="hint">Finish your card, have the conversation, then record the action you agreed together. Your proposed next step is not treated as an agreement.</p>
+    <p id="followupReadiness" class="source-note">Complete all 8 card fields before preparing a follow-up.</p>
+    <label for="agreedAction">The action actually agreed</label><textarea id="agreedAction" maxlength="2000" rows="3" placeholder="Write only the action you agreed together, including who will do it and any agreed timing."></textarea>
+    <label class="check-label" for="agreementConfirmed"><input type="checkbox" id="agreementConfirmed"><span>I confirm this is the action we agreed. For Sam, this is a fictional practice agreement.</span></label>
+    <button type="button" class="button secondary" id="prepareFollowup">Prepare my follow-up draft</button>
+    <div id="followupDraft" hidden>
+      <h3>Review your email draft</h3><p class="fine">Only your confirmed action is copied into this draft. Your card title, observations, interpretations, questions and private review notes stay out.</p>
+      <label for="followupRecipient">Recipient · one email address</label><input id="followupRecipient" type="email" maxlength="254" autocomplete="off" spellcheck="false" placeholder="Enter only when you intend to open an email draft">
+      <label for="followupSubject">Email subject</label><input id="followupSubject" maxlength="160" autocomplete="off">
+      <label for="followupBody">Email message · edit before confirming</label><textarea id="followupBody" maxlength="4000" rows="9"></textarea>
+      <h3>Prepare a calendar reminder</h3><p class="fine">Optional. The 15-minute reminder includes the confirmed action and your reminder title, without the email address or message. The alert is set for the start time; check it when importing.</p>
+      <label for="reminderTitle">Reminder title</label><input id="reminderTitle" maxlength="160" autocomplete="off">
+      <label for="reminderWhen">Reminder date and time</label><input id="reminderWhen" type="datetime-local" min="2000-01-01T00:00" max="2099-12-31T23:59" aria-describedby="reminderZone reminderPreview">
+      <p id="reminderZone" class="fine"></p><p id="reminderPreview" class="fine" role="status"></p>
+      <label class="check-label" for="followupReviewed"><input type="checkbox" id="followupReviewed"><span>I have reviewed this recipient, message and any reminder details. I will make the final send or save decision in my own app.</span></label>
+      <button type="button" class="button primary" id="confirmFollowup">Confirm this follow-up</button>
+      <div class="actions handoff-actions"><button type="button" class="button secondary" id="openFollowupEmail" disabled>Open email draft</button><button type="button" class="button secondary" id="downloadFollowupReminder" disabled>Download reminder (.ics)</button></div>
+    </div>
+    <p id="followupStatus" class="status" role="status" aria-live="polite">Nothing is sent or scheduled automatically. You choose each handoff.</p>
+    <p class="fine">Follow-up details stay on this page only. Save card and card backups do not include them; they do not sync to the cloud. Opening an email draft passes its recipient and reviewed message to your email app. A reminder download creates a file for you to import. Changes to your card clear this follow-up; draft edits require a fresh confirmation.</p>
+    <button type="button" class="prompt" id="clearFollowup">Clear follow-up from this page</button>
+  </section>
 </section>
 <aside class="side">
   <section class="panel preview" id="previewPanel" aria-labelledby="previewTitle" tabindex="-1"><p class="eyebrow">TAKE THIS INTO YOUR NEXT SESSION</p><h2 id="previewTitle">Your card preview</h2><div id="cardPreview"><p class="empty">Your notes and questions will appear here as you write.</p></div><div class="actions"><button class="button primary" id="print">Print / save PDF</button><button class="button secondary" id="downloadText">Download text</button><button class="button secondary" id="downloadJson">Download backup (.json)</button></div><p class="fine">Print uses your browser’s print dialog. Choose “Save as PDF” there. Backups contain your written notes; store them privately.</p></section>
   <section class="panel library" aria-labelledby="libraryTitle"><p class="eyebrow">COME BACK TO THE CONVERSATION</p><h2 id="libraryTitle">Saved cards</h2><p id="storageNote">Open saved cards to check your storage. Signed-in cards are saved for your account in this browser. Guest saves last for this tab. Export a backup; cards do not sync across devices.</p><div class="actions"><button class="button secondary" id="openLibrary">Open saved cards</button><button class="button secondary" id="importButton">Import a card</button></div><input id="importFile" type="file" accept=".json,application/json" aria-label="Import Next Session Card" hidden><a id="loginLink" href="/login.html?next=%2Fnext-session.html" hidden>Export your work before signing in ↗</a><div id="savedCards"></div></section>
-  <section class="panel practice"><h2>Keep the practice going</h2><p>Use a short clip or live self-practice to rehearse your question. Bring an anonymised card or one question to a clinic with Tim.</p><a href="/observation.html">Open Observation Lab →</a><a href="https://www.skool.com/ai-profiling/calendar" target="_blank" rel="noopener">Find a live clinic ↗</a></section>
+  <section class="panel practice"><h2>Your first-week card review</h2><p>During your first week, message Tim in Skool with <strong>FIRST CARD REVIEW</strong>, your card for Sam or another fictional case, and one question. You get one personal review at the next Tuesday or Thursday clinic, then one revised-card retry.</p><p>Use a fictional exercise for this review. Leave out client names and identifying details.</p><a href="https://www.skool.com/@behaviouralintelligencelab?g=ai-profiling" target="_blank" rel="noopener">Open Tim’s profile to message him ↗</a><a href="https://www.skool.com/ai-profiling/calendar" target="_blank" rel="noopener">Check the next clinic ↗</a></section>
+  <section class="panel practice"><h2>Stuck on a lesson or tool?</h2><p>Message Tim in Skool with <strong>HELP</strong>, the lesson or tool name, and the step where you got stuck. Your question will be addressed at the next Tuesday or Thursday clinic.</p><a href="https://www.skool.com/@behaviouralintelligencelab?g=ai-profiling" target="_blank" rel="noopener">Open Tim’s profile to message him ↗</a><a href="https://www.skool.com/ai-profiling/classroom" target="_blank" rel="noopener">Return to the classroom ↗</a><a href="/observation.html">Rehearse in Observation Lab →</a></section>
 </aside>
 </main>
 <section id="printCard" aria-label="Printable Next Session Card"></section>
@@ -49,3 +74,4 @@
 </div>
 </body>
 </html>
+
