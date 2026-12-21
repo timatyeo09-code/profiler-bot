@@ -8,8 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const read = f => readFileSync(new URL('../' + f,import.meta.url),'utf8');
 const config = JSON.parse(read('vercel.json'));
 function headers(route) {
-  const rule = config.headers.find(item => item.source === route);
-  return Object.fromEntries(rule.headers.map(({key,value}) => [key.toLowerCase(),value]));
+  return Object.fromEntries(config.headers.filter(item => item.source === route).flatMap(rule=>rule.headers.map(({key,value}) => [key.toLowerCase(),value])));
 }
 const site = headers('/(.*)');
 const policy = headers(policyTools.pagePath)['content-security-policy'];
@@ -37,16 +36,20 @@ test('Frames, forms, browser permissions and sensitive responses are restricted'
   assert.equal(site['x-content-type-options'],'nosniff');
   assert.equal(site['x-frame-options'],'SAMEORIGIN');
   assert.equal(site['referrer-policy'],'no-referrer');
-  const defaultPermissions = headers('/((?!observation\\.html$).*)')['permissions-policy'];
+  const defaultPermissions = headers(policyTools.cameraDeniedPath)['permissions-policy'];
   assert.match(defaultPermissions,/camera=\(\)/);
   assert.match(defaultPermissions,/display-capture=\(\)/);
   assert.match(headers('/observation.html')['permissions-policy'],/display-capture=\(self\)/);
   assert.match(defaultPermissions,/microphone=\(self\)/);
   assert.match(headers('/observation.html')['permissions-policy'],/camera=\(self\)/);
   assert.match(headers('/observation.html')['permissions-policy'],/microphone=\(self\)/);
-  const denied = new RegExp('^' + '/((?!observation\\.html$).*)' + '$');
-  for (const route of ['/','/index.html','/video.html','/observation.html/','/observation.htmlx']) assert.ok(denied.test(route));
-  assert.equal(denied.test('/observation.html'),false);
+  const denied = new RegExp('^' + policyTools.cameraDeniedPath + '$');
+  for (const route of ['/','/index.html','/video.html','/observation.html/','/observation.htmlx','/behaviour-read.html/','/behaviour-read.htmlx']) assert.ok(denied.test(route));
+  for (const route of ['/observation.html','/behaviour-read.html']) {
+    assert.equal(denied.test(route),false);
+    assert.match(headers(route)['permissions-policy'],/camera=\(self\)/);
+    assert.match(headers(route)['permissions-policy'],/display-capture=\(self\)/);
+  }
   assert.equal(headers('/api/(.*)')['cache-control'],'no-store');
 });
 
@@ -85,4 +88,18 @@ test('Only the speech worker can load its external runtime or model',()=>{
   assert.match(worker,/default-src 'none'/);
   assert.match(worker,/transformers@3[.]7[.]2/);
   assert.doesNotMatch(worker,/supabase|unsafe-inline|'unsafe-eval'|[*]/);
+});
+
+test('The new dashboard has a separate restrictive model policy without widening other pages',()=>{
+  const dashboard=headers(policyTools.behaviourPath)['content-security-policy'];
+  assert.equal(dashboard,policyTools.behaviourPolicy());
+  assert.match(dashboard,/script-src-attr 'none'/);
+  assert.doesNotMatch(dashboard,/supabase|huggingface|'unsafe-eval'|[*]/);
+  assert.match(dashboard,/hand_landmarker\/hand_landmarker\/float16\/1\/hand_landmarker.task/);
+  assert.match(dashboard,/pose_landmarker\/pose_landmarker_lite\/float16\/1\/pose_landmarker_lite.task/);
+  assert.doesNotMatch(policy,/hand_landmarker|pose_landmarker/);
+  const page=new RegExp('^'+policyTools.pagePath+'$');
+  assert.equal(page.test('/behaviour-read.html'),false);
+  assert.equal(page.test('/behaviour-read.htmlx'),true);
+  assert.ok(Buffer.byteLength(dashboard)<4096);
 });

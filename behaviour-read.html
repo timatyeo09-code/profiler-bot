@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Behaviour Read Live · AI Profiling Lab</title>
+<link rel="stylesheet" href="/behaviour-read.css">
+<script type="module" src="/js/behaviour-read.js"></script>
+</head>
+<body>
+<a class="skip" href="#workspace">Skip to observation workspace</a>
+<div class="wrap">
+<nav class="links" aria-label="Practice navigation"><a href="/">BIL Professional Suite</a><a href="/observation.html#conversation-review">Conversation Review</a><a href="https://www.skool.com/ai-profiling/classroom/c1422877?md=ed93ea3239a24ea6be581417760b8555">Skool classroom guide</a></nav>
+<header>
+  <div class="brand">Behaviour Read <span>Live</span></div>
+  <div class="status" id="status" role="status" aria-live="polite">Ready. Choose a source after confirming consent.</div>
+  <button class="btn primary" id="bCam" disabled>Start my camera</button>
+  <button class="btn" id="bScreen" disabled>Capture call window</button>
+  <button class="btn" id="bFile" disabled>Load video</button>
+  <button class="btn danger" id="bStop" disabled>Stop feed</button>
+  <button class="btn" id="bCal" disabled>Reset reference</button>
+  <button class="btn" id="bRep" disabled>Report</button>
+  <button class="btn" id="bCsv" disabled>CSV</button>
+  <input type="file" id="file" accept="video/mp4,video/webm,video/quicktime,video/*" hidden>
+</header>
+<section class="consent" aria-label="Practice source consent">
+<label><input type="checkbox" id="consent"> <span>I am using my own camera or a recording/shared call of one consenting adult for practice, and I have permission to review it.</span></label>
+<p>Camera, video, landmarks and measurements stay in this browser. No recording is made. Notes remain in this tab until you export. Model files download on first use. Choose a clearly lit, front-facing view. Browser/device performance varies.</p>
+<div class="options"><label>Camera <select id="facing" class="field" aria-label="Camera direction"><option value="user">Front / webcam</option><option value="environment">Rear camera</option></select></label><label><input type="checkbox" id="shareAudio"> Include shared-tab audio</label><label><input type="checkbox" id="bodyTracking"> Include hand and shoulder measurements</label></div>
+<p>Microphone use is separate: select “Enable microphone” after starting your camera. Shared-call capture normally requires desktop Chrome or Edge; choose a tab and share its audio if needed. Video files up to 250 MB and 30 minutes are supported. A live preview stops after 30 minutes or when this page is hidden.</p>
+</section>
+<main class="grid" id="workspace">
+  <div class="col">
+    <div class="stage" id="stage">
+      <video id="video" playsinline aria-label="Practice video"></video>
+      <canvas id="overlay" aria-label="Observable face and body landmark overlay"></canvas>
+      <div class="hud" id="hud" hidden></div>
+      <div class="chips" id="chips" hidden><span class="chip" id="cFps">fps</span><span class="chip" id="cLight">light</span><span class="chip" id="cFace">face</span><span class="chip" id="cMic">audio</span></div>
+      <div class="calbar" id="calbar"></div>
+      <div class="idle" id="idle"><b>Your own live feed</b>Start your camera, choose a call window, or load a recording. The first 20 seconds of a clear face establish a movement reference. Describe what is visible and check the context.</div>
+    </div>
+    <div class="panel">
+      <h2>Timeline, last 2 minutes <span class="session-clock" id="clock">00:00.0</span></h2>
+      <canvas id="tl" aria-label="Timeline of recorded observation events and experimental pulse estimates"></canvas>
+      <div class="legend"><span>● Observation marks</span><span>― Experimental pulse (bpm)</span><span>▧ Question window</span></div>
+    </div>
+    <div class="panel"><h2>Movement suggestions to check</h2><p class="annotation">Automatic markers describe apparent movement. Check the source; a marker does not establish its cause or meaning.</p><div class="tiles" id="tiles"></div></div>
+    <div class="panel">
+      <h2>Operator tap pad</h2><p class="annotation">Add your own descriptive observation. Manual marks are labelled separately from model suggestions.</p>
+      <div class="sub">Words and timing</div><div class="taps" id="tapsV"></div>
+      <div class="sub">Visible movement</div><div class="taps" id="tapsB"></div>
+      <div class="marker-row"><input class="field" id="manualText" aria-label="Custom observation" placeholder="Describe a visible action or exact words" maxlength="500"><button class="btn" id="bMark" disabled>Add mark</button></div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="panel gauge">
+      <h2 id="gTitle">Observations, last 20s</h2>
+      <div class="num eventcount"><span id="gNum">0</span> <small>events</small></div>
+      <div class="verdict" id="gVerdict">No person is scored</div>
+      <div class="codes" id="gCodes"></div>
+      <div class="qrow"><input class="field" id="qLabel" aria-label="Question label" placeholder="Question label (optional)" maxlength="300"><button class="btn" id="bQ" disabled>Mark question</button></div>
+      <div class="qhint">Mark the question, then select End answer to close its window. Space is a shortcut when you are not typing. Counts are unweighted observations, not ratings.</div>
+    </div>
+    <div class="panel">
+      <h2>Measurements</h2>
+      <div class="vitals">
+        <div class="vital"><div class="k">Heart rate · experimental camera estimate</div><div class="v"><span id="vHr">—</span> <small>bpm</small></div><div class="s" id="sHr">Unavailable · no feed</div></div>
+        <div class="vital"><div class="k">Blink rate · estimated</div><div class="v"><span id="vBl">—</span> <small>/min</small></div><div class="s" id="sBl">Waiting for tracked eye time</div></div>
+        <div class="vital"><div class="k">Voice pitch · estimated</div><div class="v"><span id="vPi">—</span> <small>Hz</small></div><div class="s" id="sPi">Audio off</div><div class="lvl"><i id="lvl"></i></div></div>
+        <div class="vital"><div class="k">Audio pace · approximate</div><div class="v"><span id="vSr">—</span> <small>peaks/s</small></div><div class="s" id="sSr">Loudness-envelope peaks, not word count</div></div>
+        <div class="vital"><div class="k">Head movement</div><div class="v"><span id="vMv">—</span> <small>face-widths/s</small></div><div class="s" id="sMv">Image-plane movement</div></div>
+        <div class="vital"><div class="k">Eye direction · approximate</div><div class="gaze"><div class="compass"><div class="dot" id="dot"></div></div><div><div class="v" id="vGz">—</div><div class="s" id="sGz">Picture direction only</div></div></div></div>
+      </div>
+      <p class="annotation measure-note">Pulse is an experimental signal estimate from forehead colour changes. Motion, lighting, compression and skin coverage can make it wrong or unavailable. Signal checks do not establish accuracy. This is not a medical measurement or a basis for health decisions. Use normal-speed playback.</p>
+    </div>
+    <div class="panel"><h2>Facial movements</h2><div id="bars"></div><div class="qhint">Model movement coefficients (0–100), not probabilities or emotions. Check each against the picture.</div></div>
+    <div class="panel">
+      <h2>Session settings</h2>
+      <div class="set"><label>Practice title<input class="field" id="subj" placeholder="Use a fictional reference" maxlength="200"></label><label>Movement sensitivity <span id="sensV">standard</span><input type="range" id="sens" min="0.6" max="1.6" step="0.1" value="1"></label></div>
+      <div class="tog"><button class="btn on" id="bMesh" aria-pressed="true">Mesh on</button><button class="btn" id="bVoice" disabled>Enable microphone</button><button class="btn" id="bSr" disabled>Transcript off</button></div>
+      <p class="qhint">Pitch and audio pace use the current source audio only. They cannot separate speakers. Speech transcription below is an optional, separate microphone service.</p>
+      <label class="annotation"><input type="checkbox" id="speechConsent"> I agree to microphone transcription by my browser’s speech service. Audio may be sent to that provider.</label>
+      <p class="qhint">Browser transcription is for live camera practice in supported Chrome/Edge browsers. It does not transcribe the uploaded file or shared call. Add checked words manually for those sources.</p>
+    </div>
+  </div>
+</main>
+<section class="two">
+  <div class="panel"><h2>Event log</h2><div class="logwrap"><table><thead><tr><th>Time</th><th>Code</th><th>Observation</th><th>Held</th><th>Source</th><th>Q</th></tr></thead><tbody id="log"></tbody></table><div class="empty" id="logEmpty">No events yet.</div></div></div>
+  <div class="panel"><h2>Question windows</h2><div class="logwrap"><table><thead><tr><th>Q</th><th>At</th><th>Length</th><th>Events</th><th>Observations</th></tr></thead><tbody id="qlog"></tbody></table><div class="empty" id="qEmpty">No questions marked.</div></div></div>
+</section>
+<section class="two">
+  <div class="panel"><h2>Transcript and checked words</h2><div class="logwrap" id="trans"><div class="empty">Transcript is off.</div></div><label class="reviewfields">Add words manually<textarea class="field" id="manualTranscript" placeholder="Paste or type the words, then check them against the source" maxlength="5000"></textarea></label><button class="btn" id="bWords">Add checked words at current time</button></div>
+  <div class="panel"><h2>Your review</h2><div class="reviewfields"><label>What I observed<textarea class="field" id="reviewObserved" maxlength="6000"></textarea></label><label>Another possible explanation<textarea class="field" id="reviewAlternative" maxlength="6000"></textarea></label><label>My next question<textarea class="field" id="reviewQuestion" maxlength="3000"></textarea></label></div><p class="annotation">These are your notes. Export a report or CSV before closing this tab. A report contains notes and measurements, not the video or audio.</p></div>
+</section>
+<footer><b>AI organises. You judge.</b> This practice tool records observable movements and audio measurements for your review. It does not identify people or determine emotion, honesty, personality, intent or risk. Media and measurements are processed locally. Optional microphone transcription can send audio to the browser’s provider and needs separate consent. Nothing is saved automatically. Download your notes before leaving.</footer>
+</div>
+</body>
+</html>
