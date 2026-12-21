@@ -1,6 +1,6 @@
 // Structured practice questions and human notes only. No assessment of the
 // participant, automatic scoring, capture or storage takes place in this module.
-export const INTERVIEW_LIMITS=Object.freeze({questions:20,title:120,purpose:500,prompt:500,note:1200,importBytes:500000,time:86400});
+export const INTERVIEW_LIMITS=Object.freeze({questions:20,title:120,purpose:500,label:80,prompt:500,note:1200,importBytes:500000,time:86400});
 
 const sets=[
   {id:'clarify',title:'Clarify a conversation',purpose:'Check the words, add context and invite a correction.',questions:[
@@ -88,7 +88,7 @@ export function normaliseInterview(input,{strict=false}={}){
       while(ids.has(id))id='q-'+(index+1)+'-'+(++suffix);
     }
     ids.add(id);
-    const item={id,prompt:field(raw,'prompt',INTERVIEW_LIMITS.prompt,label,strict)};
+    const item={id,label:field(raw,'label',INTERVIEW_LIMITS.label,label+' label',strict),prompt:field(raw,'prompt',INTERVIEW_LIMITS.prompt,label,strict)};
     for(const key of noteFields)item[key]=field(raw,key,INTERVIEW_LIMITS.note,label+' '+key,strict);
     item.start=time(raw.start,label+' start',strict);item.end=time(raw.end,label+' end',strict);
     if(item.end!==null&&(item.start===null||item.end<item.start)){
@@ -110,13 +110,13 @@ export function normaliseInterview(input,{strict=false}={}){
 export function interviewFromTemplate(template){
   const value=isObject(template)?template:{};
   return normaliseInterview({version:1,title:value.title,purpose:value.purpose,
-    questions:(Array.isArray(value.questions)?value.questions:[]).map((question,index)=>({id:'q-'+(index+1),prompt:typeof question==='string'?question:question?.prompt})),activeIndex:0});
+    questions:(Array.isArray(value.questions)?value.questions:[]).map((question,index)=>({id:'q-'+(index+1),label:typeof question==='string'?'':question?.label,prompt:typeof question==='string'?question:question?.prompt})),activeIndex:0});
 }
 
 export function templateForExport(interview){
   const value=normaliseInterview(interview);
   return {schema:'bil-interview-template',version:1,title:value.title,purpose:value.purpose,
-    questions:value.questions.map(({id,prompt})=>({id,prompt}))};
+    questions:value.questions.map(({id,label,prompt})=>({id,label,prompt}))};
 }
 
 export function parseInterviewTemplate(text){
@@ -153,6 +153,7 @@ const timing=question=>question.start===null?'No question window marked.':questi
   'Question started at '+at(question.start)+'; answer end not marked.':
   'Question window '+at(question.start)+'–'+at(question.end)+' ('+(question.end-question.start).toFixed(1)+' seconds).';
 const labels=Object.freeze([['answer','Answer notes'],['observation','Observed evidence'],['alternative','Another possible explanation'],['nextQuestion','Next neutral question']]);
+const questionHeading=(question,index)=>'Question '+(index+1)+(question.label?' — '+question.label.replace(/\s+/g,' '):'');
 
 export function exportInterviewMarkdown(interview){
   const value=normaliseInterview(interview);
@@ -161,7 +162,7 @@ export function exportInterviewMarkdown(interview){
   if(value.purpose)out.push('**Purpose:** '+md(value.purpose),'');
   out.push('Questions, timing and human-entered notes. No participant scores. Question windows are manual markers; check them against the source.','');
   value.questions.forEach((question,index)=>{
-    out.push('### Question '+(index+1),'',quote(question.prompt||'Question wording not entered.'),'',
+    out.push('### '+md(questionHeading(question,index)),'',quote(question.prompt||'Question wording not entered.'),'',
       '**Practice status:** '+(question.completed?'Marked complete by the learner.':'Not marked complete.'),timing(question),'');
     for(const [key,label] of labels)if(question[key])out.push('**'+label+'**','',quote(question[key]),'');
   });
@@ -174,12 +175,35 @@ export function exportInterviewHtml(interview){
   const out=['<section class="interview"><h2>Practice interview</h2><h3>'+html(value.title||'Untitled practice interview')+'</h3>'];
   if(value.purpose)out.push('<p class="note">'+html(value.purpose)+'</p>');
   out.push('<p class="caption">Questions, timing and human-entered notes. No participant scores. Question windows are manual markers; check them against the source.</p>');
+  if(value.questions.length){
+    out.push('<h3>Question windows</h3><table class="interview-summary"><caption>Manual question markers and learner completion.</caption><thead><tr><th scope="col">Question</th><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Completion</th></tr></thead><tbody>');
+    value.questions.forEach((question,index)=>{
+      const start=question.start===null?'Not marked':at(question.start),end=question.end===null?'Not marked':at(question.end);
+      const duration=question.start===null||question.end===null?'Not available':(question.end-question.start).toFixed(1)+' seconds';
+      out.push('<tr><th scope="row">'+html(questionHeading(question,index))+'<br>'+html(question.prompt||'Question wording not entered.')+'</th><td>'+start+'</td><td>'+end+'</td><td>'+duration+'</td><td>'+(question.completed?'Marked complete':'Not marked complete')+'</td></tr>');
+    });
+    out.push('</tbody></table>');
+  }
   value.questions.forEach((question,index)=>{
-    out.push('<article class="review"><h3>Question '+(index+1)+'</h3><blockquote>'+html(question.prompt||'Question wording not entered.')+'</blockquote>',
+    out.push('<article class="review"><h3>'+html(questionHeading(question,index))+'</h3><blockquote>'+html(question.prompt||'Question wording not entered.')+'</blockquote>',
       '<p class="caption">Practice status: '+(question.completed?'Marked complete by the learner.':'Not marked complete.')+'</p>',
       '<p class="caption">'+html(timing(question))+'</p>');
     for(const [key,label] of labels)if(question[key])out.push('<p class="note-label">'+label+'</p><p class="note">'+html(question[key])+'</p>');
     out.push('</article>');
   });
   out.push('</section>');return out.join('\n');
+}
+
+// Quote every text cell and neutralise spreadsheet formula prefixes before
+// CSV escaping. Numeric source times remain numbers, never executable text.
+const csvText=value=>'"'+(/^\s*[=+\-@\t\r]/u.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
+export function exportInterviewCsv(interview){
+  const value=normaliseInterview(interview);
+  const header='question_index,label,question,start_seconds,end_seconds,duration_seconds,reviewed,response_notes,observed_evidence,alternative_explanation,follow_up_question';
+  const rows=value.questions.map((question,index)=>[
+    index+1,csvText(question.label),csvText(question.prompt),question.start??'',question.end??'',
+    question.start===null||question.end===null?'':Number((question.end-question.start).toFixed(6)),
+    question.completed,...noteFields.map(key=>csvText(question[key]))
+  ].join(','));
+  return [header,...rows].join('\r\n')+'\r\n';
 }

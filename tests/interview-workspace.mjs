@@ -46,8 +46,8 @@ function ui({time=0,source={mode:'',duration:0,shared:false,liveActive:false},mo
   const confirmations=[];globalThis.window={confirm:text=>{confirmations.push(text);return true;}};
   const downloads=[];URL.createObjectURL=blob=>{downloads.push(blob);return 'blob:test';};URL.revokeObjectURL=()=>{};
   const library=memoryLibrary(mode),parent=new El('div');parent.hidden=parentHidden;
-  let opens=0,changes=0,control,reportExtras={};
-  control=mountInterviewWorkspace({parent,getTime:()=>time,context:()=>source,onChange:()=>changes++,
+  let opens=0,changes=0,control,reportExtras={};const seeks=[];
+  control=mountInterviewWorkspace({parent,getTime:()=>time,seek:value=>seeks.push(value),context:()=>source,onChange:()=>changes++,
     getReport:()=>({version:1,metadata:{reviewTitle:''},source:{mode:source.mode,duration:source.duration,shared:source.shared},words:[],reviews:[],exportOptions:{includeCurrentTranscript:false},...reportExtras,interview:control?.snapshot()||emptyInterview()}),
     libraryFactory:()=>{opens++;return factory?factory(library):Promise.resolve(library);}
   });
@@ -62,7 +62,7 @@ function ui({time=0,source={mode:'',duration:0,shared:false,liveActive:false},mo
   const selectTemplate=(id=INTERVIEW_TEMPLATES[0].id)=>{input('Interview question set').value=id;button('Use question set').click();};
   const importFile=(kind,file)=>{const el=input(kind==='template'?'Import interview question template':'Import saved practice session');el.files=[file];el.fire('change');};
   const open=async()=>{button('Open saved sessions').click();await tick();};
-  return {control,parent,library,downloads,confirmations,all,find,buttons,button,input,type,classNode,setSource,selectTemplate,importFile,open,get opens(){return opens;},get changes(){return changes;},setTime:value=>{time=value;control.update();},setReport:value=>{reportExtras=value;control.update();}};
+  return {control,parent,library,downloads,confirmations,seeks,all,find,buttons,button,input,type,classNode,setSource,selectTemplate,importFile,open,get opens(){return opens;},get changes(){return changes;},setTime:value=>{time=value;control.update();},setReport:value=>{reportExtras=value;control.update();}};
 }
 
 test('template questions preserve separate notes, completion and order through guided navigation',()=>{
@@ -118,7 +118,7 @@ test('question template export is portable and cannot leak response notes or win
   const raw=await u.downloads.at(-1).text(),template=JSON.parse(raw);
   assert.equal(template.schema,'bil-interview-template');assert.equal(template.title,'Reusable questions');
   assert.ok(template.questions.length>1);assert.equal(raw.includes('PRIVATE'),false);
-  for(const question of template.questions)assert.deepEqual(Object.keys(question).sort(),['id','prompt']);
+  for(const question of template.questions)assert.deepEqual(Object.keys(question).sort(),['id','label','prompt']);
   u.type('Current interview question',' ');assert.equal(u.button('Download question template').disabled,true);
   const snapshot=u.control.snapshot();window.confirm=()=>false;u.selectTemplate('blank');
   assert.deepEqual(u.control.snapshot(),snapshot,'Cancelling replacement preserves all draft fields');
@@ -230,4 +230,54 @@ test('question builder enforces the cap and reports retain frozen copies',()=>{
   window.confirm=()=>false;u.button('Remove question').click();assert.equal(u.control.snapshot().questions.length,20);
   window.confirm=()=>true;u.button('Remove question').click();assert.equal(u.control.snapshot().questions.length,19);
   assert.equal(u.button('Add question').disabled,false);
+});
+
+test('question labels survive navigation and template reuse while imported templates remove responses and windows',async()=>{
+  const u=ui({time:3,source:{mode:'clip',duration:30,shared:false}});u.selectTemplate();
+  u.type('Question label (optional)','Context check');u.type('Response notes','PRIVATE response');u.button('Mark question').click();
+  u.button('Next question').click();u.type('Question label (optional)','Next step');u.button('Previous question').click();
+  assert.equal(u.input('Question label (optional)').value,'Context check');
+  assert.equal(u.control.snapshot().questions[0].label,'Context check');
+  u.control.update();assert.equal(u.input('Question label (optional)').value,'Context check');
+  u.button('Download question template').click();const text=await u.downloads.at(-1).text();
+  assert.equal(JSON.parse(text).questions[0].label,'Context check');assert.equal(text.includes('PRIVATE response'),false);
+  u.importFile('template',{size:text.length,text:async()=>text});await tick();
+  assert.equal(u.control.snapshot().questions[0].label,'Context check');
+  assert.equal(u.control.snapshot().questions[0].answer,'');assert.equal(u.control.snapshot().questions[0].start,null);
+  u.control.clear();assert.equal(u.input('Question label (optional)').value,'');
+});
+
+test('current question overview remains stable during ticks and recorded seeks are explicit and bounded',()=>{
+  const u=ui({time:2,source:{mode:'clip',duration:20,shared:false}});u.selectTemplate();u.type('Question label (optional)','Opening');
+  u.button('Mark question').click();u.setTime(6);u.button('End answer').click();
+  const first=u.input('Select question 1: Opening'),rows=u.classNode('iw-window-rows');
+  assert.match(rows.textContent,/4\.0 s/);assert.match(rows.textContent,/Not reviewed/);
+  const band=u.classNode('iw-window-band');assert.equal(band.getAttribute('style'),'left:10%;width:20%;');
+  first.focus();u.control.update();u.control.update();
+  assert.equal(u.input('Select question 1: Opening'),first,'Playback ticks never recreate overview buttons');
+  assert.equal(first.focused,true);assert.deepEqual(u.seeks,[],'Markers and selection do not seek automatically');
+  u.button('Go to question time').click();assert.deepEqual(u.seeks,[2]);
+  u.button('Next question').click();first.click();assert.equal(u.control.snapshot().activeIndex,0);
+  assert.equal(u.input('Question label (optional)').value,'Opening');
+  u.setSource({mode:'camera',liveActive:true});assert.equal(u.button('Go to question time').hidden,true);
+  u.button('Go to question time').fire('click');assert.deepEqual(u.seeks,[2],'Live sources cannot seek even if invoked directly');
+  u.setSource({mode:'demo',duration:20});u.button('Go to question time').click();assert.deepEqual(u.seeks,[2,2]);
+  u.setSource({mode:'clip',duration:1});u.button('Go to question time').fire('click');assert.deepEqual(u.seeks,[2,2]);
+});
+
+test('question CSV downloads use the current or selected snapshot and saved reports cannot seek',async()=>{
+  const u=ui({time:1,source:{mode:'clip',duration:20,shared:false}});u.selectTemplate();u.type('Interview title','Saved window');
+  u.type('Question label (optional)','Saved label');u.type('Response notes','Saved response');u.button('Mark question').click();
+  u.setReport({words:[{text:'TRANSCRIPT_ONLY',start:10,end:11,estimated:false}],exportOptions:{includeCurrentTranscript:true}});
+  await u.open();u.button('Save session to library').click();
+  u.type('Question label (optional)','Current label');u.type('Response notes','Current response');
+  u.button('Download interview CSV').click();u.button('Download saved interview CSV').click();
+  const currentCsv=await u.downloads[0].text(),savedCsv=await u.downloads[1].text();
+  assert.match(currentCsv,/Current label/);assert.match(currentCsv,/Current response/);
+  assert.equal(currentCsv.includes('Saved response'),false);assert.match(savedCsv,/Saved label/);assert.match(savedCsv,/Saved response/);
+  assert.equal(currentCsv.includes('TRANSCRIPT_ONLY'),false);assert.equal(savedCsv.includes('TRANSCRIPT_ONLY'),false);
+  const preview=u.input('Saved session preview'),descendants=[];const visit=node=>{descendants.push(node);node.children.forEach(visit);};visit(preview);
+  assert.equal(descendants.some(node=>node.tagName==='BUTTON'&&/Go to|Seek|Replay/i.test(node.textContent)),false);
+  u.button('Open Saved window').click();assert.deepEqual(u.seeks,[]);
+  assert.equal(u.input('Question label (optional)').value,'Current label','Saved preview cannot bind its timestamps to the current source');
 });

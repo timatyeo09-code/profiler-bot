@@ -85,6 +85,22 @@ test('live question windows use the advancing clock and export a covering source
   assert.ok(report.source.duration>=8.3);
 });
 
+test('labelled current-source question windows navigate through the host seek callback',()=>{
+  const u=ui({time:2});
+  u.control.update({mode:'clip',duration:20,words:[]});
+  u.button('Add question').click();u.type('Question label (optional)','Opening context');
+  u.button('Mark question').click();u.setTime(9);u.button('End answer').click();
+  u.button('Go to question time').click();
+  assert.deepEqual(u.seeks,[2]);
+  assert.equal(u.control.exportSnapshot().interview.questions[0].label,'Opening context');
+  assert.match(u.classNode('cr-preview').textContent,/Opening context/);
+  u.control.update({mode:'camera',duration:10,words:[],liveActive:true});
+  u.button('Add question').click();u.button('Mark question').click();
+  assert.equal(u.button('Go to question time').hidden,true);
+  u.button('Go to question time').click();
+  assert.deepEqual(u.seeks,[2]);
+});
+
 test('quoted statements survive transcript updates and corrections retain their selected snapshot',()=>{
   const u=ui({parentHidden:true});
   assert.equal(u.classNode('cr-review').hidden,true);
