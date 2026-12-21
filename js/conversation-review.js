@@ -243,7 +243,8 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download='BIL-Conversation-Review.'+type;document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-    status.textContent='Export prepared with '+reviews.length+' saved review'+(reviews.length===1?'':'s')+(hasDraft()?'. Your unfinished draft was not included.':'.');
+    const questionCount=report.interview?.questions?.length||0;
+    status.textContent='Export prepared with '+reviews.length+' statement comparison'+(reviews.length===1?'':'s')+' and '+questionCount+' interview question'+(questionCount===1?'':'s')+(hasDraft()?'. Your unfinished A/B draft was not included.':'.');
   }
   function refresh(){
     root.hidden=!mode;

@@ -358,4 +358,7 @@ test('all downloads apply the same transcript choice and standalone HTML is offe
   u.button('Download print-ready HTML').click();
   assert.match(await blobs[3].text(),/EXTRA TRANSCRIPT/);
   assert.equal(blobs[3].type,'text/html;charset=utf-8');
+  u.control.clear();u.control.update({mode:'clip',duration:20,words:[]});
+  u.button('Add question').click();u.button('Download print-ready HTML').click();
+  assert.equal(u.classNode('cr-status').textContent,'Export prepared with 0 statement comparisons and 1 interview question.');
 });

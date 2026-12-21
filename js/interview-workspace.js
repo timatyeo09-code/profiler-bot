@@ -75,7 +75,7 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,seek=()=>{},contex
   const goQuestion=button(windowBar,'Go to question time',()=>{
     const q=current(),source=context();
     if(!q||!['clip','demo'].includes(source.mode)||!Number.isFinite(source.duration)||source.duration<=0||!Number.isFinite(q.start)||q.start<0||q.start>source.duration)return;
-    seek(q.start);message('Moved the current source to the manually marked question time.');
+    seek(q.start);update();message('Moved the current source to the manually marked question time.');
   },'small');
   button(windowBar,'Clear question times',()=>{const q=current();if(!q)return;q.start=q.end=null;renderTiming();changed();},'small');
   const timing=add(active,'p','timing');timing.setAttribute('role','status');
