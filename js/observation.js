@@ -1,5 +1,5 @@
 import {mountStudio} from './studio.js';
-import {exportConversationMarkdown} from './conversation-core.js';
+import {exportConversationMarkdown,hasConversationContent} from './conversation-core.js';
 import {paintDemo,loadDemoPortrait} from './studio-demo.js';
 import {startFaceTracking} from './video-face.js';
 import {createMovementTracker, MOVEMENT_VERSION} from './observation-core.js';
@@ -70,7 +70,7 @@ export function portfolioMarkdown(report) {
   });
   if(report.dismissals?.length){out.push('## Dismissed suggestions — excluded from observations\n');for(const d of report.dismissals)out.push('### '+formatTime(d.time)+' · '+safe(d.originalCandidate)+'\n',line('Decision',d.decision),line('Reason',d.reason),line('Original measurement',d.measurement),line('Original heuristic reason',d.heuristicReason));}
   out.push('## Method and limits\n',line('Heuristic version',report.method.heuristicVersion),line('Sample coverage',report.method.coverageMeaning),...report.limits.map(s=>'- '+safe(s)+'\n'),'\nDismissed suggestions: '+report.reviewSummary.dismissed+'. Unreviewed suggestions excluded: '+report.reviewSummary.unreviewedExcluded+'.\n');
-  if(report.conversationReview?.reviews?.length||report.conversationReview?.words?.length)out.push(exportConversationMarkdown(report.conversationReview));
+  if(hasConversationContent(report.conversationReview))out.push(exportConversationMarkdown(report.conversationReview));
   return out.join('\n');
 }
 
@@ -188,7 +188,7 @@ function initialiseLab() {
   }
   function updateExportControls(){
     const review=studio?.review?.();
-    const included=review?.reviews?.length||review?.words?.length||0;
+    const included=hasConversationContent(review);
     $('exportMarkdown').disabled=$('exportJson').disabled=!records.some(r=>r.review)&&!included;
   }
   function receive(sample) {
@@ -411,12 +411,12 @@ function initialiseLab() {
   }
   function exportWork(extension) {
     const report=createPortfolio({mode:shared?'share':mode,records,snapshot:latest,conversationReview:studio.review?.()});
-    if(!report.observations.length&&!report.dismissals.length&&!report.conversationReview?.reviews?.length&&!report.conversationReview?.words?.length)return;
+    if(!report.observations.length&&!report.dismissals.length&&!hasConversationContent(report.conversationReview))return;
     const body=extension==='json'?JSON.stringify(report,null,2):portfolioMarkdown(report);
     const blob=new Blob([body],{type:extension==='json'?'application/json;charset=utf-8':'text/markdown;charset=utf-8'});
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='BIL-Observation-Portfolio-'+new Date().toISOString().slice(0,10)+'.'+extension;
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    text('exportStatus','Export prepared: '+report.observations.length+' reviewed observation'+(report.observations.length===1?'':'s')+'. Conversation reviews: '+(report.conversationReview?.reviews?.length||0)+'. '+(report.conversationReview?.words?.length?'Current transcript included.':'Full transcript excluded.')+' Dismissals are separate. No media or licensed reference content included.');
+    text('exportStatus','Export prepared: '+report.observations.length+' reviewed observation'+(report.observations.length===1?'':'s')+'. Conversation reviews: '+(report.conversationReview?.reviews?.length||0)+'. Interview questions: '+(report.conversationReview?.interview?.questions?.length||0)+'. '+(report.conversationReview?.words?.length?'Current transcript included.':'Full transcript excluded.')+' Dismissals are separate. No media or licensed reference content included.');
   }
 
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>changeMode(button.dataset.mode)));

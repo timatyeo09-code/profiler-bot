@@ -1,3 +1,5 @@
+import {hasInterviewWork,exportInterviewMarkdown} from './interview-core.js';
+
 // Conversation Review records evidence and human questions. It performs no
 // classification of emotion, identity, personality, honesty or intent.
 export const LIMITS = Object.freeze({words:1000,reviews:32,quote:600,note:1200,duration:180,liveDuration:86400});
@@ -78,7 +80,11 @@ export function makeReview(input={},context={}) {
 const md=value=>clean(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   .replace(/[\\`*_[\]{}()#+.!|~-]/g,'\\$&');
 const quote=value=>String(value||'').split(/\r?\n/).map(line=>'> '+md(line)).join('\n');
-const sourceName=source=>source?.mode==='demo'?'Scripted demonstration':source?.mode==='camera'?(source.shared?'Live shared-call practice':'Live self-practice'):'Recorded practice clip';
+const sourceName=source=>source?.mode==='demo'?'Scripted demonstration':source?.mode==='camera'?(source.shared?'Live shared-call practice':'Live self-practice'):source?.mode==='clip'?'Recorded practice clip':'Practice questions · no media source';
+
+export function hasConversationContent(snapshot) {
+  return !!(snapshot?.reviews?.length||snapshot?.words?.length||hasInterviewWork(snapshot?.interview));
+}
 
 export function exportConversationMarkdown(snapshot={}) {
   const reviews=Array.isArray(snapshot.reviews)?snapshot.reviews.slice(0,LIMITS.reviews):[];
@@ -87,7 +93,7 @@ export function exportConversationMarkdown(snapshot={}) {
     snapshot.source?.mode==='camera'?'Live material was not recorded; these timestamps do not provide replay.':'Check quoted words and timing against the recording.', ''];
   const reviewTitle=typeof snapshot.metadata?.reviewTitle==='string'?snapshot.metadata.reviewTitle.trim().slice(0,120):'';
   if(reviewTitle)out.push('**Review title:** '+md(reviewTitle),'');
-  if(snapshot.hasUnsavedDraft)out.push('An unfinished draft was not included.','');
+  if(snapshot.hasUnsavedDraft)out.push('An unfinished statement-comparison draft was not included.','');
   if(!reviews.length)out.push('No saved statement comparisons.','');
   for(let i=0;i<reviews.length;i++){
     const review=reviews[i];out.push('### Review '+(i+1),'');
@@ -104,5 +110,6 @@ export function exportConversationMarkdown(snapshot={}) {
   }
   const words=normaliseWords(snapshot.words,snapshot.source?.duration);
   if(words.length){out.push('### Transcript at export','',quote(words.map(word=>word.text).join(' ')),'','Transcript wording and timing may be inaccurate. Saved excerpts preserve their own original snapshot.','');}
+  if(hasInterviewWork(snapshot.interview))out.push(exportInterviewMarkdown(snapshot.interview),'');
   return out.join('\n');
 }
