@@ -1,4 +1,5 @@
 import {mountStudio} from './studio.js';
+import {exportConversationMarkdown} from './conversation-core.js';
 import {paintDemo,loadDemoPortrait} from './studio-demo.js';
 import {startFaceTracking} from './video-face.js';
 import {createMovementTracker, MOVEMENT_VERSION} from './observation-core.js';
@@ -33,7 +34,7 @@ export function replayRange(time, end, duration) {
 export function syntheticSample(time) {
   return {time,valid:true,mouth:time>=6 && time<7.4?.04:.16+Math.sin(time*3)*.004,eyes:time>=11 && time<11.9?.10:.27+Math.sin(time*2)*.004};
 }
-export function createPortfolio({mode, records, snapshot, createdAt = new Date().toISOString()}) {
+export function createPortfolio({mode, records, snapshot, conversationReview, createdAt = new Date().toISOString()}) {
   const observations=records.filter(r=>r.review && ['confirmed','relabelled'].includes(r.review.decision)).map(r=>({
     time:r.time, end:r.end ?? r.time,
     origin:r.origin,
@@ -53,6 +54,7 @@ export function createPortfolio({mode, records, snapshot, createdAt = new Date()
     source:{type:mode,description:mode==='demo'?'Synthetic walkthrough with an animated photograph of Tim Atyeo. The values and movements are scripted. No face detection.':mode==='share'?'Shared call practice. No media saved or replayed.':mode==='camera'?'Live self-practice. Camera was not recorded. No replay exists.':'User-selected local practice clip. Media and filename are excluded.'},
     method:{model:mode==='demo'?'None · synthetic input':snapshot?.coverage?.totalSamples||records.some(r=>r.origin==='heuristic')?MODEL:'Not used · manual observations only',heuristicVersion:MOVEMENT_VERSION,status:'Heuristic suggestions, reviewed by the learner; not independently validated behaviour findings.',reference:snapshot?.baseline || null,sampleCoverage:snapshot?.coverage || null,coverageMeaning:'Usable samples divided by samples received. Not accuracy, confidence or whole-clip coverage.'},
     observations,
+    ...(conversationReview?{conversationReview}:{}),
     dismissals:records.filter(r=>r.review?.decision==='dismissed').map(r=>({time:r.time,end:r.end??r.time,origin:r.origin,originalCandidate:r.label,measurement:r.measurement||null,heuristicReason:r.reason||null,decision:'dismissed',reason:r.review.dismissReason})),
     reviewSummary:{reviewed:observations.length,dismissed:records.filter(r=>r.review?.decision==='dismissed').length,unreviewedExcluded:records.filter(r=>!r.review).length},
     limits:['An observation cannot establish emotion, honesty, intent, personality or risk.','Angles, speech, lighting, cuts and tracking errors may affect measurements.','BTE codes were selected by the learner; automatic suggestions do not assign BTE codes.','This export contains original learner notes and measurement provenance. No media or licensed reference content is included.']
@@ -68,6 +70,7 @@ export function portfolioMarkdown(report) {
   });
   if(report.dismissals?.length){out.push('## Dismissed suggestions — excluded from observations\n');for(const d of report.dismissals)out.push('### '+formatTime(d.time)+' · '+safe(d.originalCandidate)+'\n',line('Decision',d.decision),line('Reason',d.reason),line('Original measurement',d.measurement),line('Original heuristic reason',d.heuristicReason));}
   out.push('## Method and limits\n',line('Heuristic version',report.method.heuristicVersion),line('Sample coverage',report.method.coverageMeaning),...report.limits.map(s=>'- '+safe(s)+'\n'),'\nDismissed suggestions: '+report.reviewSummary.dismissed+'. Unreviewed suggestions excluded: '+report.reviewSummary.unreviewedExcluded+'.\n');
+  if(report.conversationReview?.reviews?.length)out.push(exportConversationMarkdown(report.conversationReview));
   return out.join('\n');
 }
 
@@ -106,7 +109,8 @@ function initialiseLab() {
       video.pause();video.currentTime=Math.min(duration,Math.max(0,time));
     }
   }
-  const studio=mountStudio({video,getTime,seek,demoAt:syntheticSample,
+  let studio;
+  studio=mountStudio({video,getTime,seek,demoAt:syntheticSample,onReviewChange:()=>{if(studio)updateExportControls();},
     playing:()=>mode==='demo'?running:!video.paused,
     toggle:()=>{
       if(mode==='demo'){
@@ -180,7 +184,11 @@ function initialiseLab() {
     }
     text('momentCount',records.length+(records.length===1?' moment':' moments'));show('momentsEmpty',records.length===0);
     const count=records.filter(r=>r.review&&r.review.decision!=='dismissed').length;
-    text('reviewedCount',count);$('exportMarkdown').disabled=$('exportJson').disabled=!records.some(r=>r.review);
+    text('reviewedCount',count);updateExportControls();
+  }
+  function updateExportControls(){
+    const saved=studio?.review?.()?.reviews?.length||0;
+    $('exportMarkdown').disabled=$('exportJson').disabled=!records.some(r=>r.review)&&!saved;
   }
   function receive(sample) {
     if(!running) return;
@@ -401,12 +409,13 @@ function initialiseLab() {
     record.review=review;editorDirty=false;renderMoments();text('reviewStatus',decision==='dismissed'?'Dismissed. Export records the dismissal separately from your observations.':'Saved for this session. Export your portfolio before leaving.');
   }
   function exportWork(extension) {
-    const report=createPortfolio({mode:shared?'share':mode,records,snapshot:latest});if(!report.observations.length&&!report.dismissals.length)return;
+    const report=createPortfolio({mode:shared?'share':mode,records,snapshot:latest,conversationReview:studio.review?.()});
+    if(!report.observations.length&&!report.dismissals.length&&!report.conversationReview?.reviews?.length)return;
     const body=extension==='json'?JSON.stringify(report,null,2):portfolioMarkdown(report);
     const blob=new Blob([body],{type:extension==='json'?'application/json;charset=utf-8':'text/markdown;charset=utf-8'});
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='BIL-Observation-Portfolio-'+new Date().toISOString().slice(0,10)+'.'+extension;
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    text('exportStatus','Export prepared: '+report.observations.length+' reviewed observation'+(report.observations.length===1?'':'s')+'. Dismissals are separate. No media or licensed reference content included.');
+    text('exportStatus','Export prepared: '+report.observations.length+' reviewed observation'+(report.observations.length===1?'':'s')+'. Conversation reviews: '+(report.conversationReview?.reviews?.length||0)+'. Dismissals are separate. No media or licensed reference content included.');
   }
 
   document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>changeMode(button.dataset.mode)));

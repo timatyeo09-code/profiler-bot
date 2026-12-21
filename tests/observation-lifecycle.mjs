@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createMovementTracker, MOVEMENT_VERSION} from '../js/observation-core.js';
+import {exportConversationMarkdown,makeReview} from '../js/conversation-core.js';
 
 // Execute the real controller against browser-shaped fakes. Only module syntax
 // is removed; all source switching, permission and teardown logic is unchanged.
@@ -12,7 +13,7 @@ const html = readFileSync(new URL('../observation.html', import.meta.url), 'utf8
 const deferred = () => { let resolve, reject; const promise = new Promise((yes,no) => {resolve=yes;reject=no;}); return {promise,resolve,reject}; };
 const settle = async () => { for(let i=0;i<8;i++) await Promise.resolve(); };
 
-function harness({camera, share, detector, play, playerTag='video', portrait=Promise.resolve(), paintDemo=()=>{}}={}) {
+function harness({camera, share, detector, play, playerTag='video', portrait=Promise.resolve(), paintDemo=()=>{}, confirm=()=>true}={}) {
   const paint = new Proxy({}, {get:(_,key)=>key==='createRadialGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true});
   class Element extends EventTarget {
     constructor(id='') { super(); Object.assign(this,{id,hidden:false,disabled:false,checked:false,value:'',textContent:'',style:{},dataset:{},children:[],classList:{toggle(){}},paused:true,ended:false,currentTime:0,duration:20,videoWidth:640,videoHeight:360,srcObject:null,files:[]}); }
@@ -39,13 +40,25 @@ function harness({camera, share, detector, play, playerTag='video', portrait=Pro
     selectors.push(selector);const [tag,id]=selector.split('#'),element=elements.get(id);
     return element?.tagName===tag.toUpperCase()?element:null;
   },querySelectorAll:()=>modes,createElement:()=>new Element(),createTextNode:value=>({textContent:value}),body:new Element()});
-  const win=Object.assign(new EventTarget(),{confirm:()=>true,matchMedia:()=>({matches:false})});
+  const confirmations=[];
+  const win=Object.assign(new EventTarget(),{confirm:message=>{confirmations.push(message);return confirm(message);},matchMedia:()=>({matches:false})});
   const timers=new Map(),rafs=new Map(),revoked=[],blobs=[],objectSources=[];let task=0,now=0;
   const getUserMedia=camera||(()=>Promise.reject(new Error('No test camera')));
-  const liveCalls=[];
+  const liveCalls=[],studioCalls=[];
+  let studioOptions,conversation={version:1,source:{mode:'demo',shared:false,duration:18},words:[],reviews:[],hasUnsavedDraft:false};
+  const resetConversation=()=>{conversation={...conversation,words:[],reviews:[],hasUnsavedDraft:false};};
+  const studio={
+    marks(){},demoFrame(){},tick(){},stopLens(){},face(){},
+    camera(on,input){liveCalls.push({on,input});},
+    clear(){studioCalls.push('clear');resetConversation();},
+    clip(){studioCalls.push('clip');resetConversation();conversation.source={mode:'clip',shared:false,duration:20};},
+    source(mode,options={}){studioCalls.push('source:'+mode);resetConversation();conversation.source={mode,shared:!!options.shared,duration:mode==='demo'?18:0};},
+    hasEdits(){return conversation.hasUnsavedDraft||conversation.reviews.length>0;},
+    review(){return structuredClone(conversation);}
+  };
   vm.runInNewContext(controller,{
     // Dashboard rendering and microphone lifecycle have their own tests.
-    paintDemo,loadDemoPortrait:()=>portrait,mountStudio:()=>({marks(){},demoFrame(){},tick(){},stopLens(){},camera(on,input){liveCalls.push({on,input});},clear(){},clip(){},face(){},source(){},hasEdits(){return false;}}),
+    paintDemo,loadDemoPortrait:()=>portrait,mountStudio:options=>{studioOptions=options;return studio;},exportConversationMarkdown,
     document:doc,window:win,navigator:{mediaDevices:{getUserMedia,getDisplayMedia:share}},performance:{now:()=>now},
     createMovementTracker,MOVEMENT_VERSION,startFaceTracking:detector||(()=>Promise.resolve({stop(){}})),
     Event,AbortController,Blob,HTMLVideoElement:VideoElement,URL:{createObjectURL:source=>{objectSources.push(source);if(source instanceof Blob)blobs.push(source);return `blob:test-${++task}`;},revokeObjectURL:url=>revoked.push(url)},
@@ -61,7 +74,8 @@ function harness({camera, share, detector, play, playerTag='video', portrait=Pro
     el('shareSound').checked=audio;el('startShare').click();
   };
   const file=(name='practice.mp4')=>{mode('clip');el('clipFile').files=[Object.assign(new Blob([new Uint8Array(1000)],{type:'video/mp4'}),{name})];el('clipFile').emit('change');el('practiceVideo').emit('loadedmetadata');};
-  return {el,mode,startCamera,startShare,liveCalls,file,doc,win,timers,rafs,revoked,blobs,objectSources,selectors,setTime:value=>{now=value;}};
+  const setConversation=value=>{conversation=structuredClone(value);studioOptions.onReviewChange?.();};
+  return {el,mode,startCamera,startShare,liveCalls,studioCalls,confirmations,setConversation,conversation:()=>structuredClone(conversation),file,doc,win,timers,rafs,revoked,blobs,objectSources,selectors,setTime:value=>{now=value;}};
 }
 function stream() {
   const track=Object.assign(new EventTarget(),{stopped:0,stop(){this.stopped++;}});
@@ -75,6 +89,76 @@ function displayStream(displaySurface) {
   input.getTracks=()=>[input.track,input.audio];
   return input;
 }
+
+function conversationSnapshot({mode='demo',draft=false,saved=true}={}) {
+  const review=makeReview({id:'review-test',
+    a:{text:'The meeting is on Friday.',start:1,end:3},
+    b:{text:'The draft will arrive on Monday.',start:6,end:9},
+    observation:'Two dates were mentioned.',alternative:'They may refer to different steps.',question:'Which step does each date describe?'
+  },{mode,duration:18}).review;
+  assert.ok(review);
+  return {version:1,source:{mode,shared:false,duration:18},words:[],reviews:saved?[review]:[],hasUnsavedDraft:draft};
+}
+
+test('Conversation Review alone enables both portfolio exports and preserves quotations and notes',async()=>{
+  const h=harness(),snapshot=conversationSnapshot();
+  assert.equal(h.el('exportJson').disabled,true);
+  h.setConversation(snapshot);
+  assert.equal(h.el('exportJson').disabled,false);
+  assert.equal(h.el('exportMarkdown').disabled,false);
+  h.el('exportJson').click();
+  assert.equal(h.blobs.length,1);
+  const report=JSON.parse(await h.blobs[0].text());
+  assert.equal(report.observations.length,0);
+  assert.equal(report.dismissals.length,0);
+  assert.deepEqual(report.conversationReview,snapshot);
+  h.el('exportMarkdown').click();
+  assert.equal(h.blobs.length,2);
+  const markdown=await h.blobs[1].text();
+  assert.match(markdown,/Conversation Review/);
+  assert.match(markdown,/The meeting is on Friday/);
+  assert.match(markdown,/The draft will arrive on Monday/);
+  assert.match(markdown,/Which step does each date describe/);
+});
+
+test('declining a source change or clear preserves saved Conversation Review work and unsaved drafts',()=>{
+  for(const snapshot of [conversationSnapshot(),conversationSnapshot({draft:true,saved:false})]){
+    for(const action of [h=>h.mode('clip'),h=>h.el('clearSession').click()]){
+      const h=harness({confirm:()=>false});
+      h.setConversation(snapshot);
+      const before=h.studioCalls.length;
+      action(h);
+      assert.equal(h.confirmations.length,1);
+      assert.equal(h.studioCalls.length,before,'cancelled changes never clear the studio');
+      assert.equal(h.el('sourceBadge').textContent,'Synthetic walkthrough');
+      assert.deepEqual(h.conversation(),snapshot);
+      const event=new Event('beforeunload',{cancelable:true});
+      h.win.dispatchEvent(event);
+      assert.equal(event.defaultPrevented,true,'drafts and saved comparisons protect navigation');
+    }
+  }
+});
+
+test('stopping and restarting live preview retains Conversation Review until an accepted source reset',async()=>{
+  const h=harness({camera:()=>Promise.resolve(stream())});
+  h.startCamera();await settle();h.setTime(12000);
+  const snapshot=conversationSnapshot({mode:'camera'});
+  h.setConversation(snapshot);
+  const before=h.studioCalls.length;
+  h.el('stopCamera').click();
+  assert.equal(h.studioCalls.length,before,'stopping preview must not clear authored reviews');
+  assert.deepEqual(h.conversation(),snapshot);
+  assert.equal(h.el('exportJson').disabled,false);
+  h.setTime(50000);h.startCamera();await settle();
+  assert.equal(h.studioCalls.length,before,'a new live feed stays in the same review session');
+  assert.deepEqual(h.conversation(),snapshot);
+  h.mode('clip');
+  assert.equal(h.confirmations.length,1);
+  assert.equal(h.conversation().reviews.length,0);
+  assert.equal(h.conversation().hasUnsavedDraft,false);
+  assert.equal(h.el('exportJson').disabled,true);
+  assert.equal(h.el('sourceBadge').textContent,'Local practice clip');
+});
 
 test('sharing requires explicit consent in the correct mode and a supported browser',()=>{
   const unsupported=harness();
