@@ -47,7 +47,7 @@ function ui({time=0,source={mode:'',duration:0,shared:false,liveActive:false},mo
   const downloads=[];URL.createObjectURL=blob=>{downloads.push(blob);return 'blob:test';};URL.revokeObjectURL=()=>{};
   const library=memoryLibrary(mode),parent=new El('div');parent.hidden=parentHidden;
   let opens=0,changes=0,control,reportExtras={};const seeks=[];
-  control=mountInterviewWorkspace({parent,getTime:()=>time,seek:value=>seeks.push(value),context:()=>source,onChange:()=>changes++,
+  control=mountInterviewWorkspace({parent,getTime:()=>time,seek:value=>{seeks.push(value);time=value;},context:()=>source,onChange:()=>changes++,
     getReport:()=>({version:1,metadata:{reviewTitle:''},source:{mode:source.mode,duration:source.duration,shared:source.shared},words:[],reviews:[],exportOptions:{includeCurrentTranscript:false},...reportExtras,interview:control?.snapshot()||emptyInterview()}),
     libraryFactory:()=>{opens++;return factory?factory(library):Promise.resolve(library);}
   });
@@ -257,6 +257,7 @@ test('current question overview remains stable during ticks and recorded seeks a
   assert.equal(u.input('Select question 1: Opening'),first,'Playback ticks never recreate overview buttons');
   assert.equal(first.focused,true);assert.deepEqual(u.seeks,[],'Markers and selection do not seek automatically');
   u.button('Go to question time').click();assert.deepEqual(u.seeks,[2]);
+  assert.equal(u.all().find(node=>node.tagName==='P'&&node.textContent.startsWith('Current source time:')).textContent,'Current source time: 00:02.0 · 00:20.0 available.');
   u.button('Next question').click();first.click();assert.equal(u.control.snapshot().activeIndex,0);
   assert.equal(u.input('Question label (optional)').value,'Opening');
   u.setSource({mode:'camera',liveActive:true});assert.equal(u.button('Go to question time').hidden,true);
