@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Prepare three neutral questions for your next coaching conversation. A guided Next Session Card from AI Profiling Lab.">
+<title>Next Session Card · AI Profiling Lab</title>
+<link rel="stylesheet" href="/next-session.css">
+<script type="module" src="/js/next-session.js"></script>
+</head>
+<body>
+<a class="skip" href="#cardForm">Skip to your card</a>
+<p id="pageLoading" class="loading" role="status">Opening your private practice workspace…</p>
+<div class="shell" id="cardShell" inert>
+<nav class="nav" aria-label="Practice navigation"><a class="brand" href="/">AI PROFILING LAB</a><div><a href="/observation.html#conversation-review">Conversation Review</a><a href="/observation.html">Observation Lab</a><a href="https://www.skool.com/ai-profiling/classroom" target="_blank" rel="noopener">Classroom ↗</a></div></nav>
+<header class="hero">
+  <div><p class="eyebrow">PREPARE MY NEXT SESSION</p><h1>They said yes.<br>What do you ask next?</h1><p class="lead">Turn one difficult client moment into a clear preparation card. Separate what happened from what you assumed, then choose three questions to explore.</p><p class="hero-note">No camera or upload needed. Start with a short fictional example or your own anonymised practice notes.</p></div>
+  <aside class="first-win"><span class="mini-label">YOUR FIRST RESULT</span><strong>One moment. <br>Three questions. <br>A next step.</strong><p>Practise the question out loud. Bring the part you want to improve to a clinic with Tim.</p></aside>
+</header>
+<section class="start panel" aria-labelledby="startTitle"><div><h2 id="startTitle">Start with a situation</h2><p id="sampleDescription">In this fictional exercise, Sam agreed to send a proposal on Tuesday. At the next session, it has not been sent. What would you ask?</p><p class="fine">“The unsent proposal” is a separate written exercise from Sam’s 45-second video challenge.</p></div><div class="actions"><button class="button primary" id="example">Use Sam’s example</button><button class="button secondary" id="blank">Start a blank card</button></div></section>
+<main class="workspace" id="workspace">
+<section class="editor panel" aria-labelledby="editorTitle">
+  <div class="section-head"><div><p class="eyebrow">YOUR WORKING NOTES</p><h2 id="editorTitle">Build your Next Session Card</h2></div><span class="progress" id="progress" role="status">0 of 8 fields filled</span></div>
+  <p id="sourceNote" class="source-note">Your practice notes. Leave out names and identifying details.</p>
+  <p class="fine">Nothing is saved automatically. Filling the fields tracks preparation, not the quality of the questions or another person’s behaviour.</p>
+  <form id="cardForm">
+  <label for="cardTitle">Card title</label><input id="cardTitle" maxlength="120" autocomplete="off" placeholder="For example: next coaching session">
+  <fieldset><legend><span>1</span> What actually happened?</legend><p class="hint" id="factsHint">Use exact words or an observable event you can check. Keep your interpretation for the next field.</p><label for="facts">Exact words or observable facts</label><textarea id="facts" maxlength="2000" rows="4" aria-describedby="factsHint" placeholder="The client said… At the next session…"></textarea></fieldset>
+  <fieldset><legend><span>2</span> Check your first interpretation</legend><label for="assumption">Your initial assumption</label><textarea id="assumption" maxlength="2000" rows="3" placeholder="My first thought was… This is an interpretation, not a finding."></textarea><label for="alternatives">Other possible explanations</label><textarea id="alternatives" maxlength="2000" rows="3" placeholder="What else could explain it? What do I still need to check?"></textarea></fieldset>
+  <fieldset><legend><span>3</span> Choose three neutral questions</legend><p class="hint">Give the client room to explain, correct your understanding or choose a different next step. These prompts are optional starting points.</p>
+    <label for="question1">Question 1 · clarify what happened</label><textarea id="question1" maxlength="600" rows="2" placeholder="What happened between deciding and starting?"></textarea><button type="button" class="prompt" data-question="0">Use a clarification prompt</button>
+    <label for="question2">Question 2 · explore the context</label><textarea id="question2" maxlength="600" rows="2" placeholder="What, if anything, got in the way?"></textarea><button type="button" class="prompt" data-question="1">Use a context prompt</button>
+    <label for="question3">Question 3 · invite their choice</label><textarea id="question3" maxlength="600" rows="2" placeholder="Given what matters now, what would you like to do next?"></textarea><button type="button" class="prompt" data-question="2">Use a next-step prompt</button>
+  </fieldset>
+  <fieldset><legend><span>4</span> Prepare to agree a next step</legend><label for="nextStep">Next step to agree with the client</label><textarea id="nextStep" maxlength="2000" rows="3" placeholder="What will I clarify together with the client, without assuming they want the same action?"></textarea><p class="hint">Say one question out loud. Does it leave space for an answer you were not expecting?</p></fieldset>
+  <details class="outcome"><summary>After the conversation · return and review</summary><label for="outcome">What happened afterwards? (optional)</label><textarea id="outcome" maxlength="2000" rows="4" placeholder="What did the client actually say or do? What changed in my understanding? What will I ask next?"></textarea><p class="fine">Reopen your saved card later, add the outcome and select Save card to update it.</p></details>
+  <div class="actions editor-actions"><button type="submit" class="button primary" id="save">Save card</button><button type="button" class="button secondary" id="previewButton">Preview my card</button></div>
+  </form>
+  <p id="status" class="status" role="status" aria-live="polite">Choose an example or start writing. Your draft stays on this page until you save or export.</p>
+</section>
+<aside class="side">
+  <section class="panel preview" id="previewPanel" aria-labelledby="previewTitle" tabindex="-1"><p class="eyebrow">TAKE THIS INTO YOUR NEXT SESSION</p><h2 id="previewTitle">Your card preview</h2><div id="cardPreview"><p class="empty">Your notes and questions will appear here as you write.</p></div><div class="actions"><button class="button primary" id="print">Print / save PDF</button><button class="button secondary" id="downloadText">Download text</button><button class="button secondary" id="downloadJson">Download backup (.json)</button></div><p class="fine">Print uses your browser’s print dialog. Choose “Save as PDF” there. Backups contain your written notes; store them privately.</p></section>
+  <section class="panel library" aria-labelledby="libraryTitle"><p class="eyebrow">COME BACK TO THE CONVERSATION</p><h2 id="libraryTitle">Saved cards</h2><p id="storageNote">Open saved cards to check your storage. Signed-in cards are saved for your account in this browser. Guest saves last for this tab. Export a backup; cards do not sync across devices.</p><div class="actions"><button class="button secondary" id="openLibrary">Open saved cards</button><button class="button secondary" id="importButton">Import a card</button></div><input id="importFile" type="file" accept=".json,application/json" aria-label="Import Next Session Card" hidden><a id="loginLink" href="/login.html?next=%2Fnext-session.html" hidden>Export your work before signing in ↗</a><div id="savedCards"></div></section>
+  <section class="panel practice"><h2>Keep the practice going</h2><p>Use a short clip or live self-practice to rehearse your question. Bring an anonymised card or one question to a clinic with Tim.</p><a href="/observation.html">Open Observation Lab →</a><a href="https://www.skool.com/ai-profiling/calendar" target="_blank" rel="noopener">Find a live clinic ↗</a></section>
+</aside>
+</main>
+<section id="printCard" aria-label="Printable Next Session Card"></section>
+<footer>AI organises. You judge. No mind reading.<p>This card is your preparation aid. Possible explanations are not findings about another person’s honesty, emotion or intention. Your written notes are not sent to an AI service by this tool.</p></footer>
+</div>
+</body>
+</html>

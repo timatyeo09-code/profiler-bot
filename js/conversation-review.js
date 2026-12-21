@@ -22,6 +22,7 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
   const title=add(head,'div','title-group');add(title,'p','eyebrow','CHECK THE WORDS · KEEP THE CONTEXT');
   add(title,'h2','title','Conversation Review');
   const badge=add(head,'span','badge');
+  const prepare=add(root,'a','small','Prepare my next session ↗');prepare.href='/next-session.html';prepare.target='_blank';prepare.rel='noopener';
   button(root,'Interview practice & saved sessions',()=>interview?.open(),'small');
   add(root,'p','intro','Select two statements, check the wording and decide what to ask next. A difference in wording is not proof of deception.');
   const sourceNote=add(root,'p','source');sourceNote.setAttribute('role','status');
