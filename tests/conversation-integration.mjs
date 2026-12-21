@@ -10,7 +10,7 @@ const videoSource=readFileSync(new URL('../js/video.js',import.meta.url),'utf8')
 const renderSource=videoSource.slice(videoSource.indexOf('function render() {'),videoSource.indexOf('function changed() {'));
 const reportSource=videoSource.slice(videoSource.indexOf('function report() {'),videoSource.indexOf("$('download').onclick"));
 
-function videoHarness({training=false,locked=false,sam=false}={}) {
+function videoHarness({training=false,locked=false,sam=false,transcriptOnly=false}={}) {
   const elements=new Map();
   const $=id=>{
     if(!elements.has(id))elements.set(id,{hidden:false,textContent:'',readOnly:false,value:'',replaceChildren(){},classList:{toggle(){}}});
@@ -24,6 +24,7 @@ function videoHarness({training=false,locked=false,sam=false}={}) {
     alternative:'They may describe different steps.',question:'Which event does each date describe?'
   },{mode:'clip',duration:18}).review;
   const snapshot={version:1,source:{mode:'clip',shared:false,duration:18},words:[],reviews:[review],hasUnsavedDraft:false};
+  if(transcriptOnly){snapshot.reviews=[];snapshot.words=[{text:'Explicitly included transcript.',start:1,end:2,estimated:true}];}
   const context={$,round,source,training,independent:()=>training&&!round.locked,
     text:(id,value)=>{$(id).textContent=value;},show:(id,value)=>{$(id).hidden=!value;},
     field:id=>$(id).value.trim(),observations:events=>events,
@@ -65,4 +66,11 @@ test('the common video report contains the saved statement comparison and learne
   assert.match(report,/The draft arrives Monday/);
   assert.match(report,/Which event does each date describe/);
   assert.match(report,/Two dates were stated/);
+});
+
+
+test('the common video report honours an explicitly included transcript without comparisons',()=>{
+  const report=videoHarness({transcriptOnly:true}).report();
+  assert.match(report,/Transcript at export/);
+  assert.match(report,/Explicitly included transcript/);
 });

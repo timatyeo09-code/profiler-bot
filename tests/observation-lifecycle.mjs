@@ -121,6 +121,20 @@ test('Conversation Review alone enables both portfolio exports and preserves quo
   assert.match(markdown,/Which step does each date describe/);
 });
 
+test('an explicitly included transcript can be exported without saved comparisons',async()=>{
+  const h=harness(),snapshot=conversationSnapshot({saved:false});
+  snapshot.words=[{text:'Included by choice.',start:1,end:2,estimated:true}];
+  snapshot.exportOptions={includeCurrentTranscript:true};
+  h.setConversation(snapshot);
+  assert.equal(h.el('exportJson').disabled,false);
+  h.el('exportJson').click();h.el('exportMarkdown').click();
+  assert.equal(h.blobs.length,2);
+  const json=JSON.parse(await h.blobs[0].text());
+  assert.equal(json.conversationReview.words[0].text,'Included by choice.');
+  assert.match(await h.blobs[1].text(),/Transcript at export/);
+  assert.match(await h.blobs[1].text(),/Included by choice/);
+});
+
 test('declining a source change or clear preserves saved Conversation Review work and unsaved drafts',()=>{
   for(const snapshot of [conversationSnapshot(),conversationSnapshot({draft:true,saved:false})]){
     for(const action of [h=>h.mode('clip'),h=>h.el('clearSession').click()]){

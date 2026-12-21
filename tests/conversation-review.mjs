@@ -2,11 +2,12 @@ import {test,afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import {mountConversationReview} from '../js/conversation-review.js';
 
-const original={document:globalThis.document,window:globalThis.window};
+const original={document:globalThis.document,window:globalThis.window,createObjectURL:URL.createObjectURL,revokeObjectURL:URL.revokeObjectURL};
 afterEach(()=>{
   for(const key of ['document','window']){
     if(original[key]===undefined)delete globalThis[key];else globalThis[key]=original[key];
   }
+  URL.createObjectURL=original.createObjectURL;URL.revokeObjectURL=original.revokeObjectURL;
 });
 
 // A small DOM fixture makes edits and source transitions observable without a
@@ -159,4 +160,152 @@ test('manual input validation is visible and source text is rendered only as tex
   assert.equal(u.classNode('cr-saved-quote').textContent,literal);
   u.button('Remove review 1').click();
   assert.equal(u.control.hasEdits(),false);
+});
+
+test('local transcript search filters excerpts and never changes frozen statements',()=>{
+  const u=ui();u.control.update({mode:'clip',duration:20,words});
+  u.buttons('Use as A')[0].click();
+  u.type('Search transcript excerpts',' FRIDAY ');
+  assert.equal(u.buttons('Use as A').length,1);
+  assert.equal(u.classNode('cr-quote').textContent,'Friday works.');
+  assert.match(u.classNode('cr-results').textContent,/1 of 2 excerpts match/);
+  assert.equal(u.input('Words in statement A').value,'We agreed Monday.');
+  u.type('Search transcript excerpts','nonexistent words');
+  assert.equal(u.buttons('Use as B').length,0);
+  assert.match(u.classNode('cr-results').textContent,/No excerpts match/);
+  assert.equal(u.input('Words in statement A').value,'We agreed Monday.');
+  u.type('Search transcript excerpts','');
+  assert.equal(u.buttons('Use as B').length,2);
+  u.control.update({mode:'camera',duration:20,words:[]});
+  assert.equal(u.input('Search transcript excerpts').value,'');
+  assert.match(u.classNode('cr-results').textContent,/0 excerpts available/);
+});
+
+test('readiness reflects source, available words and saved reviews without opening the Training host',()=>{
+  const u=ui({parentHidden:true});
+  u.control.update({mode:'clip',duration:0,words:[],setup:{message:'Choose a clip above. No camera will start here.'}});
+  assert.match(u.classNode('cr-readiness').textContent,/SourceChoose a source above/);
+  assert.equal(u.classNode('cr-setup').textContent,'Choose a clip above. No camera will start here.');
+  assert.equal(u.parent.hidden,true);
+  u.control.update({mode:'clip',duration:20,words});
+  assert.match(u.classNode('cr-readiness').textContent,/SourceReadyWords2 words available/);
+  u.buttons('Use as A')[0].click();u.buttons('Use as B')[1].click();u.button('Save conversation review').click();
+  assert.match(u.classNode('cr-readiness').textContent,/Saved reviews1 saved/);
+  u.control.update({mode:'camera',duration:20,words:[],setup:{message:'<b>Audio unavailable</b>; enter words manually.'}});
+  assert.equal(u.classNode('cr-setup').textContent,'<b>Audio unavailable</b>; enter words manually.');
+  assert.equal(u.all().filter(node=>node.tagName==='B').length,0);
+  u.manual('A','A manual statement',1);
+  assert.match(u.classNode('cr-readiness').textContent,/WordsManual statements entered/);
+  u.button('Clear draft').click();
+  assert.match(u.classNode('cr-readiness').textContent,/WordsAdd words or enter statements/);
+  assert.equal(u.parent.hidden,true);
+});
+
+test('explicit moment selection copies nearby wording and falls back to manual entry without invention',()=>{
+  const u=ui();u.control.update({mode:'clip',duration:20,words});
+  assert.equal(u.control.selectMoment(4.5,'b'),true);
+  assert.equal(u.input('Words in statement B').value,'Friday works.');
+  assert.equal(u.input('Words in statement B').focused,true);
+  assert.equal(u.input('B start (seconds)').value,'4');
+  assert.deepEqual(u.seeks,[],'Selecting an excerpt never starts media playback');
+  globalThis.window.confirm=()=>false;
+  assert.equal(u.control.selectMoment(1.5,'b'),false);
+  assert.equal(u.input('Words in statement B').value,'Friday works.');
+  assert.equal(u.control.selectMoment(18,'a'),false);
+  assert.equal(u.input('Words in statement A').value,'');
+  assert.equal(u.input('A start (seconds)').value,'');
+  assert.equal(u.input('Words in statement A').focused,true);
+  assert.match(u.classNode('cr-status').textContent,/No transcript words are available near this moment/);
+  u.control.update({mode:'camera',duration:200,words:[]});
+  assert.equal(u.control.selectMoment(190,'a'),false);
+  assert.equal(u.control.snapshot().reviews.length,0);
+  assert.equal(u.control.selectMoment(1,'invalid'),false);
+});
+
+test('all four local question templates are editable and replacing a question respects confirmation',()=>{
+  const u=ui();u.control.update({mode:'clip',duration:20,words});
+  assert.equal(u.classNode('cr-templates').children.length,4);
+  u.button('Clarify the wording').click();
+  assert.match(u.input('Your next neutral question').value,/What did you mean/);
+  u.type('Your next neutral question','What did Monday mean in your plan?');
+  globalThis.window.confirm=()=>false;
+  u.button('Check the plan').click();
+  assert.equal(u.input('Your next neutral question').value,'What did Monday mean in your plan?');
+  globalThis.window.confirm=()=>true;
+  u.button('Add context').click();
+  assert.match(u.input('Your next neutral question').value,/What context/);
+  u.button('Invite a correction').click();
+  u.type('Your next neutral question','Have I understood the plan correctly?');
+  u.buttons('Use as A')[0].click();u.buttons('Use as B')[1].click();u.button('Save conversation review').click();
+  assert.equal(u.control.snapshot().reviews[0].question,'Have I understood the plan correctly?');
+});
+
+test('export preview and snapshots include only saved reviews until transcript sharing is chosen',()=>{
+  const u=ui();
+  u.control.update({mode:'clip',duration:20,words:[...words,{text:'UNSELECTED PRIVATE CONTEXT.',start:10,end:12}]});
+  const include=u.input('Include current transcript in exports');
+  assert.equal(include.checked,false);
+  for(const label of ['Export review .md','JSON','Download print-ready HTML'])assert.equal(u.button(label).disabled,true);
+  u.buttons('Use as A')[0].click();u.buttons('Use as B')[1].click();u.button('Save conversation review').click();
+  assert.equal(u.control.snapshot().words.length,3);
+  assert.equal(u.control.exportSnapshot().words.length,0);
+  assert.equal(u.control.exportSnapshot().exportOptions.includeCurrentTranscript,false);
+  assert.doesNotMatch(u.classNode('cr-preview').textContent,/UNSELECTED PRIVATE CONTEXT/);
+  assert.match(u.classNode('cr-preview').textContent,/We agreed Monday/);
+  assert.equal(u.button('Download print-ready HTML').disabled,false);
+  u.type('Review title (optional)','<img onerror=alert(1)> Team review');
+  assert.equal(u.control.exportSnapshot().metadata.reviewTitle,'<img onerror=alert(1)> Team review');
+  assert.match(u.classNode('cr-preview').textContent,/&lt;img/);
+  assert.equal(u.all().filter(node=>node.tagName==='IMG').length,0);
+  u.type('Review title (optional)','x'.repeat(140));
+  assert.equal(u.control.exportSnapshot().metadata.reviewTitle.length,120);
+  include.checked=true;include.fire('change');
+  assert.equal(u.control.exportSnapshot().words.length,3);
+  assert.match(u.classNode('cr-preview').textContent,/UNSELECTED PRIVATE CONTEXT/);
+  include.checked=false;include.fire('change');
+  assert.doesNotMatch(u.classNode('cr-preview').textContent,/UNSELECTED PRIVATE CONTEXT/);
+  u.type('Words in statement A','Unfinished draft');
+  assert.match(u.classNode('cr-preview').textContent,/An unfinished draft was not included/);
+  u.button('Clear draft').click();
+  assert.doesNotMatch(u.classNode('cr-preview').textContent,/An unfinished draft/);
+});
+
+test('clearing a source resets search, title and transcript export consent; live restart preserves them',()=>{
+  const u=ui();u.control.update({mode:'camera',duration:190,words});
+  u.type('Search transcript excerpts','Monday');u.type('Review title (optional)','Practice review');
+  const include=u.input('Include current transcript in exports');include.checked=true;include.fire('change');
+  assert.equal(u.button('JSON').disabled,false,'Transcript-only export requires the explicit option');
+  u.control.update({mode:'camera',duration:190,words:[],liveActive:false});
+  assert.equal(u.input('Review title (optional)').value,'Practice review');
+  assert.equal(u.input('Search transcript excerpts').value,'Monday');
+  assert.equal(include.checked,true);
+  assert.equal(u.button('JSON').disabled,true,'No saved work and no current words cannot be exported');
+  u.control.clear();
+  assert.equal(include.checked,false);
+  assert.equal(u.input('Search transcript excerpts').value,'');
+  assert.equal(u.input('Review title (optional)').value,'');
+  assert.equal(u.control.hasEdits(),false);
+  u.control.update({mode:'clip',duration:20,words});
+  assert.equal(u.button('JSON').disabled,true);
+});
+
+test('all downloads apply the same transcript choice and standalone HTML is offered locally',async()=>{
+  const u=ui(),blobs=[];
+  URL.createObjectURL=blob=>{blobs.push(blob);return 'blob:test-only';};URL.revokeObjectURL=()=>{};
+  u.control.update({mode:'clip',duration:20,words:[...words,{text:'EXTRA TRANSCRIPT.',start:10,end:11}]});
+  u.buttons('Use as A')[0].click();u.buttons('Use as B')[1].click();u.button('Save conversation review').click();
+  u.type('Review title (optional)','Team review');
+  u.button('JSON').click();u.button('Export review .md').click();u.button('Download print-ready HTML').click();
+  assert.equal(blobs.length,3);
+  const [json,markdown,html]=await Promise.all(blobs.map(blob=>blob.text()));
+  assert.equal(JSON.parse(json).words.length,0);
+  assert.equal(JSON.parse(json).metadata.reviewTitle,'Team review');
+  assert.match(markdown,/Review title:\*\* Team review/);
+  assert.match(html,/<!doctype html>/);
+  assert.match(html,/@media print/);
+  assert.doesNotMatch(json+markdown+html,/EXTRA TRANSCRIPT/);
+  const include=u.input('Include current transcript in exports');include.checked=true;include.fire('change');
+  u.button('Download print-ready HTML').click();
+  assert.match(await blobs[3].text(),/EXTRA TRANSCRIPT/);
+  assert.equal(blobs[3].type,'text/html;charset=utf-8');
 });

@@ -85,6 +85,8 @@ export function exportConversationMarkdown(snapshot={}) {
   const out=['## Conversation Review','',sourceName(snapshot.source),'',
     'Selected statements and learner notes. A difference in wording does not establish deception. No media is included.',
     snapshot.source?.mode==='camera'?'Live material was not recorded; these timestamps do not provide replay.':'Check quoted words and timing against the recording.', ''];
+  const reviewTitle=typeof snapshot.metadata?.reviewTitle==='string'?snapshot.metadata.reviewTitle.trim().slice(0,120):'';
+  if(reviewTitle)out.push('**Review title:** '+md(reviewTitle),'');
   if(snapshot.hasUnsavedDraft)out.push('An unfinished draft was not included.','');
   if(!reviews.length)out.push('No saved statement comparisons.','');
   for(let i=0;i<reviews.length;i++){
