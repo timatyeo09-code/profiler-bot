@@ -1,4 +1,5 @@
 import {LIMITS,normaliseWords,reviewTime,segmentsForReview} from './conversation-core.js';
+import {hasInterviewWork,exportInterviewHtml} from './interview-core.js';
 
 // Navigation and report helpers only. These functions make no judgements about
 // a person's feelings, intent, identity or honesty and perform no I/O.
@@ -68,7 +69,7 @@ export function exportReviewHtml(snapshot={}) {
     '<p class="counts">'+reviews.length+' saved review'+(reviews.length===1?'':'s')+' · '+questions+' next question'+(questions===1?'':'s')+'</p>',
     '<p class="caption">'+(live?'Live video and audio were not recorded. Timestamps identify notes; replay is unavailable.':source.mode==='demo'?'The demonstration is scripted. Words and movements are simulated.':'Check quoted words and timing against the original recording.')+'</p></header>',
     '<p class="notice">Selected statements and human observations. A difference in wording does not establish deception.</p>'];
-  if(report.hasUnsavedDraft===true)out.push('<p class="caption">An unfinished draft was not included.</p>');
+  if(report.hasUnsavedDraft===true)out.push('<p class="caption">An unfinished statement-comparison draft was not included.</p>');
   if(!reviews.length)out.push('<p>No saved statement comparisons.</p>');
   reviews.forEach((review,index)=>{
     out.push('<article class="review"><h2>Review '+(index+1)+'</h2><div class="pair">',statementHtml(review.a,'A'),statementHtml(review.b,'B'),'</div>');
@@ -79,6 +80,7 @@ export function exportReviewHtml(snapshot={}) {
   });
   const words=normaliseWords(report.words,source.duration);
   if(words.length)out.push('<section class="transcript"><h2>Transcript at export</h2><blockquote>'+escapeHtml(words.map(word=>word.text).join(' '))+'</blockquote><p class="caption">Transcript wording and timing may be inaccurate. Saved excerpts preserve their own selected snapshot.</p></section>');
+  if(hasInterviewWork(report.interview))out.push(exportInterviewHtml(report.interview));
   out.push('<footer>No media is included. This report records observations and questions, not findings about honesty, emotion, intent or risk.</footer></main></body></html>');
   return out.filter(Boolean).join('\n');
 }

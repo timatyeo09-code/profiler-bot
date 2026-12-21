@@ -1,9 +1,11 @@
 import {LIMITS,reviewTime,normaliseWords,segmentsForReview,makeReview,exportConversationMarkdown} from './conversation-core.js';
 import {filterReviewSegments,excerptAtTime,QUESTION_TEMPLATES,exportReviewHtml} from './conversation-tools.js';
+import {mountInterviewWorkspace} from './interview-workspace.js';
 
-// Local, session-only evidence review shared by the two video workspaces.
+// Local evidence review shared by the two video workspaces; saving is explicit.
 // Transcript excerpts are copied when selected; later ASR batches cannot rewrite them.
 export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChange=()=>{}}) {
+  let interview=null;
   const add=(where,tag,cls,text='')=>{
     const el=document.createElement(tag);el.className='cr-'+cls;
     if(text)el.textContent=text;if(tag==='button')el.type='button';where.append(el);return el;
@@ -20,6 +22,7 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
   const title=add(head,'div','title-group');add(title,'p','eyebrow','CHECK THE WORDS · KEEP THE CONTEXT');
   add(title,'h2','title','Conversation Review');
   const badge=add(head,'span','badge');
+  button(root,'Interview practice & saved sessions',()=>interview?.open(),'small');
   add(root,'p','intro','Select two statements, check the wording and decide what to ask next. A difference in wording is not proof of deception.');
   const sourceNote=add(root,'p','source');sourceNote.setAttribute('role','status');
   const readiness=add(root,'ol','readiness');readiness.setAttribute('aria-label','Conversation review readiness');
@@ -102,13 +105,17 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
   const md=button(exports,'Export review .md',()=>download('md'),'small');
   const json=button(exports,'JSON',()=>download('json'),'small');
   const html=button(exports,'Download print-ready HTML',()=>download('html'),'small');
-  add(root,'p','foot','Everything stays in this tab until you export. No recording, identity matching, emotion labels or truth/lie scores are created here.');
+  const interviewHost=add(root,'div','interview-host');
+  add(root,'p','foot','Notes stay in this tab until you export or explicitly save to the session library. No media recording, identity matching, emotion labels or truth/lie scores are created here.');
 
   let mode='',shared=false,duration=0,liveActive=false,words=[],wordSignature='',reviews=[],editing='',serial=0,setupMessage='';
   const ready=()=>!!mode&&duration>0;
   const hasDraft=()=>!!(editing||['a','b'].some(k=>fields[k].text.value.trim()||fields[k].start.value||fields[k].end.value)||
     observation.value.trim()||alternative.value.trim()||question.value.trim());
-  const context=()=>({mode,shared,duration});
+  const context=()=>{
+    const clock=mode==='camera'&&liveActive?Number(getTime()):0;
+    return {mode,shared,duration:Number.isFinite(clock)?Math.max(duration,Math.min(LIMITS.liveDuration,Math.max(0,clock))):duration};
+  };
   const readStatement=k=>({text:fields[k].text.value,start:fields[k].start.value,end:fields[k].end.value,original:fields[k].original});
   const readDraft=()=>({id:editing||'review-'+(serial+1),a:readStatement('a'),b:readStatement('b'),
     observation:observation.value,alternative:alternative.value,question:question.value});
@@ -210,7 +217,8 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
     resetDraft();renderReviews();refresh();status.textContent='Saved in this session. Export a copy before leaving.';onChange();
   }
   function snapshot(){
-    return JSON.parse(JSON.stringify({version:1,metadata:{reviewTitle:reviewTitle.value.trim().slice(0,120)},source:{mode,shared,duration},words:normaliseWords(words,duration),reviews,hasUnsavedDraft:hasDraft(),
+    return JSON.parse(JSON.stringify({version:1,metadata:{reviewTitle:reviewTitle.value.trim().slice(0,120)},source:context(),words:normaliseWords(words,duration),reviews,hasUnsavedDraft:hasDraft(),
+      ...(interview?.hasEdits()?{interview:interview.snapshot()}:{}),
       limits:['Quoted words and timings need human review.','A difference in wording does not establish deception.','No media is included in this export.']}));
   }
   function exportSnapshot(){
@@ -220,12 +228,12 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
   function markdownReport(report){
     return exportConversationMarkdown(report);
   }
-  function canExport(){return reviews.length>0||(includeTranscript.checked&&words.length>0);}
+  function canExport(){return reviews.length>0||(includeTranscript.checked&&words.length>0)||!!interview?.hasEdits();}
   function refreshExport(){
     md.disabled=json.disabled=html.disabled=!canExport();
-    exportHint.textContent='Exports include saved reviews'+(includeTranscript.checked?' and the current transcript.':' only. The current transcript is excluded.')+
-      ' Unfinished drafts and media are not included. Open the HTML file in a browser to print or save as PDF.';
-    const content=canExport()?markdownReport(exportSnapshot()):'Save a review to preview your export, or choose to include an available transcript.';
+    exportHint.textContent='Exports include saved comparisons and your current interview questions and notes.'+(includeTranscript.checked?' The current transcript is included.':' The current transcript is excluded.')+
+      ' Unfinished A/B drafts and media are not included. Open the HTML file in a browser to print or save as PDF.';
+    const content=canExport()?markdownReport(exportSnapshot()):'Save a comparison, create an interview, or choose to include an available transcript to preview your export.';
     if(preview.textContent!==content)preview.textContent=content;
   }
   function download(type){
@@ -253,6 +261,7 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
     setupNote.textContent=setupMessage||(!ready()?'Choose a clip or start a consented practice source using the controls above. This review panel does not start capture.':
       !words.length?'No transcript is available yet. You can enter the words and times manually, or use the transcript controls above.':'Words are ready to review. Select two statements and check them before saving.');
     refreshExport();
+    interview?.update();
     for(const f of Object.values(fields)){
       f.now.disabled=!ready();f.replay.hidden=mode==='camera';f.replay.disabled=!ready();f.start.max=f.end.max=String(duration);
     }
@@ -260,7 +269,7 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
   function clear(){
     mode='';shared=false;duration=0;liveActive=false;words=[];wordSignature='';reviews=[];editing='';serial=0;setupMessage='';
     search.value='';includeTranscript.checked=false;reviewTitle.value='';exportPreview.open=false;
-    resetDraft();renderSnippets();renderReviews();status.textContent='';notes.open=false;refresh();onChange();
+    interview?.clear();resetDraft();renderSnippets();renderReviews();status.textContent='';notes.open=false;refresh();onChange();
   }
   function update(next={}){
     if(!['demo','clip','camera'].includes(next.mode))return;
@@ -274,6 +283,7 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
     if(signature!==wordSignature){wordSignature=signature;renderSnippets();}
     refresh();
   }
+  interview=mountInterviewWorkspace({parent:interviewHost,getTime,context:()=>({...context(),liveActive}),getReport:()=>exportSnapshot(),onChange:()=>{refreshExport();onChange();}});
   clear();
-  return {update,clear,hasEdits:()=>reviews.length>0||hasDraft()||!!reviewTitle.value.trim(),snapshot,exportSnapshot,selectMoment};
+  return {update,clear,hasEdits:()=>reviews.length>0||hasDraft()||!!reviewTitle.value.trim()||!!interview?.hasEdits(),snapshot,exportSnapshot,selectMoment};
 }

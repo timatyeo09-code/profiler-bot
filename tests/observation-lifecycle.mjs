@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createMovementTracker, MOVEMENT_VERSION} from '../js/observation-core.js';
-import {exportConversationMarkdown,makeReview} from '../js/conversation-core.js';
+import {exportConversationMarkdown,hasConversationContent,makeReview} from '../js/conversation-core.js';
 
 // Execute the real controller against browser-shaped fakes. Only module syntax
 // is removed; all source switching, permission and teardown logic is unchanged.
@@ -46,19 +46,19 @@ function harness({camera, share, detector, play, playerTag='video', portrait=Pro
   const getUserMedia=camera||(()=>Promise.reject(new Error('No test camera')));
   const liveCalls=[],studioCalls=[];
   let studioOptions,conversation={version:1,source:{mode:'demo',shared:false,duration:18},words:[],reviews:[],hasUnsavedDraft:false};
-  const resetConversation=()=>{conversation={...conversation,words:[],reviews:[],hasUnsavedDraft:false};};
+  const resetConversation=()=>{conversation={...conversation,words:[],reviews:[],interview:undefined,hasUnsavedDraft:false};};
   const studio={
     marks(){},demoFrame(){},tick(){},stopLens(){},face(){},
     camera(on,input){liveCalls.push({on,input});},
     clear(){studioCalls.push('clear');resetConversation();},
     clip(){studioCalls.push('clip');resetConversation();conversation.source={mode:'clip',shared:false,duration:20};},
     source(mode,options={}){studioCalls.push('source:'+mode);resetConversation();conversation.source={mode,shared:!!options.shared,duration:mode==='demo'?18:0};},
-    hasEdits(){return conversation.hasUnsavedDraft||conversation.reviews.length>0;},
+    hasEdits(){return conversation.hasUnsavedDraft||hasConversationContent(conversation);},
     review(){return structuredClone(conversation);}
   };
   vm.runInNewContext(controller,{
     // Dashboard rendering and microphone lifecycle have their own tests.
-    paintDemo,loadDemoPortrait:()=>portrait,mountStudio:options=>{studioOptions=options;return studio;},exportConversationMarkdown,
+    paintDemo,loadDemoPortrait:()=>portrait,mountStudio:options=>{studioOptions=options;return studio;},exportConversationMarkdown,hasConversationContent,
     document:doc,window:win,navigator:{mediaDevices:{getUserMedia,getDisplayMedia:share}},performance:{now:()=>now},
     createMovementTracker,MOVEMENT_VERSION,startFaceTracking:detector||(()=>Promise.resolve({stop(){}})),
     Event,AbortController,Blob,HTMLVideoElement:VideoElement,URL:{createObjectURL:source=>{objectSources.push(source);if(source instanceof Blob)blobs.push(source);return `blob:test-${++task}`;},revokeObjectURL:url=>revoked.push(url)},
@@ -133,6 +133,19 @@ test('an explicitly included transcript can be exported without saved comparison
   assert.equal(json.conversationReview.words[0].text,'Included by choice.');
   assert.match(await h.blobs[1].text(),/Transcript at export/);
   assert.match(await h.blobs[1].text(),/Included by choice/);
+});
+
+test('interview-only notes enable portfolio exports and cancelled source changes preserve them',async()=>{
+  const h=harness({confirm:()=>false}),snapshot=conversationSnapshot({saved:false});
+  snapshot.interview={version:1,title:'Coaching practice',purpose:'Agree a next step',activeIndex:0,questions:[{id:'q-1',prompt:'What would help?',answer:'Time to read the draft.'}]};
+  h.setConversation(snapshot);
+  assert.equal(h.el('exportJson').disabled,false);
+  h.el('exportJson').click();h.el('exportMarkdown').click();
+  assert.equal(JSON.parse(await h.blobs[0].text()).conversationReview.interview.questions[0].answer,'Time to read the draft.');
+  assert.match(await h.blobs[1].text(),/Time to read the draft/);
+  h.mode('clip');
+  assert.equal(h.confirmations.length,1);
+  assert.deepEqual(h.conversation(),snapshot);
 });
 
 test('declining a source change or clear preserves saved Conversation Review work and unsaved drafts',()=>{

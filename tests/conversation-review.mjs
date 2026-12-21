@@ -51,6 +51,40 @@ const words=[
   {text:'Friday works.',start:4,end:5,estimated:false}
 ];
 
+test('interview notes export without comparisons, survive live stop and clear with a new source',()=>{
+  const u=ui({time:2});
+  u.control.update({mode:'camera',duration:20,words:[],liveActive:true});
+  u.button('Interview practice & saved sessions').click();
+  assert.equal(u.classNode('iw-workspace').open,true);
+  u.button('Add question').click();
+  u.type('Current interview question','What should happen next?');
+  u.type('Response notes','We agreed a review on Tuesday.');
+  u.button('Mark question').click();u.setTime(5);u.button('End answer').click();
+  assert.equal(u.control.hasEdits(),true);
+  assert.equal(u.button('JSON').disabled,false);
+  assert.match(u.classNode('cr-preview').textContent,/We agreed a review on Tuesday/);
+  u.control.update({mode:'camera',duration:20,words:[],liveActive:false});
+  assert.equal(u.control.exportSnapshot().interview.questions[0].answer,'We agreed a review on Tuesday.');
+  assert.equal(u.control.exportSnapshot().interview.questions[0].end,5);
+  assert.equal(u.button('Mark question').disabled,true);
+  assert.deepEqual(u.seeks,[]);
+  u.control.clear();
+  assert.equal(u.control.hasEdits(),false);
+  assert.equal(u.control.exportSnapshot().interview,undefined);
+  assert.equal(u.button('JSON').disabled,true);
+});
+
+test('live question windows use the advancing clock and export a covering source duration',()=>{
+  const u=ui({time:5});
+  u.control.update({mode:'camera',duration:5,words:[],liveActive:true});
+  u.button('Add question').click();u.setTime(5.2);u.button('Mark question').click();
+  u.setTime(8.3);u.button('End answer').click();
+  const report=u.control.exportSnapshot();
+  assert.equal(report.interview.questions[0].start,5.2);
+  assert.equal(report.interview.questions[0].end,8.3);
+  assert.ok(report.source.duration>=8.3);
+});
+
 test('quoted statements survive transcript updates and corrections retain their selected snapshot',()=>{
   const u=ui({parentHidden:true});
   assert.equal(u.classNode('cr-review').hidden,true);
@@ -265,9 +299,9 @@ test('export preview and snapshots include only saved reviews until transcript s
   include.checked=false;include.fire('change');
   assert.doesNotMatch(u.classNode('cr-preview').textContent,/UNSELECTED PRIVATE CONTEXT/);
   u.type('Words in statement A','Unfinished draft');
-  assert.match(u.classNode('cr-preview').textContent,/An unfinished draft was not included/);
+  assert.match(u.classNode('cr-preview').textContent,/An unfinished statement-comparison draft was not included/);
   u.button('Clear draft').click();
-  assert.doesNotMatch(u.classNode('cr-preview').textContent,/An unfinished draft/);
+  assert.doesNotMatch(u.classNode('cr-preview').textContent,/An unfinished statement-comparison draft/);
 });
 
 test('clearing a source resets search, title and transcript export consent; live restart preserves them',()=>{

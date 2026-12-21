@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {makeReview,exportConversationMarkdown} from '../js/conversation-core.js';
+import {makeReview,exportConversationMarkdown,hasConversationContent} from '../js/conversation-core.js';
 
 const videoSource=readFileSync(new URL('../js/video.js',import.meta.url),'utf8');
 // Run the real host functions with their surrounding browser dependencies
@@ -10,7 +10,7 @@ const videoSource=readFileSync(new URL('../js/video.js',import.meta.url),'utf8')
 const renderSource=videoSource.slice(videoSource.indexOf('function render() {'),videoSource.indexOf('function changed() {'));
 const reportSource=videoSource.slice(videoSource.indexOf('function report() {'),videoSource.indexOf("$('download').onclick"));
 
-function videoHarness({training=false,locked=false,sam=false,transcriptOnly=false}={}) {
+function videoHarness({training=false,locked=false,sam=false,transcriptOnly=false,interviewOnly=false}={}) {
   const elements=new Map();
   const $=id=>{
     if(!elements.has(id))elements.set(id,{hidden:false,textContent:'',readOnly:false,value:'',replaceChildren(){},classList:{toggle(){}}});
@@ -25,11 +25,12 @@ function videoHarness({training=false,locked=false,sam=false,transcriptOnly=fals
   },{mode:'clip',duration:18}).review;
   const snapshot={version:1,source:{mode:'clip',shared:false,duration:18},words:[],reviews:[review],hasUnsavedDraft:false};
   if(transcriptOnly){snapshot.reviews=[];snapshot.words=[{text:'Explicitly included transcript.',start:1,end:2,estimated:true}];}
+  if(interviewOnly){snapshot.reviews=[];snapshot.interview={version:1,title:'Planning practice',purpose:'Clarify next steps',activeIndex:0,questions:[{id:'q-1',prompt:'What happens next?',answer:'We will review the draft.'}]};}
   const context={$,round,source,training,independent:()=>training&&!round.locked,
     text:(id,value)=>{$(id).textContent=value;},show:(id,value)=>{$(id).hidden=!value;},
     field:id=>$(id).value.trim(),observations:events=>events,
     beginAnalysis:()=>{analysisCalls++;},waveform(){},drawResults(){},
-    stamp:value=>String(value),studio:{review:()=>structuredClone(snapshot)},exportConversationMarkdown
+    stamp:value=>String(value),studio:{review:()=>structuredClone(snapshot)},exportConversationMarkdown,hasConversationContent
   };
   vm.createContext(context);
   vm.runInContext(renderSource+'\n'+reportSource,context);
@@ -73,4 +74,13 @@ test('the common video report honours an explicitly included transcript without 
   const report=videoHarness({transcriptOnly:true}).report();
   assert.match(report,/Transcript at export/);
   assert.match(report,/Explicitly included transcript/);
+});
+
+test('the common video report includes interview-only work after the training gate',()=>{
+  const h=videoHarness({training:true,interviewOnly:true});
+  assert.equal(h.report(),'');
+  h.round.locked=true;
+  assert.match(h.report(),/Practice interview/);
+  assert.match(h.report(),/What happens next/);
+  assert.match(h.report(),/We will review the draft/);
 });
