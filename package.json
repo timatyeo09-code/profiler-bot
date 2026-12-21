@@ -1,7 +1,7 @@
 {
   "name": "bil-professional-suite",
   "private": true,
-  "version": "4.1.0",
+  "version": "4.13.0",
   "scripts": {
     "dev": "node tools/preview-server.cjs",
     "test": "node --test tests/*.mjs"

@@ -70,7 +70,25 @@ function policy(root) {
 // An isolated HTTP worker loads pinned model assets before it receives sound.
 // Keep these CDN and WASM allowances off all user-facing and account pages.
 const workerPath = '/js/studio-asr-worker.js';
-const pagePath = '/((?!js/studio-asr-worker\\.js$).*)';
+const legacyPagePath = '/((?!js/studio-asr-worker\\.js$).*)';
+const behaviourPath = '/behaviour-read.html';
+const pagePath = '/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$).*)';
+const cameraDeniedPath = '/((?!(?:observation|behaviour-read)\\.html$).*)';
+// The measurement dashboard has no inline scripts or handlers. Its optional
+// hand/pose model requests are isolated from all other portal pages.
+function behaviourPolicy() {
+  const models = [model,
+    'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+    'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'];
+  return ["default-src 'self'", "base-uri 'none'", "object-src 'none'",
+    "form-action 'self'", "frame-ancestors 'self'", "frame-src 'self'",
+    "worker-src 'self' blob:", "manifest-src 'self'",
+    "script-src 'self' blob: 'wasm-unsafe-eval'", "script-src-attr 'none'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:",
+    "media-src 'self' blob:", ["connect-src 'self' blob:",media,...models].join(' ')
+  ].join('; ');
+}
 function speechPolicy(){
   const runtime = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/';
   const assets = ['cas-server.xethub.hf.co','cas-server.xethub-eu.hf.co',
@@ -93,19 +111,23 @@ function build(root) {
   const csp = 'Content-Security-Policy';
   const previous = headers.findIndex(h=>h.key===csp);
   if(previous>=0)headers.splice(previous,1);
-  config.headers=config.headers.filter(r=>![pagePath,workerPath].includes(r.source));
+  config.headers=config.headers.filter(r=>![legacyPagePath,pagePath,workerPath,behaviourPath].includes(r.source));
   config.headers.push({source:pagePath,headers:[{key:csp,value:policy(root)}]},
-    {source:workerPath,headers:[{key:csp,value:speechPolicy()}]});
-  // Only the lab can request a camera or shared call. Every other
+    {source:workerPath,headers:[{key:csp,value:speechPolicy()}]},
+    {source:behaviourPath,headers:[{key:csp,value:behaviourPolicy()}]});
+  // Only the two practice labs can request a camera or shared call. Every other
   // route retains the existing denial; overlapping headers cannot widen it.
   const permissions = 'geolocation=(), display-capture=(), payment=(), usb=(), microphone=(self), fullscreen=(self), clipboard-read=(), clipboard-write=(self)';
   const old = headers.findIndex(h => h.key.toLowerCase() === 'permissions-policy');
   if (old >= 0) headers.splice(old,1);
-  const cameraRoutes = ['/((?!observation\\.html$).*)','/observation.html'];
-  config.headers = config.headers.filter(r => !cameraRoutes.includes(r.source));
+  const legacyCameraPath = '/((?!observation\\.html$).*)';
+  const cameraRoutes = [cameraDeniedPath,'/observation.html',behaviourPath];
+  // Keep the dashboard CSP rule, removing only the old permission rules.
+  config.headers = config.headers.filter(r => ![legacyCameraPath,...cameraRoutes].includes(r.source) || !r.headers.some(h=>h.key==='Permissions-Policy'));
   config.headers.push(
     {source:cameraRoutes[0],headers:[{key:'Permissions-Policy',value:'camera=(), '+permissions}]},
-    {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('display-capture=()', 'display-capture=(self)')}]}
+    {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('display-capture=()', 'display-capture=(self)')}]},
+    {source:cameraRoutes[2],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('display-capture=()', 'display-capture=(self)')}]}
   );
   set('Referrer-Policy','no-referrer');
   return config;
@@ -116,4 +138,4 @@ if (require.main === module) {
   if (process.argv.includes('--write')) fs.writeFileSync(path.join(root,'vercel.json'),data);
   else process.stdout.write(data);
 }
-module.exports = {build,policy,pagePath,workerPath};
+module.exports = {build,policy,pagePath,workerPath,behaviourPath,behaviourPolicy,cameraDeniedPath};
