@@ -1,11 +1,12 @@
-import {INTERVIEW_LIMITS,INTERVIEW_TEMPLATES,emptyInterview,normaliseInterview,interviewFromTemplate,parseInterviewTemplate,templateForExport,hasInterviewWork} from './interview-core.js';
+import {INTERVIEW_LIMITS,INTERVIEW_TEMPLATES,emptyInterview,normaliseInterview,interviewFromTemplate,parseInterviewTemplate,templateForExport,hasInterviewWork,exportInterviewCsv} from './interview-core.js';
 import {openPracticeLibrary,serializeSession} from './practice-library.js';
 import {reviewTime,exportConversationMarkdown} from './conversation-core.js';
 import {exportReviewHtml} from './conversation-tools.js';
 
 // Human-authored practice questions and explicit saves. This panel cannot start
-// capture, seek a player or send practice content to a service.
-export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),onChange=()=>{},getReport=()=>({}),libraryFactory=openPracticeLibrary}) {
+// capture or send practice content to a service. Seeking requires a deliberate
+// action and is available only for the current recorded/demo source.
+export function mountInterviewWorkspace({parent,getTime=()=>0,seek=()=>{},context=()=>({}),onChange=()=>{},getReport=()=>({}),libraryFactory=openPracticeLibrary}) {
   const add=(where,tag,cls,text='')=>{const el=document.createElement(tag);el.className='iw-'+cls;if(text)el.textContent=text;if(tag==='button')el.type='button';where.append(el);return el;};
   const button=(where,label,action,cls='button')=>{const el=add(where,'button',cls,label);el.addEventListener('click',action);return el;};
   const field=(where,label,tag='textarea',max=INTERVIEW_LIMITS.note)=>{
@@ -32,6 +33,10 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),o
     try{download('BIL-Interview-Template.json',JSON.stringify(templateForExport(state),null,2),'application/json');message('Question template downloaded. Responses, observations and timestamps are not included.');}
     catch(error){message(error.message);}
   });
+  const exportCsv=button(templateActions,'Download interview CSV',()=>{
+    try{download('BIL-Interview.csv',exportInterviewCsv(snapshot()),'text/csv;charset=utf-8');message('Interview CSV downloaded with question labels, notes and manual windows. It does not include the transcript.');}
+    catch(error){message(error.message);}
+  });
   const templateFile=add(setup,'input','file');templateFile.type='file';templateFile.accept='.json,application/json';templateFile.hidden=true;templateFile.setAttribute('aria-label','Import interview question template');
   button(templateActions,'Import question template',()=>templateFile.click());
   templateFile.addEventListener('change',()=>readImport(templateFile,'template'));
@@ -46,13 +51,15 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),o
   const questionList=add(builder,'ol','question-list');questionList.setAttribute('aria-label','Interview questions');
   const addQuestion=button(builder,'Add question',()=>{
     if(state.questions.length>=INTERVIEW_LIMITS.questions){message('Use up to '+INTERVIEW_LIMITS.questions+' questions per practice.');return;}
-    state.questions.push({id:nextId(),prompt:'What would you like to clarify?',answer:'',observation:'',alternative:'',nextQuestion:'',start:null,end:null,completed:false});
+    state.questions.push({id:nextId(),label:'',prompt:'What would you like to clarify?',answer:'',observation:'',alternative:'',nextQuestion:'',start:null,end:null,completed:false});
     state.activeIndex=state.questions.length-1;render();changed();prompt.focus();
   });
   const guide=add(split,'section','guide');guide.setAttribute('aria-label','Guided interview question');
   const progress=add(guide,'p','progress');progress.setAttribute('role','status');
   const empty=add(guide,'p','hint','Choose a question set or add your first question.');
   const active=add(guide,'div','active');
+  const questionLabel=field(active,'Question label (optional)','input',INTERVIEW_LIMITS.label);questionLabel.type='text';questionLabel.placeholder='For example: Goal or timeline';
+  questionLabel.addEventListener('input',()=>{const q=current();if(!q)return;q.label=questionLabel.value;renderQuestionList();changed();});
   const prompt=field(active,'Current interview question','textarea',INTERVIEW_LIMITS.prompt);prompt.rows=2;
   prompt.addEventListener('input',()=>{const q=current();if(!q)return;q.prompt=prompt.value;renderQuestionList();changed();});
   const edits=add(active,'div','actions');
@@ -65,6 +72,11 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),o
   const windowBar=add(active,'div','window');
   const startQuestion=button(windowBar,'Mark question',()=>mark('start'),'small');
   const endAnswer=button(windowBar,'End answer',()=>mark('end'),'small');
+  const goQuestion=button(windowBar,'Go to question time',()=>{
+    const q=current(),source=context();
+    if(!q||!['clip','demo'].includes(source.mode)||!Number.isFinite(source.duration)||source.duration<=0||!Number.isFinite(q.start)||q.start<0||q.start>source.duration)return;
+    seek(q.start);message('Moved the current source to the manually marked question time.');
+  },'small');
   button(windowBar,'Clear question times',()=>{const q=current();if(!q)return;q.start=q.end=null;renderTiming();changed();},'small');
   const timing=add(active,'p','timing');timing.setAttribute('role','status');
   const sourceClock=add(active,'p','hint');
@@ -86,6 +98,15 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),o
   const nav=add(active,'div','actions');
   const previous=button(nav,'Previous question',()=>navigate(-1));
   const next=button(nav,'Next question',()=>navigate(1));
+  const overview=add(root,'section','overview');overview.setAttribute('aria-label','Current question windows');
+  add(overview,'h3','heading','Question windows');
+  add(overview,'p','hint','Manually marked windows for the current practice. Select a row to edit that question. The band shows its position in the current source; it does not assess the answer.');
+  const windowScroll=add(overview,'div','window-scroll');
+  const windowTable=add(windowScroll,'table','window-table');
+  const windowHead=add(windowTable,'thead','window-head'),headerRow=add(windowHead,'tr','window-header');
+  for(const heading of ['Question','Start','End','Duration','Review']){const cell=add(headerRow,'th','window-column',heading);cell.setAttribute('scope','col');}
+  const windowRows=add(windowTable,'tbody','window-rows');
+  const noWindows=add(overview,'p','hint','Your questions and manual windows will appear here.');
   const status=add(root,'p','status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
   const librarySection=add(root,'section','library');librarySection.setAttribute('aria-label','Saved practice sessions');
   add(librarySection,'h3','heading','Saved session library');
@@ -115,17 +136,18 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),o
   const viewerActions=add(viewer,'div','actions');
   button(viewerActions,'Download saved session JSON',()=>withSelected(entry=>download('BIL-Practice-Session.json',serializeSession(entry),'application/json')),'small');
   button(viewerActions,'Download saved report HTML',()=>withSelected(entry=>download('BIL-Practice-Session.html',exportReviewHtml(entry.report),'text/html;charset=utf-8')),'small');
+  const savedCsv=button(viewerActions,'Download saved interview CSV',()=>withSelected(entry=>download('BIL-Saved-Interview.csv',exportInterviewCsv(entry.report.interview),'text/csv;charset=utf-8')),'small');
   const reuse=button(viewerActions,'Use these questions again',()=>withSelected(entry=>{
     const template=templateForExport(entry.report.interview);
     replaceInterview(parseInterviewTemplate(JSON.stringify(template)),'Replace your current interview with these questions? Saved responses will not be copied.');
   }),'small');
   button(viewerActions,'Close saved preview',()=>{selectedId='';viewer.hidden=true;},'small');
 
-  let state=emptyInterview(),serial=0,epoch=0,library=null,libraryPending=null,selectedId='';
+  let state=emptyInterview(),serial=0,epoch=0,library=null,libraryPending=null,selectedId='',windowBands=[];
   function message(text){status.textContent=String(text||'');}
   function current(){return state.questions[state.activeIndex];}
   function nextId(){let id;do{id='q-'+(++serial);}while(state.questions.some(q=>q.id===id));return id;}
-  function changed(){update();onChange();}
+  function changed(){renderWindowRows();update();onChange();}
   function hasContent(report){return !!(hasInterviewWork(report?.interview)||report?.reviews?.length||report?.words?.length);}
   function snapshot(){return normaliseInterview(state);}
   function replaceInterview(fresh,promptText){
@@ -158,7 +180,7 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),o
     questionList.replaceChildren();
     state.questions.forEach((q,index)=>{
       const li=add(questionList,'li','question-item');
-      const select=button(li,(index+1)+'. '+(q.prompt.trim()||'Untitled question'),()=>{state.activeIndex=index;renderGuide();renderQuestionList();changed();},'question-choice');
+      const select=button(li,(index+1)+'. '+(q.label?.trim()||q.prompt.trim()||'Untitled question'),()=>{state.activeIndex=index;renderGuide();renderQuestionList();changed();},'question-choice');
       select.setAttribute('aria-current',index===state.activeIndex?'step':'false');
       if(q.completed)add(li,'span','reviewed','Reviewed');
     });
@@ -166,29 +188,58 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),o
     addQuestion.disabled=state.questions.length>=INTERVIEW_LIMITS.questions;
   }
   function renderProgress(){progress.textContent=state.questions.length?'Question '+(state.activeIndex+1)+' of '+state.questions.length+' · '+state.questions.filter(q=>q.completed).length+' reviewed':'No questions yet';}
+  function renderWindowRows(){
+    windowRows.replaceChildren();windowBands=[];noWindows.hidden=!!state.questions.length;windowScroll.hidden=!state.questions.length;
+    state.questions.forEach((q,index)=>{
+      const row=add(windowRows,'tr','window-row'),cell=add(row,'td','window-name');
+      const text=(index+1)+'. '+(q.label?.trim()||q.prompt.trim()||'Untitled question');
+      const select=button(cell,text,()=>{state.activeIndex=index;renderGuide();renderQuestionList();changed();},'window-select');
+      select.setAttribute('aria-label','Select question '+(index+1)+': '+(q.label?.trim()||q.prompt.trim()||'Untitled question'));
+      select.setAttribute('aria-current',index===state.activeIndex?'step':'false');
+      const track=add(cell,'div','window-track');track.setAttribute('aria-hidden','true');
+      const band=add(track,'span','window-band');windowBands.push({q,track,band});
+      add(row,'td','window-value',q.start===null?'Not marked':reviewTime(q.start));
+      add(row,'td','window-value',q.end===null?'Not marked':reviewTime(q.end));
+      add(row,'td','window-value',q.start!==null&&q.end!==null?(q.end-q.start).toFixed(1)+' s':'—');
+      add(row,'td','window-value',q.completed?'Reviewed':'Not reviewed');
+    });
+  }
+  function updateWindowBands(source){
+    for(const {q,track,band} of windowBands){
+      const valid=Number.isFinite(source.duration)&&source.duration>0&&q.start!==null;
+      track.hidden=!valid;if(!valid)continue;
+      const start=Math.min(100,Math.max(0,q.start/source.duration*100));
+      const end=q.end===null?start:Math.min(100,Math.max(start,q.end/source.duration*100));
+      band.setAttribute('style','left:'+start+'%;width:'+(end-start)+'%;');
+      band.setAttribute('data-open',String(q.end===null));
+    }
+  }
   function renderTiming(){
     const q=current();timing.textContent=q?.start!==null&&q?.start!==undefined?'Question '+reviewTime(q.start)+(q.end!==null?' → '+reviewTime(q.end)+' · '+(q.end-q.start).toFixed(1)+' s':' · waiting for answer end'):'No question window marked.';
   }
   function renderGuide(){
     const q=current();active.hidden=!q;empty.hidden=!!q;renderProgress();
     if(!q){
-      prompt.value='';for(const input of Object.values(noteFields))input.value='';done.checked=false;
+      questionLabel.value=prompt.value='';for(const input of Object.values(noteFields))input.value='';done.checked=false;
       previous.disabled=next.disabled=up.disabled=down.disabled=true;renderTiming();return;
     }
-    prompt.value=q.prompt;
+    questionLabel.value=q.label||'';prompt.value=q.prompt;
     for(const [key,input] of Object.entries(noteFields))input.value=q[key];
     done.checked=q.completed;previous.disabled=up.disabled=state.activeIndex===0;
     next.disabled=down.disabled=state.activeIndex===state.questions.length-1;renderTiming();
   }
-  function render(){title.value=state.title;purpose.value=state.purpose;renderQuestionList();renderGuide();update();}
+  function render(){title.value=state.title;purpose.value=state.purpose;renderQuestionList();renderGuide();renderWindowRows();update();}
   function update(){
     const source=context();
     const clock=!!source.mode&&Number.isFinite(source.duration)&&source.duration>0&&(source.mode!=='camera'||source.liveActive===true);
     startQuestion.disabled=!current()||!clock;
     endAnswer.disabled=!current()||current().start===null||!clock;
+    goQuestion.hidden=!['clip','demo'].includes(source.mode);
+    goQuestion.disabled=goQuestion.hidden||!current()||!Number.isFinite(current().start)||!Number.isFinite(source.duration)||current().start>source.duration;
     const now=Number(getTime());
     sourceClock.textContent=clock&&Number.isFinite(now)?'Current '+(source.mode==='camera'?'live':'source')+' time: '+reviewTime(now)+' · '+reviewTime(source.duration)+' available.':source.mode==='camera'?'Live practice is stopped. Start it before marking a question.':'Load a practice source to mark question times.';
     exportTemplate.disabled=!state.questions.length||state.questions.some(q=>!q.prompt.trim());
+    exportCsv.disabled=!state.questions.length;updateWindowBands(source);
     saveSession.disabled=!library||!hasContent(getReport());importSession.disabled=!library;
   }
   async function ensureLibrary(){
@@ -236,7 +287,7 @@ export function mountInterviewWorkspace({parent,getTime=()=>0,context=()=>({}),o
     try{
       const entry=library.get(id);if(!entry)throw Error('This saved session is no longer available.');
       selectedId=id;viewer.hidden=false;viewerTitle.textContent=entry.title||'Saved practice';
-      viewerText.textContent=exportConversationMarkdown(entry.report);reuse.disabled=!entry.report.interview?.questions?.length;
+      viewerText.textContent=exportConversationMarkdown(entry.report);reuse.disabled=savedCsv.disabled=!entry.report.interview?.questions?.length;
     }catch(error){message(error.message);}
   }
   function withSelected(action){try{const entry=library?.get(selectedId);if(!entry)throw Error('Open a saved session first.');action(entry);}catch(error){message(error.message);}}

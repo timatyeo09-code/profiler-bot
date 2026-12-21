@@ -283,7 +283,7 @@ export function mountConversationReview({parent,seek=()=>{},getTime=()=>0,onChan
     if(signature!==wordSignature){wordSignature=signature;renderSnippets();}
     refresh();
   }
-  interview=mountInterviewWorkspace({parent:interviewHost,getTime,context:()=>({...context(),liveActive}),getReport:()=>exportSnapshot(),onChange:()=>{refreshExport();onChange();}});
+  interview=mountInterviewWorkspace({parent:interviewHost,getTime,seek,context:()=>({...context(),liveActive}),getReport:()=>exportSnapshot(),onChange:()=>{refreshExport();onChange();}});
   clear();
   return {update,clear,hasEdits:()=>reviews.length>0||hasDraft()||!!reviewTitle.value.trim()||!!interview?.hasEdits(),snapshot,exportSnapshot,selectMoment};
 }

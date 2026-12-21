@@ -129,6 +129,18 @@ test('round-trip files retain originals but imports create a fresh saved session
   assert.deepEqual(imported.report,original.report);
 });
 
+test('older session backups remain readable and optional question labels persist',()=>{
+  const lib=library(),legacy=sessionFile();
+  delete legacy.report.interview.questions[0].label;
+  const old=lib.importSession(JSON.stringify(legacy));
+  assert.equal(old.report.interview.questions[0].label,'');
+  const current=report();current.interview.questions[0].label='Opening context';
+  const saved=lib.save(current);
+  const imported=lib.importSession(serializeSession(saved));
+  assert.equal(imported.report.interview.questions[0].label,'Opening context');
+  assert.equal(imported.report.interview.questions[0].answer,'A manual note');
+});
+
 test('import rejects malformed wrappers and preserves the prior library',()=>{
   const storage=store(),lib=library(storage);
   lib.save(report());
