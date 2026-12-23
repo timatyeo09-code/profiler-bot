@@ -58,6 +58,12 @@
 .activate .panel{padding:clamp(20px,4vw,35px);background:radial-gradient(ellipse at 0 0,#3b241730,transparent 72%),#121316}
 .activate .activation-title{display:flex;align-items:center;gap:10px;color:#f2b08c;font-size:.9rem;font-weight:600}
 .activate h1{margin:22px 0 14px;font-size:clamp(1.6rem,5vw,2.1rem);line-height:1.12}
-.activate form{padding:0;margin:22px 0 12px}
-.activate .primary,.activate .secondary,.activate input{min-height:45px}
-.activate .alert{margin:0}
+.activate .identity{padding:13px 15px;background:#0e0f12;border:1px solid #292b30;border-radius:12px;overflow-wrap:anywhere;margin:21px 0}
+.activate .identity strong{display:block;margin-top:3px;line-height:1.45}
+.activate .access-info{display:grid;gap:10px}
+.activate .access-info h2{color:#ffb483}
+.activate .access-info strong{color:var(--fg);font-weight:600}
+.activate .alert,.activate .access-notice{margin-top:14px}
+.activate .access-notice{color:#88dbbb;font-size:.9rem}
+.activate .access-actions{display:grid;gap:12px;margin-top:22px}
+.activate .primary,.activate .secondary{min-height:45px}

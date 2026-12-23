@@ -1,17 +1,17 @@
 const byId = id => document.getElementById(id);
 const session = new AbortController();
 const end = session.signal;
-let invites = [], selected = null, busy = false, mounted = false;
+let requests = [], selected = null, busy = false, mounted = false;
 
 function clearSensitive() {
-  for (const id of ['message','code','email','search']) {
+  for (const id of ['search']) {
     const el = byId(id);
     if (el) el.value = '';
   }
-  for (const id of ['recipient','copied','warning','revokeError','feedback','people']) {
+  for (const id of ['copied','warning','decisionError','feedback','people']) {
     byId(id)?.replaceChildren();
   }
-  invites = [];
+  requests = [];
   selected = null;
 }
 
@@ -62,8 +62,10 @@ function displayDate(when) {
   }) : 'Date unavailable';
 }
 
-const reference = row => String(row.id).slice(0,8);
-const statusNames = {active:'Active',pending:'Pending',revoked:'Revoked',expired:'Expired'};
+const statusNames = {active:'Active',pending:'Pending',revoked:'Revoked',declined:'Declined'};
+const actions = {approve:'Approve',decline:'Decline',revoke:'Revoke access'};
+const outcomes = {approve:'Access approved',decline:'Request declined',revoke:'Access revoked'};
+const memberLink = 'https://profiler-bot.vercel.app/command-centre.html';
 
 function status(target,text,error=false) {
   const node = byId(target);
@@ -75,56 +77,68 @@ function status(target,text,error=false) {
 
 function lock(value) {
   busy = value;
-  document.querySelectorAll('#issue button, #email, #reload, #people button, #confirm button')
+  document.querySelectorAll('#reload, #people button, #confirm button')
     .forEach(el => { el.disabled = value; });
 }
 
-function promptRevoke(row) {
-  if (busy) return;
-  selected = row;
-  const active = row.status === 'active';
-  const title = active ? 'Revoke member access' : 'Cancel unused code';
-  byId('revokeTitle').textContent = title + '?';
-  byId('revoke').textContent = title;
-  byId('warning').textContent = row.email + ' · Ref ' + reference(row) + '. ' + (active
-    ? 'This member will lose access to the Profiling Command Centre. Their Suite account stays in place.'
-    : 'This code will stop working. You can issue another code later.');
-  status('revokeError','');
+function ask(row,op) {
+  if (busy || end.aborted) return;
+  selected = {row,op};
+  const title = op === 'revoke' ? 'Revoke access' : 'Decline request';
+  byId('decisionTitle').textContent = title + '?';
+  byId('decide').textContent = title;
+  byId('warning').textContent = row.email + ' · ' + (op === 'revoke'
+    ? 'This member will lose Command Centre access and cannot regain it automatically. Their other Suite permissions stay in place.'
+    : 'This person will not receive Command Centre access.');
+  status('decisionError','');
   byId('confirm').showModal();
+}
+
+function buttonFor(row,op) {
+  const button = document.createElement('button');
+  button.textContent = actions[op];
+  button.setAttribute('aria-label',actions[op] + ' for ' + row.email);
+  button.disabled = busy;
+  if (op === 'approve') button.className = 'primary';
+  button.addEventListener('click',() => op === 'approve' ? decide(row,op) : ask(row,op));
+  return button;
 }
 
 function render() {
   if (end.aborted) return;
   const search = byId('search').value.toLowerCase().trim();
   const filter = byId('filter').value;
-  const rows = invites.filter(row => (!filter || row.status === filter)
-    && (row.email + ' ' + reference(row)).toLowerCase().includes(search));
+  const rows = requests.filter(row => (!filter || row.status === filter)
+    && (row.name + ' ' + row.email).toLowerCase().includes(search));
+  const pending = requests.filter(row => row.status === 'pending').length;
   const list = byId('people');
   list.replaceChildren();
-  status('count', !invites.length ? 'No invitations yet.' : !rows.length ? 'No matching records.'
-    : 'Showing ' + rows.length + ' of ' + invites.length + '. Email addresses are masked for privacy.');
+  status('count', !requests.length ? 'No requests yet. Members can ask for access from the member link.'
+    : !rows.length ? 'No matching requests.' : pending + ' pending · Showing ' + rows.length + ' of ' + requests.length);
   for (const row of rows) {
     const item = document.createElement('li');
     const info = document.createElement('div');
-    const email = document.createElement('strong');
+    const name = document.createElement('strong');
+    name.textContent = row.name || 'Name unavailable';
+    const email = document.createElement('small');
+    email.className = 'email';
     email.textContent = row.email;
     const details = document.createElement('small');
-    details.textContent = 'Ref ' + reference(row) + ' · ' + (row.status === 'active' && row.redeemed_at
-      ? 'Activated ' + displayDate(row.redeemed_at)
-      : row.status === 'pending' ? 'Activate by ' + displayDate(row.expires_at)
-        : 'Issued ' + displayDate(row.created_at));
-    info.append(email,details);
+    details.textContent = row.decided_at && row.status !== 'pending'
+      ? 'Updated ' + displayDate(row.decided_at) : 'Requested ' + displayDate(row.created_at);
+    info.append(name,email,details);
     const tag = document.createElement('span');
     tag.className = row.status;
-    tag.textContent = statusNames[row.status] || 'Unavailable';
+    const source = row.source === 'existing' ? 'Automatic · Existing member'
+      : row.source === 'paid' ? 'Automatic · Paid member' : 'Manual approval';
+    tag.textContent = row.status === 'active' ? 'Active · ' + source : statusNames[row.status];
     item.append(info,tag);
-    if (['pending','active'].includes(row.status)) {
-      const button = document.createElement('button');
-      button.textContent = row.status === 'active' ? 'Revoke access' : 'Cancel code';
-      button.setAttribute('aria-label',button.textContent + ' for ' + row.email + ', ref ' + reference(row));
-      button.disabled = busy;
-      button.addEventListener('click', () => promptRevoke(row));
-      item.append(button);
+    if (row.status === 'pending' || row.status === 'active') {
+      const buttons = document.createElement('div');
+      buttons.className = 'actions';
+      if (row.status === 'pending') buttons.append(buttonFor(row,'approve'),buttonFor(row,'decline'));
+      else buttons.append(buttonFor(row,'revoke'));
+      item.append(buttons);
     }
     list.append(item);
   }
@@ -133,82 +147,49 @@ function render() {
 async function loadList() {
   if (busy || end.aborted) return;
   lock(true);
-  status('count','Refreshing invitations…');
+  status('count','Refreshing requests…');
   try {
     const data = await request();
     if (end.aborted) return;
-    if (!Array.isArray(data.invites)) throw Error('Invitations are unavailable. Please refresh.');
-    invites = data.invites;
+    if (!Array.isArray(data.requests)) throw Error('Requests are unavailable. Please refresh.');
+    requests = data.requests.filter(row => row?.id && row.email && Object.hasOwn(statusNames,row.status))
+      .sort((a,b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
     render();
   } catch (e) {
     if (end.aborted) return;
-    invites = [];
+    requests = [];
     byId('people').replaceChildren();
     status('count',e.message,true);
   } finally { lock(false); }
 }
 
-async function issue(event) {
-  event.preventDefault();
-  if (busy) return;
-  const email = byId('email').value.trim();
+async function decide(row,op) {
+  if (busy || end.aborted) return;
   lock(true);
-  status('feedback','Generating your code…');
   try {
-    const data = await request({op:'issue',email});
+    const data = await request({op,id:row.id});
     if (end.aborted) return;
-    if (!data.code || !data.expires_at) throw Error('No code was returned. Refresh the list before issuing another.');
-    byId('email').value = '';
-    byId('recipient').textContent = 'For ' + email;
-    byId('code').value = data.code;
-    byId('message').value = [
-      'Here’s your personal code for the BIL Profiling Command Centre.',
-      '',
-      'Open https://profiler-bot.vercel.app/command-centre.html',
-      'Sign in or create your Suite account using ' + email + '.',
-      'Enter ' + data.code + ' before ' + displayDate(data.expires_at) + '.',
-      '',
-      'You only need this code once. Please keep it private.',
-      'Tim'
-    ].join('\n');
-    status('copied','');
-    status('feedback','Code generated. No message was sent.');
-    byId('result').showModal();
+    if (data.ok !== true) throw Error('This change could not be confirmed. Refresh the list.');
+    if (byId('confirm').open) byId('confirm').close();
+    status('feedback',outcomes[op] + ' for ' + row.email + '.' +
+      (op === 'approve' ? ' The member can refresh the Command Centre now.' : ''));
   } catch (e) {
+    if (end.aborted) return;
+    if (byId('confirm').open) {
+      status('decisionError',e.message,true);
+      return;
+    }
     status('feedback',e.message,true);
   } finally { lock(false); }
   await loadList();
 }
 
-async function revoke() {
-  if (!selected || busy) return;
-  const row = selected;
-  lock(true);
+async function copy() {
   try {
-    const data = await request({op:'revoke',id:row.id});
-    if (end.aborted) return;
-    if (data.ok !== true) throw Error('This change could not be confirmed. Refresh the list.');
-    byId('confirm').close();
-    status('feedback',(row.status === 'active' ? 'Access revoked' : 'Unused code cancelled') + ' for ref ' + reference(row) + '.');
-    byId('feedback').tabIndex = -1;
-    byId('feedback').focus();
-  } catch (e) {
-    status('revokeError',e.message,true);
-    return;
-  } finally { lock(false); }
-  await loadList();
-}
-
-async function copy(id) {
-  const field = byId(id);
-  try {
-    await navigator.clipboard.writeText(field.value);
-    if (byId('result')?.open) status('copied',id === 'code' ? 'Code copied.' : 'Private message copied. Send it directly to this member.');
+    await navigator.clipboard.writeText(memberLink);
+    status('copied','Member link copied. Unmatched requests will appear here for review.');
   } catch {
-    if (!byId('result')?.open) return;
-    field.focus();
-    field.select();
-    status('copied','The text is selected. Use your device’s Copy command.');
+    status('copied','Copy this member link manually — ' + memberLink);
   }
 }
 
@@ -219,24 +200,18 @@ async function start() {
   byId('gate').hidden = true;
   document.body.append(byId('ownerView').content.cloneNode(true));
   mounted = true;
-  byId('issue').addEventListener('submit',issue);
   byId('reload').addEventListener('click',loadList);
   byId('filter').addEventListener('change',render);
   byId('search').addEventListener('input',render);
-  byId('copyCode').addEventListener('click',() => copy('code'));
-  byId('copyMessage').addEventListener('click',() => copy('message'));
-  byId('dismiss').addEventListener('click',() => byId('result').close());
-  byId('result').addEventListener('close',() => {
-    if (end.aborted) return;
-    byId('message').value = '';
-    byId('code').value = '';
-    byId('recipient').textContent = '';
-    status('copied','');
-  });
+  byId('copy').addEventListener('click',copy);
   byId('cancel').addEventListener('click',() => byId('confirm').close());
-  byId('revoke').addEventListener('click',revoke);
+  byId('decide').addEventListener('click',() => selected && decide(selected.row,selected.op));
   byId('confirm').addEventListener('cancel',event => { if (busy) event.preventDefault(); });
-  byId('confirm').addEventListener('close',() => { selected = null; });
+  byId('confirm').addEventListener('close',() => {
+    selected = null;
+    status('warning','');
+    status('decisionError','');
+  });
   await loadList();
 }
 start().catch(() => stop('Unable to verify owner access. Please sign in again.'));

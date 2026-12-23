@@ -16,7 +16,7 @@ body{margin:0;background:radial-gradient(850px 500px at 88% 0%,#f5a5240f,transpa
 /* This page has a dashboard link in its own navigation. */
 body>a[href="/owner.html"]{display:none}
 main{width:min(950px,92%);margin:0 auto;padding:24px 0 60px}
-nav,.pair,form,.filters,li{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.links,nav,.pair,.filters,li{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 nav{padding-bottom:22px;border-bottom:1px solid var(--line);font-size:.93rem}
 a{color:var(--amber);text-decoration:underline;text-underline-offset:4px}
 header{margin:34px 0 25px;max-width:730px}
@@ -28,22 +28,22 @@ p{margin-top:8px;color:var(--muted);overflow-wrap:anywhere}
 .overline{font-weight:700;font-size:.76rem;text-transform:uppercase;letter-spacing:.1em;color:var(--amber);margin:0 0 9px}
 section,dialog{padding:clamp(18px,3vw,27px);background:var(--panel);border:1px solid var(--line);border-radius:18px;color:inherit}
 section{margin-top:18px}
-form,.filters{align-items:flex-end;margin:20px 0 12px}
+.links{justify-content:flex-start;margin-top:16px}
+.filters{align-items:flex-end;margin:20px 0 12px}
 label{display:grid;gap:6px;font-size:.92rem;font-weight:600;flex:1 1 230px;min-width:0}
 .filters label:last-child{flex:0 1 198px}
-input,select,textarea,button{font:inherit;color:inherit;min-width:0;min-height:45px;border-radius:9px;padding:10px 13px;border:1px solid #4c5c71;background:#0d141e}
-input,select,textarea{width:100%;font-size:1rem;font-weight:400}
+input,select,button{font:inherit;color:inherit;min-width:0;min-height:45px;border-radius:9px;padding:10px 13px;border:1px solid #4c5c71;background:#0d141e}
+input,select{width:100%;font-size:1rem;font-weight:400}
 input::placeholder{color:#a0adbe}
-textarea{resize:vertical;line-height:1.45}
 button{background:#202c3a;cursor:pointer;font-size:.93rem;font-weight:600}
 button:hover:enabled{filter:brightness(1.18)}
 button:disabled{cursor:wait;opacity:.55}
 .primary{background:var(--amber);color:#201504;border-color:var(--amber)}
 .danger{background:#45242d;color:#ffbcbc;border-color:#95515d}
 :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-#terms,#count,small{font-size:.88rem;color:var(--muted)}
-#feedback:not(:empty),#copied:not(:empty),#revokeError:not(:empty){margin-top:16px;color:#8fe7c1}
-#feedback.error,#count.error,#revokeError:not(:empty){color:#ffb4b4}
+#count,small{font-size:.88rem;color:var(--muted)}
+#feedback:not(:empty),#copied:not(:empty),#decisionError:not(:empty){margin-top:16px;color:#8fe7c1}
+#feedback.error,#count.error,#decisionError:not(:empty){color:#ffb4b4}
 ul{list-style:none;padding:0}
 li{margin-top:15px;border-top:1px solid var(--line);padding-top:15px}
 li div{min-width:0;flex:1 1 250px;overflow-wrap:anywhere}
@@ -53,13 +53,15 @@ li .active{color:#a4f2cf;background:#163931}
 li .pending{color:#ffd29b;background:#3f301d}
 dialog{width:min(92vw,530px);max-height:92dvh;overflow:auto}
 dialog::backdrop{background:#040811cf;backdrop-filter:blur(3px)}
-dialog label,dialog .pair,#dismiss{margin-top:18px}
-dialog label+button{margin-top:8px}
-#code{font:600 clamp(1rem,4.8vw,1.3rem) ui-monospace,monospace;letter-spacing:.02em;color:var(--amber)}
-#recipient{color:var(--text);font-weight:600}
+dialog .pair{margin-top:18px}
+li .actions{display:flex;gap:10px;flex:0 1 auto;flex-wrap:wrap}
+li .email{font-size:.95rem;color:var(--text)}
+li strong,li small{unicode-bidi:plaintext}
 @media(max-width:580px){
  nav{gap:8px}
- form button,form label,.filters label,.filters label:last-child,li div{flex-basis:100%}
+ .filters label,.filters label:last-child,li div{flex-basis:100%}
+ li .actions{flex-basis:100%}
+ li button{flex-grow:1}
  dialog button{width:100%}
  dialog .pair{gap:8px}
 }
