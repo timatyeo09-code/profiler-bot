@@ -1,16 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import manage from '../api/command-access.js';
-import {codeDigest, emailDigest} from '../api/_command.js';
+import cases from '../api/command-cases.js';
 
 const owner = '10000000-0000-4000-8000-000000000001';
 const member = '10000000-0000-4000-8000-000000000002';
-const invite = '10000000-0000-4000-8000-000000000003';
+const id = '10000000-0000-4000-8000-000000000003';
 const email = 'practice.user@example.invalid';
-const masked = 'p•••r@example.invalid';
-const expires = '2077-10-15T12:00:00.000Z';
-const issue = {op:'issue', email:'  PRACTICE.User@example.invalid  '};
-const revoke = {op:'revoke', id:invite};
+const name = 'Practice Member';
+const row = {id,email,name,created_at:'2026-12-10T00:00:00Z',decided_at:null,status:'pending'};
+const spoof = {is_owner:true,user_id:owner,email:'owner@example.invalid',name:'Owner',email_confirmed_at:'2025-01-01'};
 
 function mockSuite(t) {
   const original = process.env;
@@ -19,59 +18,64 @@ function mockSuite(t) {
     VERCEL_ENV:'production', SUPABASE_URL:'https://auth.invalid', SUPABASE_ANON_KEY:'sb_publishable_fake',
     SUPABASE_SERVICE_ROLE_KEY:'test-service-only', BIL_OWNER_USER_IDS:owner
   };
-  const db = {service:[], reads:[], confirmed:true, email, active:false};
+  const db = {service:[], reads:[], confirmed:true, status:'none', writes:[]};
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const {origin, pathname, searchParams} = new URL(url);
     const headers = new Headers(options.headers);
     const bearer = headers.get('authorization');
     const uid = bearer === 'Bearer member' ? member : bearer === 'Bearer owner' ? owner : null;
-    const service = headers.get('apikey') === 'test-service-only';
-    if (service) db.service.push({url, headers:[...headers], body:options.body});
     assert.equal(origin, 'https://auth.invalid');
-    if (!service) {
+    if (headers.get('apikey') !== 'test-service-only') {
       assert.equal(headers.get('apikey'), 'sb_publishable_fake');
       assert.ok(uid);
       if (pathname === '/auth/v1/user') return Response.json({
-        id:uid, email:uid === owner ? 'owner@example.invalid' : db.email,
+        id:uid, email:uid === owner ? 'owner@example.invalid' : email,
         email_confirmed_at:db.confirmed ? '2025-01-01T00:00:00Z' : null,
-        user_metadata:{is_owner:true, role:'admin', email, email_verified:true, id:owner}
+        user_metadata:{...spoof,full_name:'Untrusted Name',role:'admin',email_verified:true,id:owner}
       });
       if (pathname === '/rest/v1/profiles') return Response.json([{
-        id:uid, role:'admin', subscription_tier:'admin', account_status:'active'
+        id:uid, full_name:name, role:'admin', subscription_tier:'admin', account_status:'active'
       }]);
       db.reads.push(pathname);
+      assert.equal(searchParams.get('user_id'), 'eq.' + uid);
       if (pathname === '/rest/v1/bil_command_members') {
-        assert.equal(searchParams.get('user_id'), 'eq.' + uid);
-        return Response.json(db.active ? [{user_id:uid, active:true, runs:[]}] : []);
+        return Response.json(db.status === 'approved' ? [{active:true, runs:[]}] : []);
+      }
+      if (pathname === '/rest/v1/bil_command_cases') {
+        assert.equal(db.status,'approved');
+        return Response.json([]);
       }
     } else {
+      db.service.push(pathname);
       assert.equal(bearer, 'Bearer test-service-only');
-      const args = options.body && JSON.parse(options.body);
-      switch (pathname) {
-        case '/rest/v1/rpc/bil_command_issue':
-          db.issued = args;
-          return Response.json(expires);
-        case '/rest/v1/bil_command_invites':
-          assert.equal(searchParams.get('issued_by'), 'eq.' + owner);
-          return Response.json([{id:invite, email:masked, expires_at:expires, code_digest:'private', email_digest:'private'}]);
-        case '/rest/v1/rpc/bil_command_activate':
-          db.activation = args;
-          db.active = args.p_user === member && args.p_email_digest === db.issued.p_email_digest &&
-            args.p_code_digest === db.issued.p_code_digest && !db.used;
-          if (db.active) db.used = true;
-          return Response.json(db.active);
-        case '/rest/v1/rpc/bil_command_revoke':
-          db.revocation = args;
-          db.active = false;
-          return Response.json(true);
+      if (pathname === '/rest/v1/bil_command_requests') {
+        const fields = searchParams.get('select').split(',').sort();
+        if (searchParams.has('user_id')) {
+          assert.equal(searchParams.get('user_id'),'eq.' + member);
+          assert.deepEqual(fields,['status']);
+          return Response.json(db.status === 'none' ? [] : [{status:db.status}]);
+        }
+        assert.deepEqual(fields,Object.keys(row).sort());
+        return Response.json([{...row,status:db.status}]);
+      }
+      assert.equal(options.method,'POST');
+      const args = JSON.parse(options.body);
+      db.writes.push(args);
+      if (pathname === '/rest/v1/rpc/bil_command_request') {
+        db.status = 'pending';
+        return Response.json(true);
+      }
+      if (pathname === '/rest/v1/rpc/bil_command_decide') {
+        db.status = {approve:'approved',revoke:'revoked',decline:'declined'}[args.p_op];
+        return Response.json(true);
       }
     }
-    throw new Error('Unrecognised request in invitation tests');
+    throw new Error('Unexpected request in approval tests');
   });
   return db;
 }
 
-async function call(endpoint, session, body) {
+async function call(endpoint, session, body, query={}) {
   const headers = new Headers();
   const res = {
     setHeader(k,v) { headers.set(k,v); },
@@ -79,7 +83,7 @@ async function call(endpoint, session, body) {
     json(payload) { this.data = payload; }
   };
   await endpoint({
-    method:body ? 'POST' : 'GET', query:{}, body,
+    method:body ? 'POST' : 'GET', query, body,
     headers:{authorization:'Bearer ' + session, host:'suite.invalid', origin:'https://suite.invalid',
       'content-type':'application/json', 'x-bil':'1', 'x-owner-id':owner, 'x-bil-role':'admin'}
   },res);
@@ -87,82 +91,76 @@ async function call(endpoint, session, body) {
   return res;
 }
 
-for (const body of [undefined, issue, revoke]) {
-  test('a non-owner cannot ' + (body?.op || 'list') + ' invitations by claiming admin rights', async t => {
+for (const op of ['list','approve','decline','revoke']) {
+  test('a member cannot ' + op + ' requests by claiming admin rights', async t => {
     const db = mockSuite(t);
-    const res = await call(manage, 'member', body && {...body, is_owner:true, user_id:owner});
+    const res = await call(manage,'member',op === 'list' ? undefined : {...spoof,op,id});
     assert.equal(res.code,403);
-    assert.deepEqual(Object.keys(res.data), ['error']);
-    assert.deepEqual(db.service, []);
-    assert.deepEqual(db.reads, []);
+    assert.deepEqual(Object.keys(res.data),['error']);
+    assert.deepEqual(db.service,[]);
+    assert.deepEqual(db.reads,[]);
   });
 }
 
-test('adding a second reporting owner cannot silently grant code management access', async t => {
+test('a second reporting owner cannot silently acquire approval rights', async t => {
   const db = mockSuite(t);
   process.env.BIL_OWNER_USER_IDS = owner + ',' + member;
   for (const user of ['owner','member']) {
-    assert.equal((await call(manage,user,issue)).code,403);
+    assert.equal((await call(manage,user,{op:'approve',id})).code,403);
   }
   assert.deepEqual(db.service,[]);
 });
 
-function assertPrivate(db, code) {
-  const requests = decodeURIComponent(JSON.stringify(db.service)).toLowerCase();
-  for (const cleartext of [email, 'different@example.invalid', code, code.replaceAll('-','')]) {
-    assert.equal(requests.includes(cleartext.toLowerCase()), false, 'unexpected raw email or code at storage boundary');
-  }
-}
-
-async function issueCode(db) {
-  const res = await call(manage,'owner',issue);
-  assert.equal(res.code,200);
-  const {code,expires_at} = res.data;
-  assert.match(code,/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
-  assert.equal(expires_at,expires);
-  assert.deepEqual(db.issued, {
-    p_owner:owner, p_email:masked, p_email_digest:emailDigest(email), p_code_digest:codeDigest(code.replaceAll('-',''))
-  });
-  assertPrivate(db,code);
-  return code;
-}
-
-test('only issuance returns the original code and the owner list omits both digests', async t => {
+test('unverified members cannot request access or provide their own confirmation', async t => {
   const db = mockSuite(t);
-  const code = await issueCode(db);
-  const list = await call(manage,'owner');
-  assert.equal(list.code,200);
-  assert.deepEqual(JSON.parse(JSON.stringify(list.data)), {invites:[{id:invite, email:masked, expires_at:expires, status:'pending'}]});
-  assertPrivate(db,code);
+  db.confirmed = false;
+  assert.equal((await call(cases,'member')).data.confirmed,false);
+  assert.equal((await call(cases,'member',{...spoof,op:'request'})).code,403);
+  assert.deepEqual(db.writes,[]);
 });
 
-test('a personal code requires a confirmed matching sign-in and cannot be reused after revocation', async t => {
+test('old codes, self-approval and direct case access cannot bypass a pending decision', async t => {
   const db = mockSuite(t);
-  const cases = (await import('../api/command-cases.js')).default;
-  const code = await issueCode(db);
-  const pending = await call(cases,'member');
-  assert.equal(pending.code,200);
-  assert.equal(pending.data.activationRequired,true);
-  assert.equal(pending.data.cases,undefined);
+  db.status = 'pending';
+  assert.equal((await call(manage,'owner',{op:'issue',email})).code,400);
+  for (const op of ['activate','approve','save','analyse']) {
+    const res = await call(cases,'member',{...spoof,op,id,code:'ABCD-EFGH-JKLM-NPQR'});
+    assert.ok([400,403].includes(res.code));
+  }
+  assert.equal((await call(cases,'member',undefined,{id})).code,403);
+  assert.deepEqual(db.writes,[]);
+  assert.ok(!db.reads.includes('/rest/v1/bil_command_cases'));
+});
+
+async function checkGate(status) {
+  const res = await call(cases,'member',undefined,{user_id:owner});
+  assert.equal(res.code,200);
+  assert.deepEqual(res.data,{activationRequired:true,status,email,name,confirmed:true});
+}
+
+test('request uses verified identity, owner approval opens the library and revocation closes it', async t => {
+  const db = mockSuite(t);
+  await checkGate('none');
   assert.deepEqual(db.reads,['/rest/v1/bil_command_members']);
-  const activate = () => call(cases,'member',{op:'activate', code, email, user_id:owner, email_confirmed_at:'2025-01-01'});
-  db.confirmed = false;
-  assert.ok([400,403].includes((await activate()).code));
-  assert.equal(db.activation,undefined);
-  db.confirmed = true;
-  db.email = 'different@example.invalid';
-  assert.ok([400,403].includes((await activate()).code));
-  assert.equal(db.activation.p_email_digest,emailDigest(db.email));
-  db.email = email;
-  const result = await activate();
-  assert.equal(result.code,200);
-  assert.equal(result.data.ok,true);
-  assert.deepEqual(db.activation,{
-    p_user:member, p_email_digest:db.issued.p_email_digest, p_code_digest:db.issued.p_code_digest
-  });
-  assert.equal((await call(manage,'owner',revoke)).data.ok,true);
-  assert.deepEqual(db.revocation,{p_owner:owner, p_id:invite});
-  assert.ok([400,403].includes((await activate()).code));
-  assert.equal(db.active,false);
-  assertPrivate(db,code);
+  assert.deepEqual(db.service,['/rest/v1/bil_command_requests']);
+  assert.equal((await call(cases,'member',{...spoof,op:'request'})).code,200);
+  assert.deepEqual(db.writes,[{p_user:member,p_email:email,p_name:name}]);
+  await checkGate('pending');
+  assert.deepEqual((await call(manage,'owner')).data,{requests:[row]});
+  for (const op of ['approve','revoke']) {
+    const res = await call(manage,'owner',{op,id,owner_id:member});
+    assert.equal(res.code,200);
+    assert.deepEqual(db.writes.at(-1),{p_owner:owner,p_id:id,p_op:op});
+    if (op === 'approve') assert.deepEqual((await call(cases,'member')).data.cases,[]);
+  }
+  await checkGate('revoked');
+});
+
+test('an owner decline leaves the case library closed', async t => {
+  const db = mockSuite(t);
+  db.status = 'pending';
+  assert.equal((await call(manage,'owner',{op:'decline',id})).code,200);
+  assert.deepEqual(db.writes,[{p_owner:owner,p_id:id,p_op:'decline'}]);
+  await checkGate('declined');
+  assert.ok(!db.reads.includes('/rest/v1/bil_command_cases'));
 });

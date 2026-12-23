@@ -1,7 +1,7 @@
-import {useEffect,useRef,useState} from 'react'
+import {useCallback,useEffect,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowLeft, FolderOpen, LogOut, Plus, ScanFace, ShieldCheck} from 'lucide-react'
-import {caseApi,NeedsActivation,type Overview} from './access'
+import {caseApi,NeedsActivation,type AccessInfo,type Overview} from './access'
 import ProfileLab,{type OpenCase} from './ProfileLab'
 import './base.css'
 import './profiles.css'
@@ -21,7 +21,7 @@ function CommandCentre({initial}:{initial:Overview}){
       if(seq===request.current){setData(info);warn('')}
     }catch(e){
       if(seq!==request.current)return
-      if(e instanceof NeedsActivation) root.render(<Activate/>)
+      if(e instanceof NeedsActivation) root.render(<MemberAccess initial={e.info}/>)
       else warn((e as Error).message)
     }
   }
@@ -63,40 +63,99 @@ function CommandCentre({initial}:{initial:Overview}){
   </>
 }
 
-function Activate(){
-  const [code,update]=useState('')
+function MemberAccess({initial}:{initial:AccessInfo}){
+  const [account,setAccount]=useState(initial)
   const [error,warn]=useState('')
-  const [working,wait]=useState(false)
-  async function activate(){
-    if(working||!code.trim())return
-    wait(true)
-    warn('')
-    try{
-      const result=await caseApi(undefined,{op:'activate',code:code.trim()})
-      if(!result.ok)throw Error('Could not activate your account. Check your code and try again.')
-      update('')
+  const [notice,setNotice]=useState('')
+  const [working,setWorking]=useState(false)
+  const busy=useRef(false)
+  const active=useRef(true)
+  const pending=account.status==='pending'
+  const verified=account.confirmed&&!!account.email
+  const canRequest=verified&&!pending
+  const check=useCallback(async(action:'request'|'check'|'poll')=>{
+    if(!active.current || busy.current || (action==='poll' && document.hidden))return
+    if(action==='request'&&!canRequest)return
+    busy.current=true
+    if(action!=='poll'){
+      setWorking(true)
+      warn('')
+      setNotice('')
+    }
+    try {
+      // Only an explicit click sends a request. Polling and focus only read status.
+      if(action==='request'){
+        const result=await caseApi(undefined,{op:'request'})
+        if(result.ok!==true)throw Error('Could not send your request. Please try again.')
+        if(!active.current)return
+        setAccount(a=>({...a,status:'pending'}))
+      }
       const overview=await caseApi()
-      root.render(<CommandCentre initial={overview}/>)
-    }catch(e){warn((e as Error).message);wait(false)}
-  }
+      if(active.current)root.render(<CommandCentre initial={overview}/>)
+    }catch(e){
+      if(!active.current)return
+      if(e instanceof NeedsActivation){
+        setAccount(e.info)
+        warn('')
+        if(e.info.status!=='pending')setNotice('')
+        if(action==='check'){
+          setNotice(e.info.status==='pending'?'Checked just now. Tim has your request.':!e.info.confirmed?'Email confirmation is still needed.':'Access status updated.')
+        }else if(action==='request' && e.info.status==='pending'){
+          setNotice('Request sent to Tim.')
+        }
+      }else warn((e as Error).message)
+    }finally{
+      busy.current=false
+      if(active.current)setWorking(false)
+    }
+  },[canRequest])
+  useEffect(()=>{
+    active.current=true
+    return ()=>{active.current=false}
+  },[])
+  useEffect(()=>{
+    if(!pending)return
+    const refresh=()=>void check('poll')
+    const timer=window.setInterval(refresh,30000)
+    document.addEventListener('visibilitychange',refresh)
+    window.addEventListener('focus',refresh)
+    return ()=>{
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange',refresh)
+      window.removeEventListener('focus',refresh)
+    }
+  },[pending,check])
   return <main className="activate">
     <nav className="between">
       <a href="/" className="text-btn"><ArrowLeft/>Back to the Suite</a>
-      <button className="text-btn" onClick={()=>window.BILAuth.signOut().catch(()=>warn('Could not sign out. Check your connection and try again.'))}><LogOut/>Sign out</button>
+      <button className="text-btn" disabled={working} onClick={()=>window.BILAuth.signOut().catch(()=>warn('Could not sign out. Check your connection and try again.'))}><LogOut/>Sign out</button>
     </nav>
     <section className="panel">
       <div className="activation-title"><span className="mark" aria-hidden="true"><i/><i/><i/></span>BIL Professional Suite</div>
-      <h1>Activate your Profiling Command Centre</h1>
-      <p>Ask Tim for your personal code in the AI Behavioural Profiling Lab. Use the email you gave Tim for this Suite account. Enter the code once and keep it private.</p>
-      <form onSubmit={event=>{event.preventDefault();void activate()}}>
-        <label className="field"><span>Personal access code (hyphens optional)</span>
-          <input type="text" value={code} onChange={e=>update(e.target.value)} required disabled={working}
-            autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={96} placeholder="XXXX-XXXX-XXXX-XXXX"/>
-        </label>
-        {error&&<p role="alert" className="alert">{error}</p>}
-        <button className="primary" disabled={working||!code.trim()}><ShieldCheck/>{working?'Activating…':'Activate access'}</button>
-      </form>
-      <a className="secondary" href="https://www.skool.com/ai-profiling/classroom" target="_blank" rel="noopener noreferrer">Open Skool classroom</a>
+      <h1>Profiling Command Centre</h1>
+      <div className="identity">
+        <small>Signed in{account.name?' as '+account.name:''}</small>
+        <strong>{account.email||'Email address unavailable'}</strong>
+      </div>
+      <div className="access-info" aria-live="polite">
+        {pending?<>
+          <h2>Awaiting approval</h2>
+          <p>Tim will check your AI Behavioural Profiling Lab membership. This page checks every 30 seconds while open and visible. Once approved, you’ll go straight in.</p>
+        </>:!verified?<>
+          <h2>Confirm your email</h2>
+          <p>Follow the email confirmation link for your Suite account, then return here to check access.</p>
+        </>:<>
+          {account.status!=='none'&&<p className="notice">{account.status==='declined'?'Tim declined your previous request.':'Your access has been removed.'} You can request access again or message Tim privately in Skool.</p>}
+          <p>Select <strong>Request access</strong> to send Tim your verified Suite email and profile name so he can check your AI Behavioural Profiling Lab membership.</p>
+        </>}
+      </div>
+      {error?<p role="alert" className="alert">{error}</p>:notice&&<p className="access-notice" role="status">{notice}</p>}
+      <div className="access-actions">
+        <button className="primary" disabled={working} onClick={()=>void check(canRequest?'request':'check')}>
+          <ShieldCheck/>{canRequest?(working?'Sending…':'Request access'):(working?'Checking…':'Check access')}
+        </button>
+        <a className="secondary" href="https://www.skool.com/ai-profiling/classroom/c1422877?md=4d20cb5badb146e1ba46bacb15a3cbeb" target="_blank" rel="noopener noreferrer">Open the Skool lesson</a>
+      </div>
     </section>
   </main>
 }
@@ -110,7 +169,7 @@ async function start(){
     const initial=await caseApi()
     root.render(<CommandCentre initial={initial}/>)
   }catch(error){
-    if(error instanceof NeedsActivation){root.render(<Activate/>);return}
+    if(error instanceof NeedsActivation){root.render(<MemberAccess initial={error.info}/>);return}
     const reason=error instanceof Error&&window.BILAuth?error.message:'The Suite sign-in service is unavailable.'
     root.render(<main className="empty">
       <h1>Profiling Command Centre</h1><p role="alert">{reason}</p>

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a0d13">
   <meta name="robots" content="noindex,nofollow,noarchive">
-  <title>Member access codes · BIL Professional Suite</title>
+  <title>Member approvals · BIL Professional Suite</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/command-access.css">
+  <link rel="stylesheet" href="/css/command-access.css?v=2">
 </head>
 <body>
   <main id="gate">
@@ -22,69 +22,47 @@
       </nav>
       <header>
         <p class="overline">Behavioural Intelligence Lab · Owner access</p>
-        <h1>Member access codes</h1>
-        <p>Give one person access to the Profiling Command Centre. This leaves their other Suite permissions unchanged.</p>
+        <h1>Member approvals</h1>
+        <p>Check each person against your Skool member list before approving. Names are self-reported. Confirm their verified Suite email privately if you’re unsure.</p>
+        <div class="links">
+          <a href="https://www.skool.com/ai-profiling/-/members" target="_blank" rel="noopener noreferrer">Check Skool members ↗</a>
+          <button id="copy">Copy member link</button>
+        </div>
+        <p id="copied" role="status"></p>
       </header>
-      <section aria-labelledby="issueTitle">
-        <h2 id="issueTitle">Issue a personal code</h2>
-        <p>Check the person’s Skool membership first. Ask for the exact email they use to sign in to the Suite.</p>
-        <form id="issue" autocomplete="off">
-          <label>Member’s Suite email
-            <input id="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="254" placeholder="member@example.com" aria-describedby="terms" required>
-          </label>
-          <button class="primary" type="submit" id="generate">Generate code</button>
-        </form>
-        <p id="terms">Each code works once and expires after seven days. Generating another code replaces any unused code for that email. Send the code privately yourself. Nothing is sent automatically.</p>
-        <p id="feedback" role="status"></p>
-      </section>
       <section aria-labelledby="listTitle">
-        <div class="pair"><h2 id="listTitle">Members and invitations</h2><button id="reload">Refresh</button></div>
-        <p>Once activated, access stays on until you revoke it. Check this list when someone leaves Skool.</p>
+        <div class="pair"><h2 id="listTitle">Command Centre requests</h2><button id="reload">Refresh</button></div>
+        <p>Approval opens the Profiling Command Centre when the member refreshes. Revoke their access here if they leave Skool. Membership changes do not sync automatically.</p>
         <div class="filters">
           <label>Search
-            <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Visible email or reference">
+            <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Name or Suite email">
           </label>
           <label>Status
             <select id="filter">
               <option value="">All statuses</option>
-              <option value="active">Active</option>
               <option value="pending">Pending</option>
-              <option value="expired">Expired</option>
+              <option value="active">Active</option>
+              <option value="declined">Declined</option>
               <option value="revoked">Revoked</option>
             </select>
           </label>
         </div>
+        <p id="feedback" role="status"></p>
         <p role="status" id="count"></p>
-        <ul id="people" aria-label="Personal codes"></ul>
+        <ul id="people" aria-label="Member requests"></ul>
       </section>
     </main>
-    <dialog id="result" aria-labelledby="newTitle" aria-describedby="instructions">
-      <p class="overline">Ready to share privately</p>
-      <h2 id="newTitle">Your member’s code</h2>
-      <p id="instructions">Copy this now. After you close this window, you can only issue a replacement. Never post a code in the classroom or community.</p>
-      <p id="recipient"></p>
-      <label>Personal code
-        <input type="text" readonly autocomplete="off" id="code" spellcheck="false">
-      </label>
-      <button id="copyCode">Copy code</button>
-      <label>Private message
-        <textarea id="message" rows="8" readonly autocomplete="off" spellcheck="false"></textarea>
-      </label>
-      <button id="copyMessage" class="primary">Copy private message</button>
-      <p role="status" id="copied"></p>
-      <button id="dismiss">Close and clear code</button>
-    </dialog>
-    <dialog id="confirm" aria-labelledby="revokeTitle" aria-describedby="warning">
-      <h2 id="revokeTitle">Revoke access?</h2>
+    <dialog id="confirm" aria-labelledby="decisionTitle" aria-describedby="warning">
+      <h2 id="decisionTitle">Confirm decision</h2>
       <p id="warning"></p>
       <div class="pair">
         <button id="cancel" autofocus>Cancel</button>
-        <button id="revoke" class="danger">Revoke access</button>
+        <button id="decide" class="danger">Confirm</button>
       </div>
-      <p id="revokeError" role="alert"></p>
+      <p id="decisionError" role="alert"></p>
     </dialog>
   </template>
   <script src="/js/bil-auth.js?v=44"></script>
-  <script type="module" src="/js/command-access.js"></script>
+  <script type="module" src="/js/command-access.js?v=2"></script>
 </body>
 </html>

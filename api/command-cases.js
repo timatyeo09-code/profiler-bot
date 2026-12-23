@@ -1,6 +1,6 @@
 import { authenticate,TIERS } from './_auth.js';
 import { recordUsage, serviceRequest } from './_usage.js';
-import { requestAllowed,normalEmail,emailDigest,codeDigest,uuid,rpc,soleOwner } from './_command.js';
+import { requestAllowed,normalEmail,uuid,rpc,soleOwner } from './_command.js';
 import { review,focusNames } from './_command-review.js';
 
 const limit=10;
@@ -55,18 +55,23 @@ export default async function handler(req,res){
         headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({user_id:uid})});
       member=await readMember();
     }
-    if(req.method==='POST'&&req.body.op==='activate'){
-      if(member?.active)return fail(409,'Already activated. Refresh to open the Command Centre.');
-      const email=normalEmail(access.user.email);
-      if(!email||!access.user.email_confirmed_at)return fail(403,'Confirm your Suite email before activating.');
-      const code=typeof req.body.code==='string'?req.body.code.toUpperCase().replace(/[\s-]/g,''):'';
-      if(!/^[A-HJ-NP-Z2-9]{16}$/.test(code)||!await rpc('activate',{p_user:uid,p_email_digest:emailDigest(email),p_code_digest:codeDigest(code)}))
-        return fail(403,'Check your Suite email and personal code. If it has expired, been used or been revoked, ask Tim for help.');
+    const email=normalEmail(access.user.email);
+    const name=String(access.profile?.full_name||'').trim().slice(0,120);
+    const confirmed=Boolean(email&&access.user.email_confirmed_at);
+    if(req.method==='POST'&&req.body.op==='request'){
+      if(member?.active)return ok({ok:true});
+      if(!confirmed)return fail(403,'Confirm your Suite email before requesting access.');
+      // Identity always comes from the authenticated Suite session.
+      if(!await rpc('request',{p_user:uid,p_email:email,p_name:name}))return fail(409,'Check the current request status and try again.');
       return ok({ok:true});
     }
     if(!member?.active){
-      if(req.method==='GET'&&req.query?.id===undefined)return ok({activationRequired:true});
-      return fail(403,'Activate your account with your personal code first.');
+      if(req.method==='GET'&&req.query?.id===undefined){
+        const rows=await serviceRequest('bil_command_requests?'+where+'&select=status');
+        const status=rows[0]?.status || 'none';
+        return ok({activationRequired:true,status,email,name,confirmed});
+      }
+      return fail(403,'Request access and wait for approval to open this workspace.');
     }
     const configured=Boolean(process.env.ANTHROPIC_API_KEY);
     const canAnalyse=configured&&TIERS[access.tier]?.engine===true;
