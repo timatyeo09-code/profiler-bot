@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071321">
+  <meta name="description" content="Practise comparing two statements, checking the context and choosing a neutral follow-up in the BIL Professional Suite.">
+  <title>Conversation Review · BIL Professional Suite</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/conversation-review.css">
+  <link rel="stylesheet" href="/interview.css">
+  <link rel="stylesheet" href="/css/conversation-page.css">
+  <script defer src="/js/bil-auth.js?v=46"></script>
+  <script type="module" src="/js/conversation-page.js"></script>
+</head>
+<body>
+  <a class="skip" href="#conversation-review">Skip to the review</a>
+  <div class="page">
+    <header class="mast">
+      <a class="brand" href="/" aria-label="Back to BIL Professional Suite"><span class="mark">BIL</span><span>PROFESSIONAL SUITE<small>Observe. Check. Ask.</small></span></a>
+      <nav aria-label="Practice navigation">
+        <a href="/">Suite home</a>
+        <a href="/observation.html" target="_blank" rel="noopener">Observation Lab ↗</a>
+        <a href="/login.html?next=%2Fconversation-review.html" id="signIn">Sign in</a>
+        <button type="button" id="signOut" hidden>Sign out</button>
+      </nav>
+    </header>
+    <main>
+      <div class="lead">
+        <div>
+          <p class="tag">BIL · LANGUAGE PRACTICE</p>
+          <h1>Conversation <span>Review</span></h1>
+          <p>Compare two statements. Check what changed. Decide what to ask next.</p>
+        </div>
+        <div class="privacy">
+          <strong id="session">Local practice</strong>
+          <p>Use fictional material only. This page sends no notes to AI and uses no camera or microphone.</p>
+          <p id="accountStatus" role="status"></p>
+        </div>
+      </div>
+      <noscript>Enable JavaScript to compare statements and use the practice library.</noscript>
+      <div class="workspace">
+        <div class="sources">
+          <section class="reader" aria-labelledby="sourceTitle">
+            <p class="tag">PRACTICE SCRIPT</p>
+            <h2 id="sourceTitle">The Friday deadline</h2>
+            <p id="exercise">A colleague talks about a deadline. What, if anything, changes in the commitment?</p>
+            <div class="cue" id="cue" tabindex="-1">
+              <div class="counter"><span id="position"></span><span id="clock"></span></div>
+              <blockquote id="line"></blockquote>
+              <div class="reader-actions">
+                <button type="button" id="back" aria-label="Previous excerpt" disabled>←</button>
+                <button type="button" id="asA" disabled>Use as A</button>
+                <button type="button" id="asB" disabled>Use as B</button>
+                <button type="button" id="forward" aria-label="Next excerpt" disabled>→</button>
+              </div>
+            </div>
+            <p class="quiet">Times are estimated positions in the script. Use the arrows to move between excerpts.</p>
+            <button type="button" id="quick" class="accent" disabled>Compare the first two statements</button>
+            <p id="guide" role="status">Add an alternative explanation and a neutral question under “Add your review”. Save the comparison, then export it to keep a copy.</p>
+            <details id="custom">
+              <summary>Use my own practice script</summary>
+              <label for="script">Paste fictional dialogue or notes</label>
+              <textarea id="script" rows="6" autocomplete="off" spellcheck="false" aria-describedby="limits" placeholder="Put each statement on a new line."></textarea>
+              <p class="quiet" id="limits">2–40 lines, up to 400 words in total. A long line can become several excerpts. Leave out client details.</p>
+              <button type="button" class="accent" id="apply" disabled>Load practice script</button>
+              <p id="issues" role="alert"></p>
+            </details>
+            <button type="button" class="reset" id="reset" disabled>Start again with the Friday example</button>
+          </section>
+          <div class="more">
+            <h2>Reviewing a video?</h2>
+            <p>For timed practice, open the Lab and choose a recorded clip or live self-practice. Get everyone’s consent before using any real footage.</p>
+            <a href="/observation.html#lab" target="_blank" rel="noopener">Open Observation Lab ↗</a>
+          </div>
+        </div>
+        <section id="conversation-review" aria-label="Statement comparison workspace" tabindex="-1">
+          <p id="initial" role="status">Opening Conversation Review…</p>
+        </section>
+      </div>
+    </main>
+    <footer>Save conversation review keeps a comparison in this session. To keep it longer, export a copy or open the session library and save it there. Guest library entries clear when you sign in or close the tab. Signed-in entries stay in this browser for your account. Use a private device.</footer>
+  </div>
+</body>
+</html>

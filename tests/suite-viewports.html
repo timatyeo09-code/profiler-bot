@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>BIL display checks</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<style>
+html{background:#f5f5f7;color:#182433;font:500 16px system-ui}
+body{margin:0}
+nav,main{padding:12px 16px;display:flex;gap:18px;flex-wrap:wrap;align-items:start}
+nav{background:white}
+a{color:#143e81}
+section{min-width:0}
+p{margin:6px 0}
+iframe{display:block;background:white;border:0;box-shadow:0 0 0 1px #627595}
+</style>
+</head>
+<body>
+<nav><a href="#narrow">320 × 568</a><a href="#phone">390 × 844</a><a href="#tablet">768 × 1024</a><a href="#desktop">1280 × 800</a></nav>
+<main>
+<section id="narrow"><p>Small phone · practitioner</p><iframe src="/index.html?audience=practitioner" title="Small phone" width="320" height="568"></iframe></section>
+<section id="phone"><p>Phone · member</p><iframe src="/index.html?audience=member" title="Phone" width="390" height="844"></iframe></section>
+<section id="tablet"><p>Tablet · organisation</p><iframe src="/index.html?audience=organisation" title="Tablet" width="768" height="1024"></iframe></section>
+<section id="desktop"><p>Desktop · scripts disabled</p><iframe src="/index.html" sandbox="allow-same-origin" title="Desktop" width="1280" height="800"></iframe></section>
+</main>
+</body>
+</html>

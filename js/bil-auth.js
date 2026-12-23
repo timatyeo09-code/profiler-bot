@@ -3,7 +3,7 @@
   // Public browsing never grants access to account data or the AI APIs.
   const publicPaths = new Set([
     '/', '/index.html', '/active-support.html', '/cases.html', '/dashboard.html',
-    '/profiler.html', '/video.html', '/observation.html', '/next-session.html', '/government-demo.html', '/governance.html', '/guided-demo.html',
+    '/profiler.html', '/video.html', '/observation.html', '/conversation-review.html', '/next-session.html', '/government-demo.html', '/governance.html', '/guided-demo.html',
     '/product-brief.html', '/cloud.html', '/admin.html', '/marac-assurance.html'
   ]);
   const publicPage = publicPaths.has(location.pathname);
