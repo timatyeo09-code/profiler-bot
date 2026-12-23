@@ -140,13 +140,17 @@ function MemberAccess({initial}:{initial:AccessInfo}){
       <div className="access-info" aria-live="polite">
         {pending?<>
           <h2>Awaiting approval</h2>
-          <p>Tim will check your AI Behavioural Profiling Lab membership. This page checks every 30 seconds while open and visible. Once approved, you’ll go straight in.</p>
+          <p>Tim has your request and will check your Skool membership and payment if needed. You only need to ask once.</p>
+          <p>This page checks every 30 seconds while visible and opens the Command Centre once approved.</p>
         </>:!verified?<>
           <h2>Confirm your email</h2>
-          <p>Follow the email confirmation link for your Suite account, then return here to check access.</p>
+          <p>Use the email you use for the AI Behavioural Profiling Lab on Skool. Open your Suite confirmation link, then return here and check access.</p>
         </>:<>
-          {account.status!=='none'&&<p className="notice">{account.status==='declined'?'Tim declined your previous request.':'Your access has been removed.'} You can request access again or message Tim privately in Skool.</p>}
-          <p>Select <strong>Request access</strong> to send Tim your verified Suite email and profile name so he can check your AI Behavioural Profiling Lab membership.</p>
+          {account.status!=='none'&&<p className="notice">{account.status==='declined'?'Tim declined your previous request.':'Your access has been removed.'} If your membership has changed, you can request access again or message Tim privately in Skool.</p>}
+          <h2>Check your Skool email</h2>
+          <p>If you were an active AI Behavioural Profiling Lab member when automatic access began, we match your verified Suite email to your Skool email. If they differ, sign out and use your Skool email.</p>
+          <p>New members need a paid Skool membership. New free sign-ups don’t qualify.</p>
+          <p>If you’re eligible and the match failed, select <strong>Request access</strong> once. Tim will receive your verified Suite email and profile name to check your membership and payment if needed.</p>
         </>}
       </div>
       {error?<p role="alert" className="alert">{error}</p>:notice&&<p className="access-notice" role="status">{notice}</p>}

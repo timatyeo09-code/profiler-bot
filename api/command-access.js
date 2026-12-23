@@ -15,8 +15,8 @@ export default async function handler(req,res) {
         const pending=await serviceRequest('bil_command_requests?select=id&status=eq.pending');
         return res.status(200).json({pending:pending.length});
       }
-      const rows=await serviceRequest('bil_command_requests?select=id,email,name,status,created_at,decided_at&order=created_at.desc');
-      const requests=rows.map(({id,email,name,status,created_at,decided_at})=>({id,email,name,status,created_at,decided_at}));
+      const rows=await serviceRequest('bil_command_requests?select=id,email,name,status,source,created_at,decided_at&order=created_at.desc');
+      const requests=rows.map(({id,email,name,status,source,created_at,decided_at})=>({id,email,name,status,source,created_at,decided_at}));
       requests.sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending'));
       return res.status(200).json({requests});
     }

@@ -88,7 +88,7 @@ function ask(row,op) {
   byId('decisionTitle').textContent = title + '?';
   byId('decide').textContent = title;
   byId('warning').textContent = row.email + ' · ' + (op === 'revoke'
-    ? 'This member will lose Command Centre access. Their other Suite permissions stay in place.'
+    ? 'This member will lose Command Centre access and cannot regain it automatically. Their other Suite permissions stay in place.'
     : 'This person will not receive Command Centre access.');
   status('decisionError','');
   byId('confirm').showModal();
@@ -129,7 +129,9 @@ function render() {
     info.append(name,email,details);
     const tag = document.createElement('span');
     tag.className = row.status;
-    tag.textContent = statusNames[row.status];
+    const source = row.source === 'existing' ? 'Automatic · Existing member'
+      : row.source === 'paid' ? 'Automatic · Paid member' : 'Manual approval';
+    tag.textContent = row.status === 'active' ? 'Active · ' + source : statusNames[row.status];
     item.append(info,tag);
     if (row.status === 'pending' || row.status === 'active') {
       const buttons = document.createElement('div');
@@ -185,7 +187,7 @@ async function decide(row,op) {
 async function copy() {
   try {
     await navigator.clipboard.writeText(memberLink);
-    status('copied','Member link copied. Each person still needs your approval.');
+    status('copied','Member link copied. Unmatched requests will appear here for review.');
   } catch {
     status('copied','Copy this member link manually — ' + memberLink);
   }

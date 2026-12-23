@@ -58,6 +58,10 @@ export default async function handler(req,res){
     const email=normalEmail(access.user.email);
     const name=String(access.profile?.full_name||'').trim().slice(0,120);
     const confirmed=Boolean(email&&access.user.email_confirmed_at);
+    // Only the verified auth identity can claim one place from the private Skool roster.
+    if(!member && confirmed && !soleOwner(uid) && req.method==='GET' && req.query?.id===undefined){
+      if(await rpc('match',{p_user:uid,p_email:email,p_name:name}))member=await readMember();
+    }
     if(req.method==='POST'&&req.body.op==='request'){
       if(member?.active)return ok({ok:true});
       if(!confirmed)return fail(403,'Confirm your Suite email before requesting access.');

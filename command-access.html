@@ -23,7 +23,8 @@
       <header>
         <p class="overline">Behavioural Intelligence Lab · Owner access</p>
         <h1>Member approvals</h1>
-        <p>Check each person against your Skool member list before approving. Names are self-reported. Confirm their verified Suite email privately if you’re unsure.</p>
+        <p>The nine Skool members on your list on 23 December 2026 get automatic access when they first sign in with a verified Suite email matching their Skool email.</p>
+        <p><strong>New members must have paid.</strong> Before approving a pending request, check both Skool Payments and current membership. Members enter their own display names, so confirm the verified email privately if needed.</p>
         <div class="links">
           <a href="https://www.skool.com/ai-profiling/-/members" target="_blank" rel="noopener noreferrer">Check Skool members ↗</a>
           <button id="copy">Copy member link</button>
@@ -32,7 +33,7 @@
       </header>
       <section aria-labelledby="listTitle">
         <div class="pair"><h2 id="listTitle">Command Centre requests</h2><button id="reload">Refresh</button></div>
-        <p>Approval opens the Profiling Command Centre when the member refreshes. Revoke their access here if they leave Skool. Membership changes do not sync automatically.</p>
+        <p>After approval, the member can refresh to open the Command Centre. Skool membership changes and end dates do not sync. Revoke access here when membership ends to prevent automatic re-entry.</p>
         <div class="filters">
           <label>Search
             <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Name or Suite email">
@@ -63,6 +64,6 @@
     </dialog>
   </template>
   <script src="/js/bil-auth.js?v=44"></script>
-  <script type="module" src="/js/command-access.js?v=2"></script>
+  <script type="module" src="/js/command-access.js?v=3"></script>
 </body>
 </html>
