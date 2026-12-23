@@ -11,6 +11,10 @@
     }
   ],
   "functions": {
+    "api/command-cases.js": {
+      "maxDuration": 60,
+      "regions": ["lhr1"]
+    },
     "api/next-question.js": {
       "maxDuration": 60,
       "regions": [
