@@ -62,7 +62,19 @@ textarea { resize:vertical }
 .related { margin-top:28px; padding-top:19px; border-top:1px solid #c4d6d7; gap:10px 22px }
 .related h2 { font-size:15px; letter-spacing:-.02em }
 .related a { font-size:14px; font-weight:570; padding-block:4px }
+.jump { display:none }
+#workedExample,#inputTitle { scroll-margin-top:18px }
+#workedExample { padding-bottom:18px; margin-bottom:18px; border-bottom:1px solid var(--line); line-height:1.62; font-size:15px }
+.sample-label { color:var(--teal); font-weight:690; font-size:13px; letter-spacing:.015em }
+#workedExample h3 { font-size:17px; line-height:1.35; letter-spacing:-.02em; margin:18px 0 5px }
+.question { background:linear-gradient(120deg,#0c2638,#103b44); color:#fbffff; padding:20px; margin:20px 0 14px; border-radius:12px }
+#workedExample .question h3 { margin-top:0; color:var(--mint); font-size:14px }
+.question p { font-size:14px; color:#d0e1e6 }
+blockquote { margin:8px 0; font-size:clamp(19px,2vw,23px); font-weight:620; line-height:1.35; letter-spacing:-.025em }
+#earlierReport { border-left:3px solid #b77912; padding-left:10px; margin-block:12px }
 @media(max-width:860px) {
+  .jump { display:inline-flex; min-height:42px; align-items:center; font-size:14px }
+  #sampleLink { margin:-8px 0 12px }
   .grid { grid-template-columns:minmax(0,1fr); gap:16px }
   .intro .wrap { padding-block:22px 25px }
   .workspace { padding-block:16px 28px }
@@ -86,6 +98,23 @@ textarea { resize:vertical }
   .card { padding-inline:12px }
   .section-head h2 { font-size:19px }
   select { font-size:15px }
+}
+@media(max-width:350px) {
+  select { font-size:14px; letter-spacing:-.015em; padding-inline:5px }
+}
+@media screen and (prefers-color-scheme:dark) {
+  :root { color-scheme:dark; --paper:#0c2638; --ink:#fbffff; --sub:#b6cdd2; --teal:#86e3cf; --line:#355964 }
+  .card { background:#11313f }
+  .access { color:#dcfff6; background:#133c42; border-color:#38746b }
+  textarea,select,input:not([type=checkbox]) { background:#0a2030; border-color:#56818c }
+  ::placeholder { color:#9cb5bd }
+  .btn.secondary { background:transparent; border-color:#72949c }
+  .btn.example,.btn.secondary:hover:not(:disabled),.btn.example:hover { background:#153d43; border-color:#66b5a6 }
+  .status.err:not(:empty) { color:#ffafb6 }
+  #preview li { color:#b6cdd2; border-color:var(--line) }
+  #preview li::before { color:#9fbfc7 }
+  .related { border-color:var(--line) }
+  :focus-visible,.btn.primary:focus-visible { outline-color:var(--mint) }
 }
 @media print {
   :root,body,.card { background:white; color:#111 }
