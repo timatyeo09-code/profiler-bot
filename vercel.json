@@ -167,6 +167,6 @@
       ]
     }
   ],
-  "buildCommand": "node tools/movement-assets.mjs",
+  "buildCommand": "node movement-assets.mjs",
   "outputDirectory": "."
 }

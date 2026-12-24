@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test tests/movement.mjs
-      - run: node tools/movement-assets.mjs
+      - run: node movement-assets.mjs
       - run: |
           python -m venv /tmp/lab-browser
           /tmp/lab-browser/bin/pip install playwright==1.51.0
