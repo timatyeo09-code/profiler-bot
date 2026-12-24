@@ -1,6 +1,7 @@
 const access=await window.BILAuth.init();
 if(access.mode!=="authenticated"||(!access.is_owner&&!["professional","pilot","enterprise","admin"].includes(access.tier))){
- document.body.textContent="Movement Intelligence Lab requires an active Suite membership. Return to the Suite to check your access.";
+ document.body.textContent="Movement Intelligence Lab requires an active Suite membership. ";
+ const back=document.createElement("a");back.href="/";back.textContent="Return to the Suite";document.body.append(back);
  document.body.inert=false;throw Error("Membership required");
 }
 document.querySelector("main").inert=false;
@@ -511,7 +512,7 @@ async function start(){
   }
   $("gateErr").textContent = "";
   meta = { ref:$("sRef").value.trim(), operator:$("sOp").value.trim(), consentConfirmed:true, startedAt:new Date().toISOString(), tool:"BIL Movement Intelligence Lab",mode:$("mode").selectedOptions[0].textContent,seconds };
-  viewing = null; simT = 0; frameN = 0; lite = false; slowSecs = 0; lastPose = null;
+  $('reopen').hidden=true;viewing = null; simT = 0; frameN = 0; lite = false; slowSecs = 0; lastPose = null;
   E.reset(SELFTEST || recorded ? 0 : performance.now());
   $("log").replaceChildren(el("li",{}, el("time",{textContent:"--:--"}), el("span",{textContent:"Nothing logged yet."})));
   $("baseBtn").textContent = "Set baseline ("+seconds+"s)"; delete $("baseBtn").dataset.busy;
@@ -617,7 +618,7 @@ $("fileIn").onchange = async ev => {
   const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
   try {
     const env = JSON.parse(await f.text());
-    if (env.format !== "bil-session-enc") throw new Error("Not a Movement Read session file.");
+    if (env.format !== "bil-session-enc" || env.iter!==600000) throw new Error("Not a Movement Read session file.");
     const pass = await askPass("Enter passphrase", "The passphrase used when this session was saved.", 1); if (!pass) return;
     let s; try { s = await decryptSession(env, pass); } catch { throw new Error("Wrong passphrase, or the file has been altered."); }
     $("gateErr").textContent = "";
@@ -636,7 +637,7 @@ $("baseBtn").onclick = () => { if (!running || E.cap) return; E.startBaseline(se
 $("flip").onclick = async () => {
   facing = facing === "user" ? "environment" : "user";
   try { await openCamera(); } catch { facing = "user"; try { await openCamera(); } catch {} }
-  if(!running){release();return} E.base=null; E.cap=null; E.state="none"; E.startBaseline(seconds); E.trail = []; E.log("Camera flipped", facing === "user" ? "front" : "rear");
+  if(!running){release();return} if(!stream?.active){E.log("Camera unavailable");stop();return} E.base=null; E.cap=null; E.state="none"; E.startBaseline(seconds); E.trail = []; E.log("Camera flipped", facing === "user" ? "front" : "rear");
 };
 for (const b of document.querySelectorAll(".markers button")) b.onclick = () => running && E.marker(b.dataset.m);
 $("mTxt").onkeydown = e => { if (e.key === "Enter" && running && e.target.value.trim()){ E.marker(e.target.value.trim()); e.target.value = ""; } };
@@ -666,6 +667,7 @@ video.onerror=()=>{if(recorded&&running){E.log('Video interrupted');stop()}};
 addEventListener('pagehide',()=>{running=false;release()});
 
 function review(s){
+  $('reopen').hidden=false;
   const area=$('review');
   area.replaceChildren();
   const line=e=>mmss(e.t)+' · '+e.type+(e.detail?' — '+e.detail:'');
@@ -717,5 +719,27 @@ function review(s){
     btn('Open in Behaviour Engine',()=>send('/profiler.html')),btn('Open in Conversation Review',()=>send('/observation.html')),
     el('details',{},el('summary',{textContent:'Preview draft report'}),draft),
     btn('Download draft · plain text',()=>download(fileStem(s)+'.txt',draft.textContent,'text/plain')));
+  const comparison=el('div');
+  const selectFile=el('input',{type:'file',accept:'.bilsession,application/json'});
+  selectFile.onchange=async()=>{
+    const file=selectFile.files[0];selectFile.value='';
+    if(!file)return;
+    comparison.replaceChildren();
+    try{
+      if(file.size>24000000)throw Error();
+      const env=JSON.parse(await file.text());
+      if(env.format!=='bil-session-enc'||env.iter!==600000)throw Error();
+      const pass=await askPass('Compare saved exercise','Enter the other session’s passphrase.',1);
+      if(!pass)return;
+      const other=await decryptSession(env,pass);
+      const table=el('table');
+      function add(tag,...values){table.append(el('tr',{},...values.map(v=>el(tag,{textContent:v??'—'}))))}
+      add('th','Session mean','This exercise','Saved exercise');
+      for(const c of s.summary.channels)add('td',c.name+' ('+c.unit+')',c.mean,other.summary.channels.find(x=>x.id===c.id)?.mean);
+      comparison.append(el('p',{textContent:'Saved exercise · '+other.meta.startedAt+' · '+mmss(other.summary.durationMs)+'. Compare similar tasks and framing. A different mean does not indicate improvement.'}),table);
+    }catch{comparison.textContent='Check the session file and passphrase.'}
+  };
+  area.append(label('Compare with an encrypted session',selectFile),comparison);
   render();
 }
+$('reopen').onclick=()=>{if(viewing)$('sumDlg').showModal()};

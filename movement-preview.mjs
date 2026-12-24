@@ -48,6 +48,15 @@ try{
     }else await tab.waitForSelector('text=Confirmed movement notes');
     await tab.close();
   }
+  if(width===1350){
+   await a.click('#encBtn');
+   await a.fill('#passIn','synthetic-test-123');
+   const [download]=await Promise.all([a.waitForEvent('download'),a.click('#passOk')]);
+   await a.locator('#review input[type=file]').setInputFiles(await download.path());
+   await a.fill('#passIn','synthetic-test-123');await a.click('#passOk');
+   await a.waitForSelector('text=Saved exercise ·');
+   console.log('Encrypted comparison passed');
+  }
   await a.click('#sumClose');console.log('Passed practice and both transfers',width);
  }
  await a.selectOption('#mode','live');await a.check('#sConsent');await a.click('#startBtn');
