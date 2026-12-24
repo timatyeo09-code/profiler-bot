@@ -46,7 +46,7 @@
 </svg>
 
 <div class="portal" id="portal">
-  <aside class="training" role="note"><span><strong>Training workspace.</strong> Use sample records only. This is not an operational safeguarding record system.</span></aside>
+  <aside class="training" role="note"><span><strong>Training workspace.</strong> Use fictional examples only. This is not an operational safeguarding record system.</span></aside>
   <header class="topbar"><div class="bar-inner">
     <a class="logo" href="/" aria-label="BIL Professional Suite home">BIL</a>
     <div class="brand"><b id="pageTitle">BIL Professional Suite</b><span id="pageSub">Behavioural Intelligence Lab</span></div>
@@ -211,7 +211,7 @@ const META = {
   cases:   ['Case Workspace', 'Cases · Chronology · Local records'],
   video:['Video analysis', 'BIL Behaviour Engine · Review'],
   training:['Video training', 'BIL Behaviour Engine · Practice'],
-  profiler:['BIL Behaviour Engine', 'BTE · DRS · Five Cs · Human Needs']
+  profiler:['BIL Behaviour Engine', 'Behavioural Intelligence Lab']
 };
 
 /* External pages. Each one runs in its own frame so its JavaScript cannot break the portal shell. */
@@ -279,6 +279,15 @@ function toolFromHash(){
 const scrollers = () => [document.scrollingElement, document.body].filter(Boolean);
 
 function setHeader(id){
+  portal.classList.toggle('in-profiler', id === 'profiler');
+  document.querySelector('.logo').inert = id === 'profiler';
+  if (id === 'profiler') {
+    pageTitle.setAttribute('role', 'heading');
+    pageTitle.setAttribute('aria-level', '1');
+  } else {
+    pageTitle.removeAttribute('role');
+    pageTitle.removeAttribute('aria-level');
+  }
   pageTitle.textContent = id ? META[id][0] : HOME_TITLE;
   if (id) pageSub.textContent = META[id][1]; else pageSub.innerHTML = HOME_SUB_HTML;
   document.title = id ? `${META[id][0]} · ${HOME_TITLE}` : HOME_TITLE;

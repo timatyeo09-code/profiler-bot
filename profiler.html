@@ -1,92 +1,121 @@
 <!DOCTYPE html>
 <html lang="en-GB">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#07111f">
-<title>BIL Behaviour Engine</title>
-<style>
-:root{--bg:#07111f;--panel:#0e1b2e;--panel2:#13243c;--line:#24405f;--ink:#f4f7fb;--muted:#9fb0c5;--blue:#2478ff;--cyan:#61b7ff;--gold:#f4bd45;--green:#54c987;--danger:#ff6c7a}
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
-body{background:radial-gradient(circle at 8% 0%,rgba(36,120,255,.2),transparent 35%),linear-gradient(180deg,#06101d,#091526)}
-.wrap{max-width:1260px;margin:auto;padding:26px 18px 60px}.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--cyan);font-weight:800}.hero{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:20px}h1{font-size:clamp(32px,5vw,52px);letter-spacing:-.045em;margin:8px 0}.lead{color:var(--muted);line-height:1.6;max-width:800px;margin:0}.grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:16px}.card{background:linear-gradient(160deg,rgba(20,40,67,.97),rgba(10,24,42,.97));border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
-label{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 7px}textarea,input,select{width:100%;background:#07111f;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}textarea{min-height:205px;resize:vertical}.short{min-height:82px}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:13px}.field{margin-bottom:13px}.consent{display:flex;align-items:flex-start;gap:10px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;line-height:1.5;color:var(--ink);margin:2px 0 14px}.consent input{width:18px;height:18px;flex:0 0 18px;margin-top:1px;accent-color:var(--blue)}.btn{border:0;border-radius:10px;background:var(--blue);color:#fff;padding:13px 18px;font-weight:800;cursor:pointer}.btn.secondary{background:transparent;border:1px solid var(--line);color:var(--ink)}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn:disabled{opacity:.55;cursor:not-allowed}.status{font-size:13px;color:var(--muted);margin-top:10px;min-height:20px}.status.err{color:var(--danger)}.output{white-space:pre-wrap;line-height:1.65;font-size:14px;min-height:520px;max-height:74vh;overflow:auto}.output.empty{color:var(--muted);display:grid;place-items:center;text-align:center}.notice{font-size:12px;line-height:1.5;color:var(--muted);border-left:3px solid var(--gold);padding:10px 12px;background:rgba(244,189,69,.06);border-radius:8px;margin-top:14px}.topbtn{white-space:nowrap}.meta{font-size:12px;color:var(--muted);margin-top:10px}.frameworks{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 15px}.pill{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:6px 9px;color:var(--cyan);background:rgba(97,183,255,.05)}
-@media(max-width:760px){.wrap{padding:16px 10px 44px}.card{padding:14px}.actions .btn{flex:1;min-height:46px}.frameworks{overflow-x:auto;flex-wrap:nowrap}.pill{white-space:nowrap}}
-@media(max-width:900px){.grid{grid-template-columns:1fr}.hero{display:block}.topbtn{margin-top:14px}.row{grid-template-columns:1fr}.output{min-height:340px}}
-@media print{body{background:#fff;color:#111}.hero,.grid>section:first-child,.actions,.meta,label{display:none!important}.grid{display:block}.card{box-shadow:none;border:0;background:#fff;color:#111}.output{max-height:none;overflow:visible;color:#111}}
-</style>
-<link rel="stylesheet" href="mobile.css">
-<script src="js/bil-auth.js?v=44"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c2638">
+  <title>BIL Behaviour Engine</title>
+  <script>if (window.self !== window.top) document.documentElement.classList.add('embedded');</script>
+  <link rel="stylesheet" href="/css/profiler.css">
+  <script src="/js/bil-auth.js?v=46" defer></script>
+  <script src="/js/profiler.js" defer></script>
 </head>
 <body>
-<main class="wrap">
-  <div class="hero">
-    <div><div class="eyebrow">Behavioural Intelligence Lab</div><h1>BIL Behaviour Engine</h1><p class="lead">Convert observations, transcripts and case notes into a calibrated professional analysis grounded in BIL methodology—not generic body-language claims.</p></div>
-    <button class="btn secondary topbtn" id="portalBtn" type="button">← Portal</button>
-  </div>
-  <nav class="actions" aria-label="Behaviour Engine tools" style="margin:0 0 18px">
-    <a class="btn" style="text-decoration:none;text-align:center" target="_top" href="/behaviour-read.html">Behaviour Read Live · Camera &amp; recorded</a>
-    <a class="btn" style="text-decoration:none;text-align:center" href="video.html">Video analysis + Conversation Review</a>
-    <a class="btn" style="text-decoration:none;text-align:center" target="_top" href="/observation.html#conversation-review">Conversation Review · Live &amp; recorded</a>
-    <a class="btn" style="text-decoration:none;text-align:center" target="_top" href="/observation.html#live">Observation Lab · Live overlay</a>
-    <a class="btn secondary" style="text-decoration:none;text-align:center" href="video.html?mode=training">Training mode · Try Sam</a>
-  </nav>
-  <p id="guestAiNotice" class="notice" style="margin-bottom:16px">AI analysis requires an account. <a href="/login.html?next=%2F%23profiler" target="_top" style="color:var(--cyan)">Sign in to run an analysis</a>.</p>
-  <div class="frameworks"><span class="pill">Four States</span><span class="pill">Five Cs</span><span class="pill">BTE</span><span class="pill">DRS</span><span class="pill">Human Needs Map</span><span class="pill">Behaviour Compass</span><span class="pill">Evidence before opinion</span></div>
-  <div class="grid">
-    <section class="card">
-      <div class="row"><div><label for="mode">Report type</label><select id="mode"><option>Professional behaviour profile</option><option>Conversation analysis</option><option>Safeguarding observation review</option><option>Deception-pressure analysis</option><option>Communication strategy</option><option>Coaching plan</option></select></div><div><label for="context">Context</label><select id="context"><option>General professional</option><option>Child welfare</option><option>Adult safeguarding</option><option>Domestic abuse</option><option>Leadership and workplace</option><option>Sales and influence</option><option>Dating and relationships</option></select></div></div>
-      <div class="field"><label for="subject">Subject / reference</label><input id="subject" placeholder="Use initials or a non-identifying reference"></div>
-      <div class="field"><label for="content">Observable material</label><textarea id="content" placeholder="Paste observations, transcript or case notes. Separate what was seen/heard from your interpretation where possible. Avoid unnecessary personal identifiers."></textarea></div>
-      <div class="field"><label for="goal">Decision or outcome required</label><textarea class="short" id="goal" placeholder="For example: What should be tested next? How should the practitioner communicate? What remains uncertain?"></textarea></div>
-      <label class="consent" for="dataConfirm"><input id="dataConfirm" type="checkbox">I confirm this material is synthetic or appropriately de-identified and understand it will be sent to the configured AI service for analysis.</label>
-      <div class="actions"><button class="btn" id="runBtn" type="button">Run BIL analysis</button><button class="btn secondary" id="clearBtn" type="button">Clear</button></div>
-      <div id="status" class="status" aria-live="polite"></div>
-      <div class="notice"><b>Professional safeguard:</b> The engine supports structured observation and hypothesis generation. It does not diagnose, prove deception, establish abuse or replace statutory procedures, evidence, supervision or qualified professional judgement.</div>
-    </section>
-    <section class="card">
-      <label>BIL professional report</label><p>Download any report you need before leaving this page. It is not saved automatically.</p><div id="output" class="output empty">Your report will appear here.</div>
-      <div class="actions" style="margin-top:14px"><button class="btn secondary" id="copyBtn" type="button" disabled>Copy</button><button class="btn secondary" id="downloadBtn" type="button" disabled>Download</button><button class="btn secondary" id="printBtn" type="button" disabled>Print / PDF</button></div>
-      <div id="meta" class="meta"></div>
-    </section>
-  </div>
-</main>
-<script>
-const $=id=>document.getElementById(id);
-BILAuth.init().then(data => { if (data?.mode === 'authenticated') $('guestAiNotice').hidden = true; });
-function setBusy(on,msg=''){ $('runBtn').disabled=on; $('runBtn').textContent=on?'Analysing…':'Run BIL analysis'; $('status').textContent=msg; $('status').className='status'; }
-async function runProfile(){
-  const content=$('content').value.trim();
-  if(!content){$('status').textContent='Please add observable material first.';$('status').className='status err';return;}
-  if(!$('dataConfirm').checked){$('status').textContent='Please confirm the material is suitable for this AI service.';$('status').className='status err';$('dataConfirm').focus();return;}
-  setBusy(true,'Submitting to the configured AI service and applying BIL frameworks…'); $('output').className='output'; $('output').textContent='Analysing baseline, change, context and clusters…'; $('meta').textContent='';
-  const payload={mode:$('mode').value,context:$('context').value,subject:$('subject').value.trim(),content,goal:$('goal').value.trim()};
-  try{
-    const authHeaders=await BILAuth.authHeaders();
-    const r=await fetch('/api/profile',{method:'POST',headers:{'Content-Type':'application/json',...authHeaders},body:JSON.stringify({...payload,stream:true})});
-    const ctype=r.headers.get('content-type')||'';
-    if(!r.ok){const data=await r.json().catch(()=>({}));throw new Error(data.error||'The analysis request failed.');}
-    let full='';
-    if(ctype.includes('text/plain')&&r.body){
-      // Streaming: words appear as the engine writes them.
-      const reader=r.body.getReader();const dec=new TextDecoder();let first=true;
-      while(true){const {done,value}=await reader.read();if(done)break;const chunk=dec.decode(value,{stream:true});if(chunk){if(first){$('output').textContent='';first=false;$('status').textContent='Report streaming…';}full+=chunk;$('output').textContent=full;$('output').scrollTop=$('output').scrollHeight;}}
-      if(!full.trim())throw new Error('The engine returned an empty report. Please try again.');
-    }else{
-      // Fallback: standard JSON response.
-      const data=await r.json().catch(()=>({}));
-      full=data.result||'';
-      if(!full)throw new Error(data.error||'No report was returned.');
-      $('output').textContent=full;
-      $('meta').textContent=[data.model&&`Model: ${data.model}`,data.usage?.input_tokens&&`Input: ${data.usage.input_tokens} tokens`,data.usage?.output_tokens&&`Output: ${data.usage.output_tokens} tokens`].filter(Boolean).join(' · ');
-    }
-    $('copyBtn').disabled=false; $('downloadBtn').disabled=false; $('printBtn').disabled=false; setBusy(false,'Analysis complete.');
-  }catch(e){ $('output').className='output empty'; $('output').textContent='Unable to generate the report.'; $('status').textContent=e.message; $('status').className='status err'; $('runBtn').disabled=false; $('runBtn').textContent='Run BIL analysis'; }
-}
-function clearForm(){['subject','content','goal'].forEach(id=>$(id).value='');$('output').textContent='Your report will appear here.';$('output').className='output empty';$('copyBtn').disabled=true;$('downloadBtn').disabled=true;$('printBtn').disabled=true;$('status').textContent='';$('meta').textContent='';$('dataConfirm').checked=false}
-async function copyOutput(){try{await navigator.clipboard.writeText($('output').textContent);$('status').textContent='Report copied.'}catch{$('status').textContent='Copy failed. Select the report and copy manually.'}}
-function downloadOutput(){const header=`BIL BEHAVIOUR ENGINE REPORT\nGenerated: ${new Date().toLocaleString('en-GB')}\n\n`;const blob=new Blob([header+$('output').textContent],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BIL-Behaviour-Engine-Report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$('runBtn').addEventListener('click',runProfile);$('clearBtn').addEventListener('click',clearForm);$('copyBtn').addEventListener('click',copyOutput);$('downloadBtn').addEventListener('click',downloadOutput);$('printBtn').addEventListener('click',()=>window.print());$('portalBtn').addEventListener('click',()=>{if(window.self!==window.top)parent.postMessage('home','*');else location.href='/';});
-</script>
+  <header class="standalone">
+    <p class="training"><strong>Training workspace.</strong> Use fictional examples only. This is not an operational safeguarding record system.</p>
+    <div class="wrap bar"><h1>BIL Behaviour Engine</h1><a id="homeLink" href="/">← Home</a></div>
+  </header>
+  <main>
+    <div class="intro">
+      <div class="wrap">
+        <h2>Paste what you saw and heard.</h2>
+        <p>See what you observed, what you might be assuming and <strong>what to ask next.</strong></p>
+      </div>
+    </div>
+    <div class="wrap workspace">
+      <div id="guestAiNotice" class="access" role="note">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+        <p><strong>Try Sam without an account.</strong> <a id="guestSignIn" href="/login.html?next=%2F%23profiler" target="_top">Sign in</a> to run an analysis. Your own draft won’t carry over when you sign in.</p>
+      </div>
+      <div class="grid">
+        <section class="card input-card" aria-labelledby="inputTitle">
+          <div class="section-head">
+            <h2 id="inputTitle">Your example</h2>
+            <button class="btn example" id="loadSam" type="button">Load Sam example</button>
+          </div>
+          <div class="field">
+            <label for="mode">Report type</label>
+            <select id="mode">
+              <option>Professional behaviour profile</option>
+              <option>Conversation analysis</option>
+              <option>Safeguarding observation review</option>
+              <option>Account consistency review</option>
+              <option>Communication strategy</option>
+              <option>Coaching plan</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="context">Context</label>
+            <select id="context">
+              <option>General professional</option>
+              <option>Child welfare</option>
+              <option>Adult safeguarding</option>
+              <option>Domestic abuse</option>
+              <option>Leadership and workplace</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="subject">Subject or reference</label>
+            <input id="subject" placeholder="Made-up name or reference" autocomplete="off" maxlength="4000">
+          </div>
+          <div class="field">
+            <label for="content">What did you see and hear?</label>
+            <textarea id="content" rows="6" maxlength="30000" placeholder="Describe the fictional scene. Include the exact words, what changed and when."></textarea>
+          </div>
+          <div class="field">
+            <label for="goal">What would you like to understand?</label>
+            <textarea id="goal" rows="3" maxlength="4000" placeholder="What else could explain the change? What could I ask next?"></textarea>
+          </div>
+          <label class="consent" for="dataConfirm"><input id="dataConfirm" type="checkbox" autocomplete="off" aria-describedby="sharing">I confirm this is a fictional example.</label>
+          <p class="small" id="sharing">Running an analysis sends your example to the AI service. Never enter real case information.</p>
+          <div class="actions">
+            <button class="btn primary" id="runBtn" type="button">Sign in to run an analysis</button>
+            <button class="btn secondary" id="clearBtn" type="button">Clear</button>
+          </div>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="card report" aria-labelledby="reportTitle">
+          <div class="section-head">
+            <h2 id="reportTitle">BIL professional report</h2>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M9 12h6M9 16h5"/></svg>
+          </div>
+          <div id="preview">
+            <p class="small">Your analysis will cover these nine areas.</p>
+            <ol>
+              <li>Executive Summary</li>
+              <li>Observable Evidence</li>
+              <li>Behavioural Changes and Clusters</li>
+              <li>Alternative Explanations</li>
+              <li>Working Hypotheses to Test</li>
+              <li>Questions to Ask Next</li>
+              <li>Communication Strategy</li>
+              <li>Risks, Limits and Safeguards</li>
+              <li>Recommended Next Actions</li>
+            </ol>
+          </div>
+          <div id="output" class="output" hidden tabindex="0" role="region" aria-label="Analysis results"></div>
+          <div id="meta" class="small"></div>
+          <p class="small retention">Download your report before you leave. It isn’t saved automatically.</p>
+          <div class="actions">
+            <button class="btn secondary" id="copyBtn" type="button" disabled>Copy</button>
+            <button class="btn secondary" id="downloadBtn" type="button" disabled>Download</button>
+            <button class="btn secondary" id="printBtn" type="button" disabled>Print / PDF</button>
+          </div>
+          <aside class="safeguard">
+            <h3>Professional safeguard</h3>
+            <p>Use this report to check your thinking. It cannot diagnose, prove deception or establish abuse. Follow statutory procedures and use evidence, supervision and professional judgement.</p>
+          </aside>
+        </section>
+      </div>
+      <nav class="related" aria-label="Related tools">
+        <h2>Related tools</h2>
+        <a target="_top" href="/behaviour-read.html">Behaviour Read Live</a>
+        <a href="video.html">Video analysis</a>
+        <a target="_top" href="/observation.html#conversation-review">Conversation Review</a>
+        <a target="_top" href="/observation.html#live">Observation Lab</a>
+        <a href="video.html?mode=training">Training mode</a>
+      </nav>
+    </div>
+  </main>
 </body>
 </html>

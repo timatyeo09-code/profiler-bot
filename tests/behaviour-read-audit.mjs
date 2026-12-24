@@ -60,6 +60,31 @@ test('recorded playback waits for measurement readiness',async()=>{
  const clip=Object.assign(new Blob(['sample'],{type:'video/mp4'}),{name:'practice.mp4'});const attempt=h.api.startSource('file',clip);await settle();assert.equal(plays,0,'Clip must not run ahead while models load');ready.resolve();await attempt;assert.equal(plays,1);h.api.stopSource();
 });
 
+for(const action of ['skip','timeout','withdraw consent'])test('pending automatic measurements: '+action,async()=>{
+ const ready=defer(),h=harness({modelsReady:ready.promise});
+ h.el('consent').checked=true;h.api.fakeModelLoad();
+ const clip=Object.assign(new Blob(['sample'],{type:'video/mp4'}),{name:'practice.mp4'});
+ const attempt=h.api.startSource('file',clip);await settle();
+ assert.equal(h.el('bManual').hidden,false);assert.equal(h.el('video').paused,true);
+ const timer=[...h.timers.values()].find(t=>t.ms===60000);
+ assert.ok(timer);
+ if(action==='skip')h.el('bManual').click();
+ else if(action==='timeout')timer.fn();
+ else {h.el('consent').checked=false;h.el('consent').dispatchEvent(new Event('change'));}
+ await attempt;
+ const stopped=action==='withdraw consent';
+ assert.equal(h.el('bManual').hidden,true);
+ assert.equal(h.api.state().visionUnavailable,!stopped);
+ assert.equal(h.el('bMark').disabled,stopped);
+ assert.equal(h.el('video').paused,stopped);
+ assert.equal(h.el('bCal').disabled,true);
+ assert.equal(h.timers.size,0);
+ ready.resolve();await settle();
+ assert.equal(h.api.state().running,!stopped);
+ assert.equal(h.api.state().visionUnavailable,!stopped);
+ h.api.stopSource();
+});
+
 test('source ending during model preparation cannot become a running feed',async()=>{
  const ready=defer(),camera=media();const h=harness({getUserMedia:()=>Promise.resolve(camera),modelsReady:ready.promise});h.el('consent').checked=true;h.api.primeModels();h.api.fakeModelLoad();
  const attempt=h.api.startSource('camera');await settle();camera.track.readyState='ended';camera.track.dispatchEvent(new Event('ended'));ready.resolve();await attempt;assert.equal(h.api.state().running,false);assert.ok(camera.track.stops>=1);
