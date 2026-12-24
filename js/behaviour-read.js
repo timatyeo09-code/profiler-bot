@@ -9,7 +9,7 @@ const esc=escapeHTML;
 const fmtT=t=>{t=Math.max(0,Number(t)||0);const m=Math.floor(t/60);return String(m).padStart(2,'0')+':'+(t-m*60).toFixed(1).padStart(4,'0');};
 const status=s=>$('status').textContent=s;
 const CAL_SECS=20, LIVE_WINDOW=20, TL_SPAN=120, MAX_SECONDS=1800, MAX_BYTES=250*1024*1024;
-const VISION_UNAVAILABLE='Automatic facial and body measurements are unavailable in this browser. Video, audio and manual review can continue. Start a new source to retry.';
+const VISION_UNAVAILABLE='Manual review is ready. You can mark observations and export notes. Start a new source to retry automatic measurements.';
 const LIB='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
 const MODEL_ROOT='https://storage.googleapis.com/mediapipe-models/';
 const MODELS={face:MODEL_ROOT+'face_landmarker/face_landmarker/float16/1/face_landmarker.task',hand:MODEL_ROOT+'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',pose:MODEL_ROOT+'pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'};
@@ -123,10 +123,27 @@ function toggleSpeech(){if(speechOn){stopSpeech();return;}if(!running||kind!=='c
 function addWords(text,source='manual'){text=String(text||'').trim().slice(0,5000);if(!text)return;if(!sessionStart)sessionStart=new Date();if(transcript.length>=1000){status('Transcript limit reached. Export this practice and start a fresh source.');return;}const line={t:T,source,text,question:activeQ?.n||null};transcript.push(line);if(transcript.length===1)$('trans').replaceChildren();const row=document.createElement('div');row.className='tline';const time=document.createElement('time');time.textContent=fmtT(T)+' · '+source+' ';row.append(time,document.createTextNode(text));$('trans').prepend(row);updateButtons();}
 
 function stopSource(message='Feed stopped. Export your notes before leaving.'){
+ if($('bManual'))$('bManual').hidden=true;
  generation++;audioGeneration++;audioPending=false;clearTimeout(liveTimer);liveTimer=null;modelController?.abort();modelController=null;starting=false;running=false;cancelAnimationFrame(raf);raf=0;stopSpeech();finishHeld(T);if(activeQ)closeQuestion('Feed stopped');
  const streams=[sourceStream,micStream,video.srcObject];sourceStream=null;micStream=null;for(const stream of streams)stream?.getTracks?.().forEach(t=>t.stop());disconnectAudio();video.pause();video.srcObject=null;if(blobURL){URL.revokeObjectURL(blobURL);blobURL=null;}video.removeAttribute('src');video.load();resetVision('Feed stopped');lastHands=lastPose=null;lastBodyTime=-Infinity;$('chips').hidden=true;$('idle').hidden=false;$('bVoice').textContent='Enable microphone';$('bVoice').classList.remove('on');$('calbar').style.width='0%';hud('Feed stopped');status(message);updateButtons();
 }
 async function waitForMetadata(signal){if(video.readyState>=1)return;await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>finish(new Error('Video metadata unavailable')),15000);const done=()=>finish();const failed=()=>finish(new Error('Unsupported or unreadable video'));const aborted=()=>finish(new DOMException('Aborted','AbortError'));function finish(error){clearTimeout(timeout);video.removeEventListener('loadedmetadata',done);video.removeEventListener('error',failed);signal.removeEventListener('abort',aborted);error?reject(error):resolve();}video.addEventListener('loadedmetadata',done,{once:true});video.addEventListener('error',failed,{once:true});signal.addEventListener('abort',aborted,{once:true});});}
+// Loading the optional detectors must never cancel the underlying video.
+async function prepareMeasurements(signal,includeBody){
+ const download=new AbortController(),button=$('bManual');
+ let skip;
+ const manual=new Promise(resolve=>{skip=()=>{resolve(false);download.abort();};});
+ const timeout=setTimeout(skip,60000);
+ if(button){button.hidden=false;button.addEventListener('click',skip);}
+ signal.addEventListener('abort',skip,{once:true});
+ try{
+  return await Promise.race([manual,loadModels(download.signal,includeBody).then(()=>true,()=>false)]);
+ }finally{
+  clearTimeout(timeout);
+  signal.removeEventListener('abort',skip);
+  if(button){button.removeEventListener('click',skip);if(!signal.aborted)button.hidden=true;}
+ }
+}
 async function startSource(nextKind,file){
  if(!$('consent').checked||starting)return;if(hasWork()&&!confirm('Starting a new source clears this tab’s current notes and events. Export first if you want to keep them. Start a new practice?'))return;
  if(nextKind==='file'&&(!file||!file.type.startsWith('video/')||file.size>MAX_BYTES)){status('Choose a video file up to 250 MB.');return;}
@@ -141,9 +158,11 @@ async function startSource(nextKind,file){
   kind=nextKind;mirror=kind==='camera'&&$('facing').value==='user';video.classList.toggle('mirror',mirror);video.controls=kind==='file';video.muted=kind!=='file';video.playbackRate=1;
   if(kind==='file'){blobURL=URL.createObjectURL(file);video.src=blobURL;}else{sourceStream=stream;video.srcObject=stream;for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(token===generation)stopSource('Camera or sharing ended. Your notes remain available to export.');},{once:true});}
   await waitForMetadata(signal);signal.throwIfAborted();if(kind==='file'&&(!Number.isFinite(video.duration)||video.duration<=0||video.duration>MAX_SECONDS))throw new Error('Use a video up to 30 minutes long.');
-  if(kind!=='file')await video.play();signal.throwIfAborted();$('idle').hidden=true;hud('Loading measurement models…','cal');status('Loading on-device measurement models…');
-  const timeout=setTimeout(()=>controller.abort(),60000);try{await loadModels(signal,$('bodyTracking').checked);}catch(error){if(signal.aborted||token!==generation)throw error;disableVision();}finally{clearTimeout(timeout);}
-  signal.throwIfAborted();if(token!==generation)return;if(kind!=='file'&&!sourceStream?.getVideoTracks().some(track=>track.readyState==='live'))throw new Error('Video source ended');sourceName=kind==='file'?'Recording: '+file.name:kind==='camera'?'Own camera':'Shared call window';resetSession();
+  if(kind!=='file')await video.play();signal.throwIfAborted();$('idle').hidden=true;hud('Loading automatic measurements…','cal');status('Wait for automatic measurements or start manual review now.');
+  const measured=await prepareMeasurements(signal,$('bodyTracking').checked);
+  signal.throwIfAborted();if(token!==generation)return;
+  visionUnavailable=!measured;
+  if(kind!=='file'&&!sourceStream?.getVideoTracks().some(track=>track.readyState==='live'))throw new Error('Video source ended');sourceName=kind==='file'?'Recording: '+file.name:kind==='camera'?'Own camera':'Shared call window';resetSession();
   if(kind==='file'){try{await connectAudio('file');}catch{status('Video is available; audio measurements are not supported by this browser.');}}
   else if(kind==='screen'&&sourceStream.getAudioTracks().length){try{await connectAudio(sourceStream);}catch{}}
   signal.throwIfAborted();if(token!==generation)return;if(kind==='file'){video.currentTime=0;try{await video.play();}catch{}}signal.throwIfAborted();if(token!==generation)return;starting=false;running=true;lastFrameWall=performance.now();lastNewFrameWall=lastFrameWall;frameStale=false;liveStarted=lastFrameWall;if(kind!=='file'){liveTimer=setTimeout(()=>{if(token===generation)stopSource('30-minute live preview limit reached. Export your notes and start a fresh feed.');},MAX_SECONDS*1000);}overlay.width=video.videoWidth;overlay.height=video.videoHeight;$('chips').hidden=false;updateButtons();
@@ -231,7 +250,11 @@ function buildReport(){const q=questionSnapshot(),n=notes(),counts={};for(const 
 function buildCSV(){const rows=[['section','time_seconds','code','description','source','question','held_seconds']];for(const e of events)rows.push(['event',e.t.toFixed(3),e.code,e.name,e.source,e.question||'',e.held==null?'':e.held.toFixed(3)]);rows.push([],['section','question','label','start_seconds','length_seconds','event_count','observations','note']);for(const q of questionSnapshot())rows.push(['question',q.n,q.label,q.start.toFixed(3),q.length.toFixed(3),q.events,q.observations.join('; '),q.note||'']);rows.push([],['section','time_seconds','source','text','question']);for(const line of transcript)rows.push(['transcript',line.t.toFixed(3),line.source,line.text,line.question||'']);rows.push([],['section','time_seconds','experimental_pulse_bpm','estimated_blinks_per_minute','voice_pitch_hz']);for(const s of samples)rows.push(['measurement',s.t.toFixed(3),s.pulse==null?'':Math.round(s.pulse),s.blinkRate==null?'':s.blinkRate.toFixed(2),s.pitch==null?'':Math.round(s.pitch)]);rows.push([],['section','field','text']);for(const [key,value] of Object.entries(notes()))rows.push(['review',key,value]);rows.push(['notice','pulse','Experimental camera estimate; not a medical measurement. Unavailable readings are blank.']);if(visionUnavailable)rows.push(['notice','automatic_vision','Automatic facial and body measurements became unavailable; video, audio and manual review remained available.']);return rows.map(row=>row.map(csvCell).join(',')).join('\r\n');}
 function download(name,text,type){const url=URL.createObjectURL(new Blob([text],{type}));const link=document.createElement('a');link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 
-$('consent').addEventListener('change',()=>{if(!$('consent').checked&&(running||starting))stopSource('Consent unchecked. Feed stopped.');updateButtons();});
+$('consent').addEventListener('change',()=>{
+ if(!$('consent').checked&&(running||starting))stopSource('Consent unchecked. Feed stopped.');
+ else if(!running&&!starting)status($('consent').checked?'Choose your camera, a call window or a video.':'Confirm consent below to get started.');
+ updateButtons();
+});
 $('bCam').addEventListener('click',()=>startSource('camera'));
 $('bScreen').addEventListener('click',()=>startSource('screen'));
 $('bFile').addEventListener('click',()=>{if($('consent').checked)$('file').click();});

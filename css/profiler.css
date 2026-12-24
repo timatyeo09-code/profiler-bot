@@ -1,0 +1,97 @@
+:root {
+  --navy:#0c2638; --ink:#102c3c; --sub:#506673; --teal:#005e58;
+  --mint:#86e3cf; --line:#d3e0e1; --paper:#f3f7f6;
+  font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  color:var(--ink); background:var(--paper); -webkit-text-size-adjust:100%;
+}
+* { box-sizing:border-box }
+[hidden],.embedded .standalone { display:none!important }
+body,h1,h2,h3,p,ol { margin:0 }
+button,textarea,input,select { font:inherit; color:inherit; min-width:0 }
+button,a,select,input[type=checkbox] { cursor:pointer; touch-action:manipulation }
+a { color:var(--teal); font-weight:670; text-underline-offset:3px }
+a:hover { text-decoration-thickness:2px }
+:focus-visible { outline:3px solid #087369; outline-offset:3px }
+.wrap { max-width:1200px; margin:auto; width:100%; padding-inline:clamp(16px,3.2vw,38px) }
+.standalone { background:var(--navy); color:#fbffff; border-bottom:1px solid #ffffff24 }
+.training { padding:7px 16px; text-align:center; font-size:13px; background:#fff2d7; color:#4b3515 }
+.bar,.section-head,.actions,.access,.related { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.bar,.section-head { justify-content:space-between }
+.bar { min-height:64px; padding-block:10px }
+.bar h1 { font-size:18px; letter-spacing:-.025em }
+.bar a { color:inherit; border:1px solid #ffffff55; padding:9px 15px; border-radius:9px; font-size:14px; text-decoration:none }
+.bar a:focus-visible,.primary:focus-visible { outline-color:var(--mint) }
+.intro { background:linear-gradient(119deg,#0c2638 25%,#103b44); color:#fbffff }
+.intro .wrap { padding-block:28px 32px }
+.intro h2 { font-size:clamp(26px,3vw,38px); line-height:1.15; letter-spacing:-.04em }
+.intro p { margin-top:9px; font-size:clamp(16px,1.6vw,18px); color:#d0e1e6 }
+.intro strong { color:var(--mint); font-weight:650 }
+.workspace { padding-block:22px 38px }
+.access { border:1px solid #abd8ce; background:#e1f5ef; color:#15443e; padding:13px 17px; border-radius:12px; margin-bottom:20px; flex-wrap:nowrap; font-size:15px }
+svg { flex:none; color:var(--teal) }
+.grid { display:grid; grid-template-columns:1.04fr 1fr; gap:22px; align-items:start }
+.card { min-width:0; background:white; border:1px solid var(--line); padding:clamp(18px,2.2vw,28px); border-radius:16px; box-shadow:0 2px 4px #10333705 }
+.section-head { margin-bottom:20px; min-height:42px }
+.section-head h2 { font-size:clamp(21px,2vw,24px); letter-spacing:-.035em; line-height:1.2 }
+.field { margin-bottom:15px }
+label { display:block; font-weight:650; font-size:14px; margin-bottom:6px }
+textarea,select,input:not([type=checkbox]) { display:block; width:100%; border:1px solid #a7bdc1; background:#fcfefe; border-radius:9px; padding:10px 12px; line-height:1.5; min-height:46px }
+textarea { resize:vertical }
+::placeholder { color:#5c727b; opacity:1 }
+.consent { display:flex; gap:10px; align-items:flex-start; font-size:15px; cursor:pointer }
+.consent input { margin:2px 0 0; width:19px; height:19px; flex:none; accent-color:var(--teal) }
+.small,.safeguard p,.status { font-size:14px; line-height:1.55; color:var(--sub) }
+.actions { margin-top:16px; gap:9px }
+.btn { padding:10px 16px; min-height:44px; font-weight:680; font-size:15px; border:1px solid transparent; border-radius:9px; line-height:1.4 }
+.btn.primary { color:#0c3039; background:var(--mint) }
+.btn.primary:hover { background:#a1efde }
+.btn.primary:focus-visible { outline-color:var(--teal) }
+.btn.example { font-size:14px; padding:9px 13px; min-height:42px; color:var(--teal); border-color:#81c0b4; background:#effaf6 }
+.btn.secondary { background:white; color:var(--ink); border-color:#a7bdc1 }
+.btn.secondary:hover:not(:disabled),.btn.example:hover { background:#e1f5ef; border-color:var(--teal) }
+.btn:disabled { opacity:.56; cursor:default }
+.status:not(:empty),#meta:not(:empty) { margin-top:13px; color:var(--teal) }
+.status.err:not(:empty) { color:#9b3023 }
+#preview ol { list-style:none; padding:0; margin:14px 0 22px; counter-reset:heading }
+#preview li { display:flex; align-items:baseline; gap:15px; padding:14px 0; border-bottom:1px solid #e1ebeb; color:#5d707a; font-weight:590; line-height:1.4; counter-increment:heading }
+#preview li::before { content:counter(heading,decimal-leading-zero); font-size:13px; font-variant-numeric:tabular-nums; color:#677980; font-weight:500 }
+.output { white-space:pre-wrap; line-height:1.65; font-size:15px; overflow-wrap:anywhere; max-height:70vh; overflow:auto; padding-right:10px }
+.retention { margin-top:16px }
+.safeguard { margin-top:22px; border-radius:10px; padding:15px 17px; background:var(--paper) }
+.safeguard h3 { font-size:15px; color:var(--teal); margin-bottom:4px }
+.related { margin-top:28px; padding-top:19px; border-top:1px solid #c4d6d7; gap:10px 22px }
+.related h2 { font-size:15px; letter-spacing:-.02em }
+.related a { font-size:14px; font-weight:570; padding-block:4px }
+@media(max-width:860px) {
+  .grid { grid-template-columns:minmax(0,1fr); gap:16px }
+  .intro .wrap { padding-block:22px 25px }
+  .workspace { padding-block:16px 28px }
+  .access { align-items:flex-start; gap:9px; padding:12px; font-size:14px; margin-bottom:16px }
+  .access svg { margin-top:2px }
+  .related h2 { flex-basis:100% }
+  .output { max-height:none }
+}
+@media(max-width:480px) {
+  .card { padding:16px; border-radius:12px }
+  .section-head { gap:10px; margin-bottom:16px }
+  .btn { padding:10px 12px; font-size:14px }
+  .btn.example { padding:9px 10px; font-size:13px }
+  .input-card .primary { flex:1 }
+  select { padding-inline:7px }
+  #preview li { padding-block:11px; font-size:15px }
+  .related { column-gap:15px }
+}
+@media(max-width:375px) {
+  .wrap { padding-inline:10px }
+  .card { padding-inline:12px }
+  .section-head h2 { font-size:19px }
+  select { font-size:15px }
+}
+@media print {
+  :root,body,.card { background:white; color:#111 }
+  .standalone,.intro,.access,.input-card,.related,.actions,.retention,.section-head svg,#preview,#meta { display:none!important }
+  .grid { display:block }
+  .workspace,.report { padding:0; border:none; box-shadow:none }
+  .output { max-height:none; overflow:visible }
+  .safeguard { break-inside:avoid }
+}
