@@ -19,3 +19,5 @@ Choose Conversation review and a single-person fictional role-play with permissi
 Have two observers work separately. Compare timestamps and descriptions. Discuss why several signals might change when someone simply leans forward. Send fictional observations to the Behaviour Engine only after checking them. Review the draft before using it. A cluster cannot establish intent, honesty, risk or emotion.
 
 Save a passphrase-protected session to reopen it later. CSV and text reports are unencrypted. Share only the fictional question in the classroom.
+
+To compare two practice sessions, open the latest report and select Compare with an encrypted session. Choose the earlier file and enter its passphrase. Compare the same exercise and camera framing. A different average alone cannot tell you whether you improved.

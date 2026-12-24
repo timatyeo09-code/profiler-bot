@@ -2,7 +2,7 @@ import http from 'node:http';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
-const require=createRequire('/tmp/lab/package.json');
+const require=createRequire(import.meta.url);
 const pw=require('playwright-core'),chrome=require('@sparticuz/chromium');
 const server=http.createServer((req,res)=>{
  const path=req.url.split('?')[0];
