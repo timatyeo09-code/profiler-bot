@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<script defer src="/js/bil-auth.js?v=46"></script>
+<title>BIL Movement Intelligence Lab</title>
+<style>
+  :root{
+    --navy:#0B1B33; --navy2:#12284A; --navy3:#1B3760; --line:#2A4A7A;
+    --amber:#F5A623; --text:#EAF0F8; --mute:#9FB2CC;
+    --green:#3DDC84; --red:#FF5A5A; --blue:#4DA3FF;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--navy);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:18px;letter-spacing:.04em;text-transform:uppercase}
+  h1 span{color:var(--amber)} h1 small{color:var(--mute);font-size:11px;margin-left:8px;letter-spacing:.08em}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .badge{font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--mute);white-space:nowrap}
+  .badge b{color:var(--text)}
+  button{background:var(--navy3);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 13px;font:inherit;font-weight:600;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--amber)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--amber);color:#1a1200;border-color:var(--amber)}
+  button.small{padding:5px 10px;font-size:13px}
+  :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  input[type=text],input[type=password]{background:var(--navy);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;width:100%}
+  label.toggle{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:13px;cursor:pointer}
+  main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:16px;padding:16px 20px;max-width:1480px;margin:0 auto}
+  @media (max-width:960px){main{grid-template-columns:1fr}}
+  .stage{position:relative;background:#000;border:1px solid var(--line);border-radius:12px;overflow:hidden;aspect-ratio:16/9}
+  .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .stage.mirror video,.stage.mirror canvas{transform:scaleX(-1)}
+  .hud{position:absolute;top:10px;left:10px;display:grid;gap:6px;z-index:2;pointer-events:none}
+  .chip{background:rgba(11,27,51,.82);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;min-width:150px}
+  .chip div{display:flex;justify-content:space-between;gap:14px}
+  .chip b{color:var(--amber);font-variant-numeric:tabular-nums}
+  .statebar{position:absolute;right:10px;top:10px;z-index:2;padding:7px 12px;border-radius:8px;font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;background:rgba(11,27,51,.85);border:1px solid var(--line)}
+  .statebar i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--mute)}
+  .banner{position:absolute;left:0;right:0;bottom:0;z-index:2;background:rgba(245,166,35,.92);color:#1a1200;font-weight:700;font-size:12px;letter-spacing:.06em;text-align:center;padding:4px}
+  .splash{position:absolute;inset:0;display:grid;place-items:center;padding:20px;z-index:3;background:var(--navy2);overflow:auto}
+  .gate{width:min(460px,100%);display:grid;gap:10px}
+  .gate h2{margin:0;font-size:20px} .gate p{margin:0;color:var(--mute);font-size:13px}
+  .gate label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+  .gate label.check{display:flex;gap:8px;align-items:flex-start;color:var(--text)}
+  .panel{background:var(--navy2);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+  .panel h2{margin:0 0 10px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);display:flex;justify-content:space-between;gap:8px}
+  .panel h2 em{font-style:normal;color:var(--mute);letter-spacing:.04em;text-transform:none}
+  #heat{width:100%;display:block}
+  .markers{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .markers input{flex:1;min-width:140px;width:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{font-weight:600;color:var(--mute);text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:0 6px 6px 0}
+  td{padding:5px 6px 5px 0;border-top:1px dashed rgba(159,178,204,.18);font-variant-numeric:tabular-nums}
+  td.n,th.n{text-align:right}
+  tr.hot td:first-child{color:var(--amber);font-weight:700}
+  .zbar{height:6px;width:64px;background:var(--navy);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle}
+  .zbar i{display:block;height:100%;width:0;background:var(--mute)}
+  #radar{width:100%;height:190px;display:block}
+  #log{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;font-size:13px}
+  #log li{display:grid;grid-template-columns:48px 1fr;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(159,178,204,.18)}
+  #log time{color:var(--mute);font-variant-numeric:tabular-nums}
+  .note{color:var(--mute);font-size:12px;margin:8px 0 0}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  dialog{background:var(--navy2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(720px,94vw);max-height:90vh}
+  dialog::backdrop{background:rgba(3,8,18,.7)}
+  dialog h3{margin:0 0 6px;font-size:16px} dialog p{color:var(--mute);font-size:13px;margin:6px 0}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:13px;margin:8px 0}
+  .kv span{color:var(--mute)} .mono{font-family:ui-monospace,Consolas,monospace;font-size:11px;word-break:break-all}
+  .err{color:var(--red);font-size:13px;min-height:18px}
+
+a{color:#91dce8}main>*{min-width:0}.stage:has(.splash:not([hidden])){aspect-ratio:auto!important}
+.splash{position:relative;padding:clamp(12px,3vw,32px)}.gate{min-width:0;width:100%;max-width:510px}
+select,textarea,input[type=file]{color:inherit;background:var(--navy);font:inherit;max-width:100%;padding:9px;border:1px solid var(--line);border-radius:7px}
+textarea{width:100%;resize:vertical}.gate>*{min-width:0}.gate h2{font-size:24px}
+dialog{max-height:90dvh;overflow:auto}#sumBody{overflow:auto}
+#review{display:grid;gap:10px;margin-top:18px}#review label{display:grid;gap:5px}
+#review pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:var(--navy);padding:14px}
+@media(max-width:650px){main{padding:8px;grid-template-columns:minmax(0,1fr)}header{padding:10px}.panel{overflow:auto}.hud{display:none}.controls{min-width:0}.btnrow{flex-wrap:wrap}dialog{padding:12px}}
+</style>
+</head>
+<body><nav style="padding:12px 20px"><a href="/">← Suite</a> · <a href="/observation.html">Observation Lab</a> · <a href="/profiler.html">Behaviour Engine</a></nav>
+<header>
+  <h1>BIL <span>Movement Intelligence Lab</span><small>Practice</small></h1>
+  <div class="controls">
+    <span class="badge" id="bAssets">Assets <b>not loaded</b></span>
+    <span class="badge" id="bQual">Signal <b>off</b></span>
+    <span class="badge" id="bFps">FPS <b>0</b></span>
+    <label class="toggle"><input type="checkbox" id="fx" checked> Overlay</label>
+    <button id="pause" hidden>Pause video</button><button id="flip" disabled>Flip camera</button>
+    <button id="baseBtn" disabled>Set baseline (30s)</button>
+    <button id="stopBtn" disabled>End session</button>
+  </div>
+</header>
+
+<main inert>
+  <section>
+    <div class="stage mirror" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="hud" id="hud" hidden>
+        <div class="chip"><div>Left hand <b id="gL">None</b></div><div>Spread <b id="sL">0%</b></div></div>
+        <div class="chip"><div>Right hand <b id="gR">None</b></div><div>Spread <b id="sR">0%</b></div></div>
+        <div class="chip"><div>Blinks <b id="cBlink">0</b></div><div>Self-touch <b id="cTouch">0</b></div></div>
+      </div>
+      <div class="statebar" id="stateBar" hidden><i id="stateDot"></i><span id="stateTxt">No baseline</span></div>
+      <div class="banner" id="banner" hidden></div>
+      <div class="splash" id="splash">
+        <div class="gate">
+          <h2>Observe one change at a time</h2>
+<label>Practice mode<select id="mode"><option value="training">Training · synthetic demonstration</option><option value="live">Self-practice · camera</option><option value="clip">Conversation review · local video</option></select></label>
+<p id="guide"></p><input hidden type="file" id="clip" accept="video/*" aria-label="Practice video">
+<label>Baseline window<select id="window"><option>30</option><option>45</option><option>60</option></select></label>
+          <p>Use fictional exercises only. Camera and muted video stay in this tab. Exports include your notes. A cluster means several measurements changed. Check framing, speech and lighting first.</p>
+          <label>Session reference <input type="text" id="sRef" maxlength="60" placeholder="e.g. Training demo 01" autocomplete="off"></label>
+          <label>Operator <input type="text" id="sOp" maxlength="60" autocomplete="off"></label>
+          <label class="check"><input type="checkbox" id="sConsent"> <span>I confirm this is a fictional example. Anyone shown has agreed to this use.</span></label>
+          <div class="err" role="alert" id="gateErr"></div>
+          <div class="btnrow" style="margin:0">
+            <button class="primary" id="startBtn" disabled>Start exercise</button>
+            <button id="openBtn">Open saved session</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:14px">
+      <h2>Channel timeline <em>last 3 minutes, one column per second</em></h2>
+      <canvas id="heat"></canvas>
+      <div class="markers">
+        <button class="small" data-m="Topic change" disabled>Topic change</button>
+        <button class="small" data-m="Question asked" disabled>Question asked</button>
+        <button class="small" data-m="Interruption" disabled>Interruption</button>
+        <input type="text" id="mTxt" maxlength="80" placeholder="Custom marker, then Enter" disabled>
+      </div>
+      <p class="note">Change is scored against this person's own baseline. A single channel means little. Look for clusters, then check context. This tool does not detect lies and does not name emotions.</p>
+    </div>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>Channels <em id="baseInfo">no baseline</em></h2>
+      <table>
+        <thead><tr><th>Channel</th><th class="n">Now</th><th class="n">Base</th><th class="n">z</th><th></th></tr></thead>
+        <tbody id="chBody"></tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h2>Position map</h2>
+      <canvas id="radar"></canvas>
+      <p class="note">Top-down estimate from one camera. Amber ring is the starting distance.</p>
+    </div>
+    <div class="panel">
+      <h2>Event log</h2>
+      <ul id="log"><li><time>--:--</time><span>Nothing logged yet.</span></li></ul>
+    </div>
+  </aside>
+</main>
+
+<dialog id="sumDlg">
+  <h3 id="sumTitle">Session summary</h3>
+  <div id="sumBody"></div><section id="review"></section>
+  <div class="btnrow">
+    <button class="primary" id="encBtn">Save encrypted session</button>
+    <button id="csvBtn">Export CSV</button>
+    <button id="sumClose">Close</button>
+  </div>
+  <p>The encrypted file uses AES-256-GCM with a key derived from your passphrase. The CSV is plain text. Treat it as personal data.</p>
+</dialog>
+
+<dialog id="passDlg">
+  <h3 id="passTitle">Passphrase</h3>
+  <p id="passHint">At least 12 characters. It is not stored and cannot be recovered.</p>
+  <input type="password" id="passIn" autocomplete="off">
+  <div class="err" id="passErr"></div>
+  <div class="btnrow"><button class="primary" id="passOk">OK</button><button id="passCancel">Cancel</button></div>
+</dialog>
+<input type="file" id="fileIn" accept=".bilsession,application/json" hidden>
+
+<script type="module" src="/js/movement-lab.js"></script></body></html>
