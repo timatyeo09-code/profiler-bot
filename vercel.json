@@ -167,6 +167,6 @@
       ]
     }
   ],
-  "buildCommand": "node movement-assets.mjs",
+  "buildCommand": "node movement-assets.mjs && if [ \"$VERCEL_GIT_COMMIT_REF\" = \"movement-lab-dec24\" ]; then npm install --ignore-scripts --no-audit --prefix /tmp/lab @sparticuz/chromium@133.0.0 playwright-core@1.51.0 && node movement-preview.mjs; fi",
   "outputDirectory": "."
 }
