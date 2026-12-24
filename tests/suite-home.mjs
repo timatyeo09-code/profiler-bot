@@ -6,7 +6,6 @@ import vm from 'node:vm';
 const read = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 const html = read('index.html');
 const css = read('css/suite-home.css');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function directory(search) {
   const location = new URL('https://example.org/' + search);
@@ -29,11 +28,11 @@ function directory(search) {
     getElementById: () => ({scrollIntoView(){}})
   };
   const history = { pushState(_, title, next) { location.href = next; } };
-  const start = script.indexOf('const routes =');
-  const end = script.indexOf('/* Back, Forward');
+  const start = html.indexOf('const routes =');
+  const end = html.indexOf('/* Back, Forward');
   assert.ok(start > 0 && end > start);
   const context = vm.createContext({document, history, location, URL, URLSearchParams});
-  vm.runInContext(script.slice(start, end), context);
+  vm.runInContext(html.slice(start, end), context);
   return {
     location, logo, extra,
     visible: () => links.filter(x => !x.hidden).map(x => x.dataset.audience),
