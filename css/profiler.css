@@ -99,6 +99,9 @@ blockquote { margin:8px 0; font-size:clamp(19px,2vw,23px); font-weight:620; line
   .section-head h2 { font-size:19px }
   select { font-size:15px }
 }
+@media(max-width:350px) {
+  select { font-size:14px; letter-spacing:-.015em; padding-inline:5px }
+}
 @media screen and (prefers-color-scheme:dark) {
   :root { color-scheme:dark; --paper:#0c2638; --ink:#fbffff; --sub:#b6cdd2; --teal:#86e3cf; --line:#355964 }
   .card { background:#11313f }
