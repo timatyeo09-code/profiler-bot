@@ -25,14 +25,15 @@
     <div class="wrap workspace">
       <div id="guestAiNotice" class="access" role="note">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
-        <p><strong>Try Sam without an account.</strong> <a id="guestSignIn" href="/login.html?next=%2F%23profiler" target="_top">Sign in</a> to run an analysis. Your own draft won’t carry over when you sign in.</p>
+        <p><strong>Try Sam’s worked example without an account.</strong> <a id="guestSignIn" href="/login.html?next=%2F%23profiler" target="_top">Sign in</a> before writing your own example. You’ll need an account to run an AI analysis.</p>
       </div>
       <div class="grid">
         <section class="card input-card" aria-labelledby="inputTitle">
           <div class="section-head">
-            <h2 id="inputTitle">Your example</h2>
+            <h2 id="inputTitle" tabindex="-1">Your example</h2>
             <button class="btn example" id="loadSam" type="button">Load Sam example</button>
           </div>
+          <a id="sampleLink" class="jump" href="#workedExample" hidden>Read Sam’s worked example ↓</a>
           <div class="field">
             <label for="mode">Report type</label>
             <select id="mode">
@@ -79,6 +80,20 @@
             <h2 id="reportTitle">BIL professional report</h2>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M9 12h6M9 16h5"/></svg>
           </div>
+          <article id="workedExample" tabindex="-1" hidden aria-labelledby="sampleTitle">
+            <p class="sample-label">Worked example · Written for training</p>
+            <h3 id="sampleTitle">What changed for Sam?</h3>
+            <p>Sam usually arrives early. Today Sam arrives ten minutes late and sits nearer the door. Sam describes the team’s shifts in detail, then answers questions about their own role and hours with “Not sure” and “Same”.</p>
+            <h3>What might you be assuming?</h3>
+            <p>It’s tempting to read the short answers as reluctance. Sam may know the team’s rota but still be waiting for news about their own role. Or Sam could be distracted by an unrelated message. Checking the phone twice doesn’t tell us why.</p>
+            <div class="question">
+              <h3>One question to try</h3>
+              <blockquote>“What have you been told so far about your own role?”</blockquote>
+              <p>This gives Sam room to explain without assuming the restructure is a problem.</p>
+            </div>
+            <p class="small">This example was written in advance. No AI request was made.</p>
+            <a class="jump" href="#inputTitle">Back to your example ↑</a>
+          </article>
           <div id="preview">
             <p class="small">Your analysis will cover these nine areas.</p>
             <ol>
@@ -94,6 +109,7 @@
             </ol>
           </div>
           <div id="output" class="output" hidden tabindex="0" role="region" aria-label="Analysis results"></div>
+          <p id="earlierReport" class="small" hidden>These results are for the earlier text. Run an analysis again to include your edits.</p>
           <div id="meta" class="small"></div>
           <p class="small retention">Download your report before you leave. It isn’t saved automatically.</p>
           <div class="actions">
@@ -113,7 +129,7 @@
         <a href="video.html">Video analysis</a>
         <a target="_top" href="/observation.html#conversation-review">Conversation Review</a>
         <a target="_top" href="/observation.html#live">Observation Lab</a>
-        <a href="video.html?mode=training">Training mode</a>
+        <a href="video.html?mode=training">Training mode with Sam</a>
       </nav>
     </div>
   </main>

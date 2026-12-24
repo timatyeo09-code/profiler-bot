@@ -72,6 +72,12 @@ test('guests can try Sam and go straight to sign-in without posting the form', a
   const {el,top,requests} = await workspace('?audience=practitioner&extra=discard');
   assert.equal(el.runBtn.textContent,'Sign in to run an analysis');
   el.loadSam.click();
+  assert.equal(el.workedExample.hidden,false);
+  assert.equal(el.preview.hidden,true);
+  assert.equal(el.sampleLink.hidden,false);
+  assert.equal(el.copyBtn.disabled,true);
+  assert.equal(el.mode.value,'Coaching plan');
+  assert.match(el.content.value,/restructure/);
   assert.match(el.subject.value,/Sam/);
   assert.match(el.content.value,/Sam/);
   assert.ok(el.goal.value.trim());
@@ -89,6 +95,9 @@ test('changing Sam resets confirmation and keeps all draft text out of sign-in l
   el.dataConfirm.checked = true;
   el.content.value = 'A different fictional scene';
   el.content.dispatchEvent(new Event('input'));
+  assert.equal(el.workedExample.hidden,true);
+  assert.equal(el.sampleLink.hidden,true);
+  assert.equal(el.preview.hidden,false);
   assert.equal(el.dataConfirm.checked,false);
   el.runBtn.click();
   assert.equal(top.location.searchParams.get('next'),'/?audience=member&view=practitioner#profiler');
@@ -113,11 +122,33 @@ test('authenticated analysis requires explicit confirmation, then streams a repo
   assert.equal(JSON.parse(req.body).content,el.content.value);
   assert.equal(el.output.textContent,'Fictional report');
   assert.equal(el.downloadBtn.disabled,false);
+  assert.equal(el.workedExample.hidden,true);
+  assert.equal(el.earlierReport.hidden,true);
+  el.goal.value = 'Changed question';
+  el.goal.dispatchEvent(new Event('input'));
+  assert.equal(el.earlierReport.hidden,false);
+  assert.equal(el.output.textContent,'Fictional report');
+  assert.equal(el.dataConfirm.checked,false);
   el.clearBtn.click();
   assert.equal(el.content.value,'');
   assert.equal(el.dataConfirm.checked,false);
   assert.equal(el.preview.hidden,false);
   assert.ok(el.downloadBtn.disabled && el.copyBtn.disabled && el.printBtn.disabled);
+});
+
+test('loading the training example replaces the prior report without sharing anything', async () => {
+  const {el,requests} = await workspace('?audience=practitioner&example=sam','authenticated');
+  el.dataConfirm.checked = true;
+  el.runBtn.click();
+  await settle();
+  assert.equal(el.downloadBtn.disabled,false);
+  el.loadSam.click();
+  assert.equal(el.dataConfirm.checked,false);
+  assert.equal(el.workedExample.hidden,false);
+  assert.equal(el.output.textContent,'');
+  assert.equal(el.earlierReport.hidden,true);
+  assert.ok(el.downloadBtn.disabled && el.copyBtn.disabled && el.printBtn.disabled);
+  assert.equal(requests.length,1);
 });
 
 test('an expired session restores sign-in and prevents report exports', async () => {

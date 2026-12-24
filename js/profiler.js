@@ -20,16 +20,21 @@
   const home = '/' + (route.toString() ? '?' + route : '');
   $('homeLink').href = home;
   const sam = {
-    mode: 'Conversation analysis',
+    mode: 'Coaching plan',
     context: 'Leadership and workplace',
-    subject: 'Sam (fictional)',
-    content: 'In supervision, I asked Sam, “Can we go back to what happened on Friday?” Sam paused for six seconds, then asked, “Friday? Which one do you mean?”',
-    goal: 'What did I observe, what might I be assuming about the pause, and how can I clarify which Friday Sam means?'
+    subject:'Sam (fictional)',
+    content:'Fictional coaching session.\n\nBackground: Sam leads a team of eight. For three months, Sam has arrived early for every session.\n\nToday: Sam arrives ten minutes late and sits nearer the door.\n\nCoach: How’s the team doing?\nSam: We’ve covered Friday’s shifts. Two of us are training the new starters.\n\nCoach: How’s last week’s restructure going?\nSam laughs. Sam: It’s fine, honestly. Sam checks the phone.\n\nCoach: What changes in your own role?\nTwo seconds pass in silence. Sam: Not sure.\n\nCoach: And your hours?\nSam: Same. Sam checks the phone again.',
+    goal:'What changed from Sam’s usual pattern? What might explain it? What should the coach ask next?'
   };
   const fields = Object.keys(sam);
   const buttons = ['copyBtn','downloadBtn','printBtn'];
   let signedIn = false;
   let busy = false;
+  function showSample(visible) {
+    $('workedExample').hidden = !visible;
+    $('sampleLink').hidden = !visible;
+    $('preview').hidden = visible;
+  }
   function updateSignIn() {
     // Only a fixed sample flag can cross the sign-in redirect. Never pass user text.
     const dest = new URLSearchParams(route);
@@ -49,7 +54,8 @@
     $('status').className = error ? 'status err' : 'status';
   }
   function resetReport() {
-    $('preview').hidden = false;
+    showSample(false);
+    $('earlierReport').hidden = true;
     $('output').hidden = true;
     $('output').textContent = '';
     $('meta').textContent = '';
@@ -66,6 +72,7 @@
     }
     $('dataConfirm').checked = false;
     resetReport();
+    showSample(useSam);
     updateSignIn();
     status(useSam ? 'Sam’s fictional example is ready to review.' : '');
   }
@@ -143,6 +150,8 @@
   $('clearBtn').addEventListener('click', () => resetInputs(false));
   $('runBtn').addEventListener('click', runProfile);
   for (const id of fields) $(id).addEventListener('input', () => {
+    if (!$('workedExample').hidden) showSample(false);
+    if (!$('output').hidden) $('earlierReport').hidden = false;
     $('dataConfirm').checked = false;
     updateSignIn();
     status();
