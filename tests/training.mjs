@@ -17,8 +17,8 @@ test('library requires a full active account',async()=>{
  assert.equal((await get({},'POST')).code,405);
  assert.match((await start('demo')).main.innerHTML,/Member access required/);
 });
-async function start(id='member',search='',reply='[0,8,5]'){
- const store=new Map(), requests=[], dom={},ui={};
+async function start(id='member',search='',reply='[0,8,5]',store=new Map()){
+ const requests=[], dom={},ui={};
  const element=k=>dom[k]??={focus(){},before(){},querySelector:element,style:{setProperty(){}},innerHTML:'',getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:s=>({width:s.length*20})},{get:(o,k)=>o[k]||(()=>{})})};
  const db={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const ctx={localStorage:db,addEventListener(){},window:{BILAuth:{init:async()=>({}),workspace:async()=>db,state:{profile:{id}},authHeaders:async()=>({})},scrollTo(){}},location:{protocol:id==='local'?'file:':'https:',search},document:{querySelectorAll:()=>[],querySelector:element,addEventListener:(k,v)=>ui[k]=v},performance:{now:()=>0},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:async(path,o)=>{if(path==="/api/training")return {ok:id!=="demo",status:id==="demo"?403:200,json:async()=>library};requests.push([path,JSON.parse(o.body)]);return {ok:true,json:async()=>({result:'What matters?',reply})}}};
@@ -159,3 +159,36 @@ test('Claude plan requires opt-in, validates tool IDs and waits for member revie
  else {assert.equal(e('#offer').innerHTML,'');assert.match(e('#planStatus').textContent,/unchanged/)}
  }
 })
+
+test('Member can leave during a workflow and resume after reopening Suite Brain',async()=>{
+ const first=await start('member','?view=brain');
+ await first.click('recipe:1');await first.click('pinRun');await first.click('startRun');await first.click('stepDone');
+ const next=await start('member','?view=brain',undefined,first.store);
+ assert.match(next.main.innerHTML,/Continue step 2/);
+ assert.match(next.main.innerHTML,/loadRun:0/);
+ await next.click('continueRun');assert.match(next.main.innerHTML,/Difficult conversation simulator/);
+ await next.click('stepDone');await next.click('stepDone');
+ assert.match(next.main.innerHTML,/Completed/);
+});
+test('Sign-in retry retains the Suite Brain route',async()=>{
+ const view=await start(null,'?view=brain');
+ assert.match(view.main.innerHTML,/%2Ftraining.html%3Fview%3Dbrain/);
+});
+test('Blocked browser storage never reports a successful save',async()=>{
+ const view=await start('member','?view=brain',undefined,{get(){},set(){throw Error('storage disabled')}});
+ await view.click('pinRun');
+ assert.match(view.element('#planStatus').textContent,/visit only/);
+});
+test('Chat sends supported model and returns the plan through the handler',async()=>{
+ const chat=readFileSync(new URL('../api/chat.js',import.meta.url),'utf8');
+ let payload;
+ const ctx={process:{env:{ANTHROPIC_API_KEY:'test'}},AbortSignal,requireEngineAccess:async()=>({tier:'professional'}),demoWatermark:r=>r,fetch:async(url,o)=>{
+   assert.equal(url,'https://api.anthropic.com/v1/messages');
+   payload=JSON.parse(o.body);return {ok:true,json:async()=>({content:[{type:'text',text:'[2,7,5]'}]})}
+ }};
+ vm.runInNewContext(chat.replace(/^import .*/,'').replace('export default ',''),ctx);
+ const view=await start('member','?view=brain');view.element('#planConsent').checked=true;await view.click('aiPlan');
+ const res={setHeader(){},status(code){this.code=code;return this},json(data){this.data=data}};
+ await ctx.handler({method:'POST',body:view.requests[0][1]},res);
+ assert.equal(payload.model,'claude-sonnet-4-6');assert.equal(res.code,200);assert.equal(res.data.reply,'[2,7,5]');
+});
