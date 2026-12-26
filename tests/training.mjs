@@ -20,10 +20,10 @@ test('library requires a full active account',async()=>{
 async function start(id='member',search=''){
  const store=new Map(), requests=[], dom={},ui={};
  const element=k=>dom[k]??={focus(){},before(){},querySelector:element,style:{setProperty(){}},innerHTML:'',getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:s=>({width:s.length*20})},{get:(o,k)=>o[k]||(()=>{})})};
- const db={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+ const db={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const ctx={localStorage:db,addEventListener(){},window:{BILAuth:{init:async()=>({}),workspace:async()=>db,state:{profile:{id}},authHeaders:async()=>({})},scrollTo(){}},location:{protocol:id==='local'?'file:':'https:',search},document:{querySelectorAll:()=>[],querySelector:element,addEventListener:(k,v)=>ui[k]=v},performance:{now:()=>0},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:async(path,o)=>{if(path==="/api/training")return {ok:id!=="demo",status:id==="demo"?403:200,json:async()=>library};requests.push([path,JSON.parse(o.body)]);return {ok:true,json:async()=>({result:'What matters?'})}}};
  await vm.runInNewContext(source,ctx);
- return {store,requests,element,main:element('main'),click:go=>ui.click({target:{closest:()=>({dataset:{go},setAttribute(){}})}})};
+ return {store,requests,element,main:element('main'),click:(go,sure=false)=>ui.click({target:{closest:()=>({dataset:{go,sure},setAttribute(){}})}})};
 }
 test('active member required',async()=>assert.match((await start(null)).main.innerHTML,/Sign in/));
 test('all cases, first attempts, AI consent and weekly score',async()=>{
@@ -91,4 +91,24 @@ test('tree entry, filtering, 12 assistants, choice paths, privacy and separate p
  assert.match(main.innerHTML,/12\/12 tried/);assert.equal(requests.length,9);
  assert.equal(Object.keys(JSON.parse(store.get('bil.training.v1')).log).length,1);
  assert.doesNotMatch(JSON.stringify([...store]),/private draft|afraid/);
+})
+test('Academy workbench, sources, privacy, portfolio and weekly report',async()=>{
+ const {main,click,store,requests,element:e}=await start('member','?view=academy&week=7');
+ assert.match(main.innerHTML,/Ground an answer/);
+ assert.match(main.innerHTML,/My development report/);
+ e('#findSource').oninput({target:{value:'zzz-not-found'}});assert.equal(e('#cardArea').hidden,true);
+ e('#findSource').oninput({target:{value:'Sam'}});assert.match(e('#evidence').textContent,/Sam/);
+ e('#why').onchange({target:{value:'2'}});assert.match(e('#promptText').value,/priorities/);
+ e('#answer').value='Clearly lying. “Made-up text”';await click('audit');
+ assert.match(e('#review').textContent,/no exact match/);assert.match(e('#review').textContent,/certainty/);
+ await click('ai');assert.equal(requests.length,0);e('#ok').checked=true;await click('ai');
+ assert.equal(requests[0][1].angle,'values');assert.doesNotMatch(JSON.stringify(requests),/Made-up/);
+ assert.match(e('#aiProof').textContent,/Question returned/);
+ await click('lesson:11');await click('markUnit');assert.match(e('#assess').textContent,/Complete weeks/);
+ for(let i=0;i<11;i++){await click('lesson:'+i);await click('markUnit')}
+ await click('lesson:11');for(let i=0;i<5;i++)e('#rub'+i).onchange({target:{checked:true}})
+ await click('markUnit');assert.match(main.innerHTML,/12 of 12/);
+ assert.doesNotMatch(JSON.stringify([...store]),/Made-up|What matters/);
+ await click('wipeMem',true);assert.equal(store.has('bil.academy.v1'),false);
+ await click('Weekly');assert.match(main.innerHTML,/My development report/);
 })
