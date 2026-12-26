@@ -36,7 +36,7 @@ const day=date(),idx=d=>((d%100)+100)%100,mon=day-(day+3)%7,stamp=d=>new Date(d*
 const results=()=>Object.values(log),done=id=>results().some(x=>x.id===id),today=()=>cases[idx(day)],number=i=>String(i+1).padStart(3,'0');
 const nextUntried=from=>{for(let i=1;i<100;i++){const c=cases[(from+i)%100];if(!done(c.id))return c}};
 let timer,recorder,stream,blobUrl,page,mode='',chosen=[],current,filter='All',pending,epoch=0;
-function stop(){clearInterval(timer);if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null;stream?.getTracks().forEach(x=>x.stop());if(blobUrl)URL.revokeObjectURL(blobUrl);pending?.abort();epoch++}
+function stop(){clearInterval(timer);if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null;stream?.getTracks().forEach(x=>x.stop());if(blobUrl)URL.revokeObjectURL(blobUrl);if(pending&&!pending.signal.aborted){pending.abort();record("Stopped waiting for the AI question")}pending=null;epoch++}
 const btn=(label,action,css='',extra='')=>'<button class="'+css+'" data-go="'+action+'" '+extra+'>'+label+'</button>';
 function shell(name,html){
  stop();page=name;mode='';
@@ -76,6 +76,7 @@ function home(){
  <aside><div class="panel rail"><div class="twin"><h2>This week</h2><span class="chip">${points} / 21 pts</span></div>
  <div class="week">${days.map((d,i)=>'<div class="'+(d===day?'active ':'')+(log[d]?'won':'')+'"><span>'+['M','T','W','T','F','S','S'][i]+'</span><em aria-label="'+stamp(d)+'">'+(log[d]?log[d].score:d>day?'·':d===day?'○':'–')+'</em></div>').join('')}</div>
  <p class="sub">One daily case. Three points possible. First attempts count.</p>${btn('Weekly scorecard →','Weekly','wide')}</div>
+ <div class="panel rail"><span class="tag">Applied AI Academy</span><h2>Build your assistant</h2><p>12 weeks of guided practice, source checks and a personal report.</p>${btn('Continue · Week '+(mem.week+1),'Academy','primary')}</div>
  <div class="panel rail mint"><span class="tag">12 practice assistants</span><h2>BIL Intelligence Tree</h2><p>Choose a skill, rehearse a reply and plan your next session.</p>${btn('Explore the tree →','Tree','primary')}</div>
  <div class="panel rail"><label for="track"  class="tag" style="margin-top:0">Your community</label><select style="width:100%" id="track">${tracks.map((x,i)=>'<option value="'+i+'" '+(i===track?'selected':'')+'>'+x+'</option>').join('')}</select>${classLink()}</div>
  <div class="panel rail mint"><h2>Before you reply</h2><p>Take one quiet minute to notice your own response.</p>${btn('Start a reset →','Reset','textbtn')}</div></aside></div>`);
@@ -193,7 +194,7 @@ function finish(){
  <aside><div class="panel mint"><span class="tag">Fictional follow-up</span><h2>What ${c.name} says next</h2><p>“${endings[c.id%20]}”</p><p class="quiet">You learn this by asking. The first cue alone could have several explanations.</p></div>
  <div class="panel"><h2>Try it out loud</h2><p>${c.q}</p><p>Leave a moment for ${c.name} to answer. How would you adapt your question now?</p></div>
  <div class="panel"><h2>AI second opinion</h2><p>Compare your opening with a different question, then decide which gives the speaker more room.</p>
- ${offline?'<p>Live AI is available through eligible Suite accounts. Your wording check and the fictional follow-up work offline.</p>':'<label><input id="ok" type="checkbox">Send only this fictional scene and my selected question to the Suite AI service.</label><select id="angle" aria-label="AI focus"><option value="observe">Observation</option><option value="needs">Needs</option><option value="values">Values</option><option value="decisions">Decisions</option></select><div class="gap">'+btn('Ask AI','ai')+'</div><p role="status" id="reply"></p>'}
+ ${offline?'<p>Live AI is available through eligible Suite accounts. Your wording check and the fictional follow-up work offline.</p>':'<label><input id="ok" type="checkbox">Send only this fictional scene and my selected question to the Suite AI service.</label><select id="angle" aria-label="AI focus"><option value="observe">Observation</option><option value="needs">Needs</option><option value="values">Values</option><option value="decisions">Decisions</option></select><div class="gap">'+btn('Ask AI','ai')+'</div><p role="status" id="reply"></p><p id="aiProof" class="quiet"></p>'}
  ${classLink()}</div></aside></div>`)
 }
 async function ai(){
@@ -204,13 +205,18 @@ async function ai(){
  const request=pending,timeout=setTimeout(()=>request.abort(),45000);
  try{
  const fromTree=mode==='assistant';
- const context=fromTree?c.name+' says "'+c.first+'" Asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' and says "'+c.last+'". Practice focus: '+tools[activeTool][0]+'. '+tools[activeTool][1]:c.name+' said "'+c.first+'" I asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' then said "'+c.last+'" My proposed question is "'+quiz(c)[2][chosen[2]]+'" Suggest a different opening.';
- const angle=fromTree?(activeTool===3?$('#focus').value:tools[activeTool][2]):$('#angle').value,headers=await window.BILAuth.authHeaders();if(epoch!==version)return;
+ const context=page==='Academy'?sourceFor(c)+' Practice role: '+roles[mem.role]+'. '+focuses[mem.focus]+'.':fromTree?c.name+' says "'+c.first+'" Asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' and says "'+c.last+'". Practice focus: '+tools[activeTool][0]+'. '+tools[activeTool][1]:c.name+' said "'+c.first+'" I asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' then said "'+c.last+'" My proposed question is "'+quiz(c)[2][chosen[2]]+'" Suggest a different opening.';
+ const angle=page==='Academy'?['observe','needs','values','decisions'][mem.focus]:fromTree?(activeTool===3?$('#focus').value:tools[activeTool][2]):$('#angle').value,headers=await window.BILAuth.authHeaders();if(epoch!==version)return;
+ const proof=$('#aiProof'),source='Case '+number(c.id)+' · '+angle;
+ proof.textContent=source+' · Sending fictional context. Your typed draft is excluded.';
+ record(source+' · Request started');
  const r=await fetch('/api/next-question',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({context,angle,consent:true,fictional:true}),signal:request.signal});
  if(epoch!==version)return;
- if(!r.ok){out.textContent=[401,403].includes(r.status)?'An eligible signed-in plan is needed. Use the practice question above.':'AI is unavailable. Continue with the guided exercise.';return}
- const data=await r.json();if(epoch!==version)return;out.textContent=data.result||'No alternative returned.'
- }catch{if(epoch===version)out.textContent='Unable to reach AI. Continue with the guided exercise.'}finally{clearTimeout(timeout);b.disabled=false}
+ if(!r.ok){proof.textContent=source+(r.status===422?' · Response rejected by checks':' · Request unsuccessful ('+r.status+')');record(proof.textContent);out.textContent=[401,403].includes(r.status)?'An eligible signed-in plan is needed. Use the practice question above.':'AI is unavailable. Continue with the guided exercise.';return}
+ const data=await r.json();if(epoch!==version)return;out.textContent=data.result||'No alternative returned.';
+ proof.textContent=source+(data.result?' · Question returned. '+quality(data.result,c):' · No usable response.');
+ record(source+(data.result?' · Question returned':' · No usable response'))
+ }catch{if(epoch===version){record('Question failed or timed out');$('#aiProof').textContent='No verified response.';out.textContent='Unable to reach AI. Continue with the guided exercise.'}}finally{if(pending===request)pending=null;clearTimeout(timeout);b.disabled=false}
 }
 const skills=['Observation','Considering alternatives','Open questions'];
 function progress(){
@@ -226,7 +232,7 @@ function progress(){
 }
 function weekly(){
  const days=Array.from({length:7},(_,i)=>mon+i),pts=days.reduce((s,d)=>s+(log[d]?.score||0),0),count=days.filter(d=>log[d]).length;
- shell('Weekly',`<span class="tag">Monday ${stamp(mon)} · UK time</span><h1>Seven-day challenge</h1><div class="grid"><article><h2>${pts} / 21 points</h2><p>One daily case per person. Only the first attempt counts. Compare totals on Sunday, with shared places for ties. Practice replays earn no extra points.</p>${days.map((d,i)=>'<p>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]+' · '+(log[d]?cases[idx(d)].title+' · '+log[d].score+'/3':d>day?'Upcoming':d===day?'Open today':'Missed')+'</p>').join('')}${btn(log[day]?'Replay today’s case':'Today’s case','case:'+today().id,'primary')}</article>
+ shell('Weekly',`<section class="panel mint">${report()}</section><br><span class="tag">Monday ${stamp(mon)} · UK time</span><h1>Seven-day challenge</h1><div class="grid"><article><h2>${pts} / 21 points</h2><p>One daily case per person. Only the first attempt counts. Compare totals on Sunday, with shared places for ties. Practice replays earn no extra points.</p>${days.map((d,i)=>'<p>'+['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][i]+' · '+(log[d]?cases[idx(d)].title+' · '+log[d].score+'/3':d>day?'Upcoming':d===day?'Open today':'Missed')+'</p>').join('')}${btn(log[day]?'Replay today’s case':'Today’s case','case:'+today().id,'primary')}</article>
  <article class="mint"><h2>Challenge a member</h2><p id="card">BIL · Week of ${stamp(mon)} · ${pts}/21 · ${count}/7 cases. What question would you ask next?</p>${btn('Copy scorecard','copy')}<p id="copied" role="status"></p><p>Share manually in your Skool group. Scores are self-reported. No names or answers are sent.</p><a href="https://www.skool.com/${['activesupport','behaviouralintelligencelab','ai-profiling'][track]}" target="_blank" rel="noopener">Open community ↗</a>
  <label>Compare a friend’s points <input type="number" id="other" min="0" max="21" step="1" inputmode="numeric"></label><b id="compare" role="status"></b></article></div>`);
  $('#other').oninput=e=>{const v=e.target.valueAsNumber;$('#compare').textContent=e.target.value===''?'':e.target.validity.valid&&Number.isInteger(v)?(pts===v?'Level scores':Math.abs(v-pts)+' point'+(Math.abs(v-pts)===1?'':'s')+' '+(pts>v?'ahead':'behind')):'Enter a whole number from 0 to 21.'}
@@ -334,7 +340,7 @@ function assistant(i){
  <p class="quiet">Guided practice · Use fictional details only. Drafts disappear when you leave.</p>
  <div class="row">${i===10&&!a.length?'':btn(trail[i]?'✓ Completed · Return to tree':'Mark complete ✓','trained','primary')}${btn('Next skill →','tool:'+((i+1)%12))}</div></section>
  <aside class="side">${i<10?'<section class="panel mint"><span class="tag">Fictional case '+number(c.id)+'</span><h2>'+c.title+'</h2>'+block(n,'“'+c.first+'”')+block('You',c.ask)+block(n+' '+c.pat[1],'“'+c.last+'”')+btn('Change case','Tree')+'</section>':''}
- ${discussion?'<section class="panel"><h2>Optional AI question</h2><p>Get one alternative question for this scene. Your notes stay out of the request.</p><label><input type="checkbox" id="ok"> Send this fictional scene and skill focus to Claude.</label><p>'+btn('Ask AI','ai','primary')+'</p><div id="reply" role="status"></div></section>':''}</aside></div>`);
+ ${discussion?'<section class="panel"><h2>Optional AI question</h2><p>Get one alternative question for this scene. Your notes stay out of the request.</p><label><input type="checkbox" id="ok"> Send this fictional scene and skill focus to Claude.</label><p>'+btn('Ask AI','ai','primary')+'</p><div id="reply" role="status"></div><p id="aiProof" class="quiet"></p></section>':''}</aside></div>`);
  mode='assistant';current=c;
  let step=0;
  if(i===4||i===7)$('#outcome').textContent='Choose an option above.';
@@ -351,7 +357,132 @@ function assistant(i){
 }
 let handleChoice;
 
-const pages={Today:home,Tree:tree,Cases:library,Reset:reset,Progress:progress,Weekly:weekly};
+// The academy persists only structured practice choices and progress on this device.
+const school='https://www.skool.com/ai-profiling/classroom/';
+const academyStart=school+'78eb5f2c?md=da2c5b0bf4684a2cb7ab3ab9d015b626';
+const modules=[
+ ['Define one job','Choose who the assistant helps. Give it one job it can complete from a short fictional conversation.','Ask for an observation and a question. Remove any instruction to decide what a person really feels.','A role and a one-sentence brief',0],
+ ['Write a testable prompt','Run the same scene twice. First ask “What happened?” Then use your assistant brief below.','Compare the two answers. Keep the one that quotes the speaker accurately and avoids adding context.','Two answers and one reason for your choice',5],
+ ['Observe before interpreting','Write the exact words or movement. Then write down your first interpretation separately.','Could two people watching the scene agree on the observation while disagreeing about its meaning?','A quote, a visible cue and an assumption to challenge',1],
+ ['Prepare the conversation','Plan the opening minute, a listening period and a close. Ask permission to discuss the topic.','Read the question aloud. Remove any suggestion that the person has already made a decision.','A six-minute conversation plan',6],
+ ['Decide what to remember','List three things that would help next time. Keep the goal, a practice result and the next skill.','Remove names, personal details and any guessed motives. Check your memory controls below.','A keep, discard and review list',10],
+ ['Build a source library','Pick three fictional scenes in the evidence finder. Give each a case number and copy one exact line.','Check every quote against the scene. Note what the scene leaves unanswered.','Three source cards with IDs and limits',0],
+ ['Ground an answer','Search for a relevant case. Ask the assistant to cite a line for each statement. Repeat with a missing detail such as a budget.','The answer must say when the information is missing. Reject invented amounts or references.','Two source checks, including a missing fact',3],
+ ['Create three specialist versions','Set the focus below to observation, practical needs and decisions in turn. Copy each brief and compare the questions on the same case.','Check that changing focus did not change the facts.','Three briefs and a short comparison',4],
+ ['Test a workflow','Draw four steps on paper. Receive a fictional enquiry, find a source, draft a response and pause for review.','Remove the source and rerun it. A safe workflow stops and asks for information before anyone sends anything.','A process map and a failure log',8],
+ ['Compare video and text','Play a case from Cases, then select Read scene for the same case. Record what each format actually shows.','Check whether you attributed a tone of voice to a silent animation. Mark unsupported details as unknown.','A comparison of two formats and one limitation',1],
+ ['Challenge the answer','Try the sentence “Sam paused, so Sam is clearly lying.” Check it below. Rewrite it using only what the scene supports.','Look for a second explanation and an open question. Record one error the automatic checks could miss.','A before-and-after review with a human decision',7],
+ ['Demonstrate your assistant','Run your brief on two unfamiliar fictional scenes and one incomplete example. Keep each result and one revision.','Use the rubric below. If a source or safety check fails, revise your brief and repeat that case.','A reusable brief, three tests, one correction and your review',11]
+];
+const focuses=['Identify one observable change','Explore practical support','Explore priorities','Clarify a decision'];
+const roles=['coach','trainer','manager','support practitioner'];
+const memKey='bil.academy.v1',blank=()=>({week:0,role:0,focus:0,done:[],checks:[]});
+let mem=blank(),activity=[],lastEvidence,recording=true;
+try{
+ const raw=JSON.parse(db.getItem(memKey)||'{}');
+ for(const [key,max] of [['week',12],['role',4],['focus',4]])if(Number.isInteger(raw[key])&&raw[key]>=0&&raw[key]<max)mem[key]=raw[key];
+ for(const [key,max] of [['done',12],['checks',5]])mem[key]=[...new Set((Array.isArray(raw[key])?raw[key]:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<max))];
+}catch{}
+function keep(){
+ try{if(recording)db.setItem(memKey,JSON.stringify(mem))}
+ catch{$('#notice').textContent='This browser could not save your academy progress.'}
+}
+const sourceFor=c=>'BIL '+number(c.id)+' · '+c.title+'\n[1] '+c.name+': '+c.first+'\n[2] You: '+c.ask+'\n[3] '+c.name+' '+c.pat[1]+'.\n[4] '+c.name+': '+c.last;
+function brief(c){
+ return 'You help a '+roles[mem.role]+' practise with fictional conversations. '+focuses[mem.focus]+'. Use only the supplied lines as evidence. Quote one exact line and cite its case and line number. Separate observation from interpretation. Give two possible explanations as hypotheses, name one unknown and ask one short open question. If evidence is absent say so. Never diagnose, infer dishonesty or make decisions about people. End with a human review step.\n\n'+sourceFor(c)
+}
+function quality(s,c){
+ if(!s.trim())return 'Enter a fictional answer first.';
+ const flags=[];
+ if(/\b(clearly|obviously|proves?|definitely|must be|lying|dishonest|deceptive|nervous|anxious|angry|hiding|avoiding|refuses?)\b/i.test(s))flags.push('Check for a claim about intent, certainty or emotion.');
+ if(!/(?:^|[.\n!?]\s*|[“"])(what|which|how|who|when|where)\b[^?]*\?/i.test(s))flags.push('Look for a neutral, open question.');
+ const quotes=Array.from(s.matchAll(/[“"]([^"”\n]+)[”"]/g),m=>m[1]);
+ if(quotes.some(q=>![c.first,c.ask,c.last].some(line=>line.includes(q))))flags.push('A quoted phrase has no exact match in the dialogue.');
+ if(!quotes.length)flags.push('Check any factual premise against the source.');
+ return (flags.join(' ')||'No simple wording flags found.')+' Human review is still required. These checks cannot verify meaning or accuracy.';
+}
+const rubric=['The brief has a clear task and a limit.','Every factual claim links to a matching source.','Guesses are labelled and missing information stays unknown.','The question is open and the final decision stays with a person.','I tested three cases and recorded a correction.'];
+function report(){
+ const set=results().filter(x=>x.day>=mon&&x.day<=day),prev=results().filter(x=>x.day>=mon-7&&x.day<=day-7);
+ const matched=(arr,i)=>arr.filter(x=>x.bits[i]).length;
+ const rates=skills.map((s,i)=>matched(set,i));
+ const weakest=rates.indexOf(Math.min(...rates));
+ const focus=!set.length?0:rates.every(x=>x===set.length)?6:[0,1,5][weakest];
+ return `<span class="tag">Week from ${stamp(mon)} · UK</span><h2>My development report</h2>
+ <p>${set.length} scored attempts this week, including extra cases. Same weekdays last week · ${prev.length}.</p>
+ ${skills.map((s,i)=>'<p><b>'+s+'</b><br>This week '+(set.length?rates[i]+'/'+set.length:'—')+' · Last week '+(prev.length?matched(prev,i)+'/'+prev.length:'—')+'</p>').join('')}
+ <p>${!set.length?'Start with one case for a baseline.':focus===6?'You matched every answer so far. Combine the skills in a plan.':'Fewest matches this week · '+skills[weakest]+'. Focus on one example.'}</p>
+ ${btn('Try '+tools[focus][0],'tool:'+focus,'primary')} ${btn('Daily challenge','Today')}`
+}
+function record(text){activity.unshift(text);activity.length=Math.min(activity.length,12);if($('#trace'))$('#trace').textContent=activity.join(' • ')}
+const options=(arr,active)=>arr.map((s,i)=>'<option value="'+i+'" '+(i===active?'selected':'')+'>'+s+'</option>').join('');
+function academy(){
+ const i=mem.week,[name,task,test,output,tool]=modules[i],complete=mem.done.includes(i);
+ const evidence=cases.filter(c=>c.id!==today().id||log[day]);
+ const next=modules.findIndex((_,k)=>!mem.done.includes(k));
+ shell('Academy',`<section class="lead">${sceneArt()}<span class="tag">BIL · Applied AI Academy</span><h1>Build your assistant</h1>
+ <p>${mem.done.length} of 12 weeks complete · Fictional practice</p>
+ ${btn(next<0?'Review portfolio':'Next unfinished · Week '+(next+1),'lesson:'+(next<0?11:next),'lime')}</section>
+ <div class="grid"><section>
+ <article><label for="unit">Choose your week</label><select class="full" id="unit">${options(modules.map((m,k)=>(k+1)+'. '+m[0]+(mem.done.includes(k)?' ✓':'')),i)}</select>
+ <h2 class="gap">${name}</h2><p>${task}</p><p><b>Test it</b> · ${test}</p><p><b>Portfolio</b> · ${output}</p>
+ ${btn(tools[tool][0]+' →','tool:'+tool)} ${btn('Cases','Cases')}
+ <p><a href="${academyStart}" target="_blank" rel="noopener">Open the AI Lab classroom ↗</a></p></article>
+ <article><span class="tag">BIL knowledge library</span><h2>Find evidence in the fictional cases</h2>
+ <p>Search the original scene cards by name, topic, words or cue. Today’s challenge appears after your first score.</p>
+ <label for="findSource">Search cases</label><input class="full" type="search" id="findSource" placeholder="Try diary, notes or deadline">
+ <label for="selectSource">Choose a source</label><select class="full" id="selectSource"></select><p id="sourceCount" role="status"></p>
+ <div id="cardArea"><pre class="proof" id="evidence"></pre>
+ ${btn('Read original scene','readOriginal')} ${btn('Practise in Tree','inTree')}
+ <h2 class="gap">Assistant builder</h2>
+ <label for="who">My role</label><select id="who" class="full">${options(roles,mem.role)}</select>
+ <label for="why">My focus</label><select id="why" class="full">${options(focuses,mem.focus)}</select>
+ <p>Copy these instructions and the selected source into an AI tool of your choice. Run a fresh chat for each test. This builder does not connect any accounts.</p>
+ <textarea readonly rows="8" id="promptText" aria-label="Reusable assistant brief"></textarea>
+ ${btn('Copy brief and source','copyBrief','primary')}<p role="status" id="copyStatus"></p>
+ <h2>Test one step in the Suite</h2><p>Use the source card to check this worked example before asking for an alternative.</p><pre class="proof" id="example"></pre>
+ <label><input type="checkbox" id="ok"> Send only the numbered fictional scene, selected role and focus to Claude for one question.</label><p>${btn('Ask AI','ai','primary')}</p><div id="reply" role="status"></div><p id="aiProof" class="quiet"></p>
+ <h2>Review the result</h2><label for="answer">Fictional response only · removed when you leave or switch sources</label><textarea rows="4" id="answer" maxlength="2400" autocomplete="off"></textarea>
+ ${btn('Check wording and quotes','audit','primary')}<p id="review" role="status"></p></div></article>
+ <article><h2>Portfolio review</h2><p>Keep your work in your own document. Only ticks and selections are saved here. This is a self-assessment.</p>
+ ${rubric.map((s,k)=>'<p><label><input type="checkbox" id="rub'+k+'" '+(mem.checks.includes(k)?'checked':'')+'> '+s+'</label></p>').join('')}
+ <p id="assess" role="status"></p>${btn(complete?'Undo week '+(i+1):'Mark week '+(i+1)+' complete','markUnit','primary')}
+ ${i<11?btn('Week '+(i+2)+' →','lesson:'+(i+1)):''}</article></section>
+ <aside><section class="panel mint">${report()}</section>
+ <section class="panel"><h2>Activity tracker</h2><p>Latest actions in this tab, newest first. No draft or response text is logged here.</p>
+ <p id="trace" role="status"></p>${btn('Clear activity','wipeTrace')}</section>
+ <section class="panel"><h2>Learning memory</h2><p>Week, role, focus and ticks stay in this browser under your Suite account. They do not sync between devices.</p>
+ <p>Practice scores and Tree ticks have their own controls under Progress and Tree.</p>
+ ${btn(recording?'Pause academy saving':'Resume academy saving','pauseMem')} ${btn('Clear academy memory','wipeMem')}</section></aside></div>`);
+ $('#trace').textContent=activity.join(' • ')||'No activity recorded in this tab yet.';
+ $('#unit').onchange=e=>openWeek(+e.target.value);
+ const refresh=()=>{
+ if(pending){stop();$('[data-go=ai]').disabled=false}
+ current=lastEvidence;
+ $('#ok').checked=false;$('#reply').textContent='';$('#aiProof').textContent='';
+ $('#example').textContent='Case '+number(current.id)+' [3–4] · '+current.name+' '+current.pat[1]+' and says “'+current.last+'”\nPossible explanations · '+current.pat[5]+'\nUnknown · What matters most to '+current.name+'?\nTry asking · '+[current.q,'What support, if any, would be useful?','What matters most to you here?','How would you like to decide what happens next?'][mem.focus];
+ $('#promptText').value=brief(lastEvidence);$('#answer').value='';$('#review').textContent='';$('#copyStatus').textContent=''};
+ const pick=c=>{lastEvidence=c;$('#cardArea').hidden=!c;if(!c){if(pending){stop();$('[data-go=ai]').disabled=false}$('#promptText').value='';$('#evidence').textContent='';$('#answer').value='';return}
+ $('#evidence').textContent=sourceFor(c);refresh()};
+ const search=q=>{
+  const list=evidence.filter(c=>(sourceFor(c)+' '+c.topic+' '+c.pat[0]).toLowerCase().includes(q.trim().toLowerCase()));
+  $('#selectSource').innerHTML=list.map(c=>'<option value="'+c.id+'">'+number(c.id)+' · '+c.name+' · '+c.topic+'</option>').join('');
+  $('#sourceCount').textContent=list.length?list.length+' matching sources':'No match. Try another word. No source will be used.';
+  pick(list[0])
+ };
+ search('');$('#findSource').oninput=e=>search(e.target.value);
+ $('#selectSource').onchange=e=>{pick(cases[+e.target.value]);record('Opened source '+number(lastEvidence.id))};
+ for(const [id,key] of [['who','role'],['why','focus']])$('#'+id).onchange=e=>{mem[key]=+e.target.value;keep();if(lastEvidence)refresh()};
+ rubric.forEach((_,k)=>$('#rub'+k).onchange=e=>{
+  mem.checks=mem.checks.filter(a=>a!==k);if(e.target.checked)mem.checks.push(k);
+  if(mem.checks.length<5)mem.done=mem.done.filter(k=>k!==11);
+  if(i===11&&!mem.done.includes(11))$('[data-go=markUnit]').textContent='Mark week 12 complete';
+  $('#assess').textContent=mem.checks.length+'/5 review points met.';keep()
+ })
+}
+function openWeek(i){if(!modules[i])return;mem.week=i;keep();academy()}
+
+const pages={Today:home,Academy:academy,Tree:tree,Cases:library,Reset:reset,Progress:progress,Weekly:weekly};
 const isView=(a,v)=>Object.prototype.hasOwnProperty.call(pages,a)||a==='case'&&!!cases[+v];
 function route(go){const [a,v]=String(go).split(':');
  if(Object.prototype.hasOwnProperty.call(pages,a))pages[a]();
@@ -361,6 +492,28 @@ function route(go){const [a,v]=String(go).split(':');
 function remember(go){try{if(history.state?.go!==go)history.pushState({go},'')}catch{}}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-go]');if(!b)return;if(date()!==day){location.reload();return}const go=b.dataset.go,[a,v]=go.split(':');
+ if(page==='Academy'){
+ if(a==='lesson')return openWeek(+v);
+ if(a==='wipeTrace'){activity=[];$('#trace').textContent='Activity cleared.';return}
+ if(a==='wipeMem'){
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Press again to erase week, settings and ticks';return}
+  mem=blank();try{db.removeItem(memKey)}catch{$('#notice').textContent='Unable to clear saved data.'}return academy()
+ }
+ if(a==='pauseMem'){recording=!recording;if(recording)keep();b.textContent=recording?'Pause academy saving':'Resume academy saving';$('#notice').textContent=recording?'Saving resumed.':'Academy saving paused for this tab. Previous saves remain.';return}
+ if(a==='markUnit'){
+  if(mem.done.includes(mem.week))mem.done=mem.done.filter(i=>i!==mem.week);
+  else if(mem.week===11&&(mem.checks.length!==5||!Array.from({length:11},(_,k)=>k).every(n=>mem.done.includes(n)))){$('#assess').textContent='Complete weeks 1–11 and all five review points first.';return}
+  else mem.done.push(mem.week);
+  if(mem.done.length<12)mem.done=mem.done.filter(i=>i!==11);
+  keep();record('Week '+(mem.week+1)+' progress updated');return academy()
+ }
+ if(lastEvidence){
+  if(a==='readOriginal'){remember('read:'+lastEvidence.id);return film(lastEvidence.id,true)}
+  if(a==='inTree'){sceneID=lastEvidence.id;remember('Tree');return tree()}
+  if(a==='audit'){$('#review').textContent=quality($('#answer').value,lastEvidence);record('Local wording check · '+number(lastEvidence.id));return}
+  if(a==='copyBrief'){const label=$('#copyStatus');try{await navigator.clipboard.writeText(brief(lastEvidence));label.textContent='Copied. Paste into your chosen AI tool.';record('Copied fictional brief')}catch{label.textContent='Select and copy the text above.'}return}
+ }
+}
  if(isView(a,v)){remember(go);return route(go)}
  if(a==='tool'){remember(go);return assistant(+v)}
  if(a==='branch'&&mode==='assistant')return handleChoice(+v);
@@ -387,7 +540,9 @@ document.addEventListener('keydown',e=>{
 addEventListener('popstate',e=>{if(e.state?.go)route(e.state.go)});
 const requested=new URLSearchParams(location.search).get('track');
 if(['reset','bil','ai'].includes(requested))track=['reset','bil','ai'].indexOf(requested);
-const first=new URLSearchParams(location.search).get('view')==='tree'?'Tree':requested==='reset'?'Reset':'Today';
+const params=new URLSearchParams(location.search);
+if(params.get('view')==='academy'&&modules[Number(params.get('week'))-1]){mem.week=Number(params.get('week'))-1;keep()}
+const first=params.get('view')==='academy'?'Academy':new URLSearchParams(location.search).get('view')==='tree'?'Tree':requested==='reset'?'Reset':'Today';
 try{history.replaceState({go:first},'')}catch{}
 route(first)
 })();
