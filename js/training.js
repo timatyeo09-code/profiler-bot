@@ -11,7 +11,7 @@ try{
  if(!response.ok)throw Error();
  ({cases,patterns,endings}=await response.json());
  db=await window.BILAuth.workspace();
-}catch{main.innerHTML='<p>Unable to open the member library. Check your connection and sign in again.</p><a href="/login.html?next=%2Ftraining.html">Sign in to practise</a>';return}
+}catch{main.innerHTML='<p>Unable to open the member library. Check your connection and sign in again.</p><a href="/login.html?next=%2Ftraining.html'+(new URLSearchParams(location.search).get("view")==="brain"?"%3Fview%3Dbrain":"")+'">Sign in to practise</a>';return}
 const key='bil.training.v1',links=['https://www.skool.com/activesupport/classroom/09cce11a?md=3b923860826b4178ab3c03cbc45ad885','https://www.skool.com/behaviouralintelligencelab/classroom/54736a40','https://www.skool.com/ai-profiling/classroom/c1422877?md=4d20cb5badb146e1ba46bacb15a3cbeb'];
 let log={},track=1,saved=new Set(),revised=new Set();
 try{
@@ -519,7 +519,7 @@ try{
  if(validPlan(state.running))running=copyPlan(state.running)
 }catch{}
 function persistBrain(){
- try{if(pins.length||running)db.setItem(brainKey,JSON.stringify({pins,running}));else db.removeItem(brainKey)}
+ try{if(pins.length||running)db.setItem(brainKey,JSON.stringify({pins,running}));else db.removeItem(brainKey);return true}
  catch{$('#notice').textContent='Browser storage unavailable. This workflow lasts for this visit only.'}
 }
 function makePlan(kind,id=sceneID){return {kind,scene:usable(id),role:mem.role,focus:recipes[kind][2],steps:recipes[kind][1].slice(),cursor:0}}
@@ -540,12 +540,13 @@ function brain(){
  const r=recommendation();
  const focus=results().length&&Math.max(...r.totals)?[12,3,8][r.worst]:0;
  shell('Brain',`<section class="lead hub">${brainArt()}<span class="tag">BIL · Member workspace</span><h1>Suite Brain</h1>
- <p>What would you like to practise? Build a three-step workflow from your Suite tools.</p>
+ <p>What would you like to practise? Type a goal or try the example below.</p>
  <div class="askrow"><input id="goal" aria-label="Practice goal" maxlength="160" autocomplete="off" placeholder="Help me prepare for a difficult meeting"><button class="lime" data-go="suggest">Build plan →</button></div>
+ <div class="row">${btn('Try a difficult meeting →','recipe:1')}</div>
  <small>Local keyword matching · Fictional practice only. Leave personal details out.</small></section>
  <div class="grid"><section>
  ${running?'<article class="mint"><span class="tag">'+(running.cursor===3?'Completed':'In progress')+' · Case '+number(running.scene)+'</span><h2>'+recipes[running.kind][0]+'</h2><p>'+running.steps.map((k,i)=>(i<running.cursor?'✓ ':'')+actions[k][0]).join(' → ')+'</p><div class="row">'+btn(running.cursor===3?'Run again':'Continue step '+(running.cursor+1),'continueRun','primary')+btn('Close workflow','closeRun')+'</div></article>':''}
- <article><h2>Pick a starting point</h2><div class="choices">${recipes.map(([name],i)=>btn(name,'recipe:'+i)).join('')}</div><p role="status" id="match"></p></article>
+ <article><h2>Pick a starting point</h2><div class="choices">${recipes.map(([name],i)=>btn(name,'recipe:'+i)).join('')}</div><p role="status" tabindex="-1" id="match"></p></article>
  <article id="plan" tabindex="-1"></article>
  </section><aside>
  <div class="panel mint"><span class="tag">My workflows</span><h2>Saved for next time</h2>
@@ -640,7 +641,7 @@ async function manageRun(a,v,b){
  if(a==='pinRun'){
   if(pins.some(p=>JSON.stringify(p)===JSON.stringify(copyPlan(draft)))){$('#planStatus').textContent='Already saved.';return}
   if(pins.length>=8){$('#planStatus').textContent='Remove a saved workflow to make room.';return}
-  pins.unshift(copyPlan(draft));persistBrain();record('Saved '+recipes[draft.kind][0]);brain();$('#planStatus').textContent='Saved in My workflows.'
+  pins.unshift(copyPlan(draft));const stored=persistBrain();record(stored?'Saved '+recipes[draft.kind][0]:'Kept for this visit');brain();$('#planStatus').textContent=stored?'Saved in My workflows.':'Kept for this visit only. Browser storage is unavailable.';$('#plan').focus()
  }
  if(a==='loadRun'&&pins[+v]){draft=copyPlan(pins[+v]);draft.scene=usable(draft.scene);draft.cursor=0;showPlan();$('#planStatus').textContent=draft.scene!==pins[+v].scene?'Today’s case is reserved. A different scene is selected.':'Saved workflow loaded.'}
  if(a==='dropRun'&&pins[+v]){pins.splice(+v,1);persistBrain();brain()}

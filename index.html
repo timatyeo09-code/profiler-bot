@@ -88,7 +88,7 @@
         <nav class="routes" aria-label="Choose your starting point">
           <a href="?audience=organisation#tools" data-audience="organisation" aria-controls="tools-organisation"><span class="route-icon"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-government"/></svg></span><span><strong>I’m evaluating this for my organisation</strong><small>Demos, governance and pilot planning</small></span><span class="arrow" aria-hidden="true">↓</span></a>
           <a href="?audience=practitioner#tools" data-audience="practitioner" aria-controls="tools-practitioner"><span class="route-icon"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cases"/></svg></span><span><strong>I’m a practitioner</strong><small>Observation logs, practice and casework</small></span><span class="arrow" aria-hidden="true">↓</span></a>
-          <a href="?audience=member#tools" data-audience="member" hidden aria-controls="tools-member"><span class="route-icon"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-member"/></svg></span><span><strong>I’m a member</strong><small>Command Centre, training and reviews</small></span><span class="arrow" aria-hidden="true">↓</span></a>
+          <a href="?audience=member#tools" data-audience="member" hidden aria-controls="tools-member"><span class="route-icon"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-member"/></svg></span><span><strong>I’m a member</strong><small>Suite Brain, training and reviews</small></span><span class="arrow" aria-hidden="true">↓</span></a>
         </nav>
         <section class="tool-group" data-group="organisation" id="tools-organisation" aria-labelledby="title-organisation">
           <h2 id="title-organisation">Evaluate the Suite</h2>
@@ -135,9 +135,10 @@
         </section>
         <section class="tool-group" data-group="member" hidden id="tools-member" aria-labelledby="title-member">
           <h2 id="title-member">Member tools</h2>
-          <p class="member-help">New to the Command Centre? <a href="https://www.skool.com/ai-profiling/classroom/c1422877?md=4d20cb5badb146e1ba46bacb15a3cbeb">Open the Skool lesson</a> or open the tool below. Sign in with your Skool email. Access is for existing members and new paid members. If your account isn’t recognised, choose <strong>Request access</strong>.</p>
+          <p class="member-help">Start with <a href="training.html?view=brain">Suite Brain</a>. Try “Help me prepare for a difficult meeting” and select <strong>Build plan</strong>. For the Command Centre, <a href="https://www.skool.com/ai-profiling/classroom/c1422877?md=4d20cb5badb146e1ba46bacb15a3cbeb">open the Skool lesson</a>. Sign in with your Skool email. Access is for existing members and new paid members. If your account isn’t recognised, choose <strong>Request access</strong>.</p>
           <div class="cards">
-            <article class="card"><div class="card-top"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-command"/></svg><span class="open" aria-hidden="true">Open →</span></div><h3><a href="training.html?view=brain" target="_top">Suite Brain</a></h3><p>Describe a practice goal, build a three-step plan and save it for next time. Optional AI suggestions use fictional cases.</p></article>\n            <article class="card"><div class="card-top"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-command"/></svg><span class="open" aria-hidden="true">Open →</span></div><h3><a href="training.html" target="_top">Behavioural Training Centre</a></h3><p>Try a daily fictional scene, practise an open question and track your weekly score. Member sign-in required.</p></article>
+            <article class="card"><div class="card-top"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-command"/></svg><span class="open" aria-hidden="true">Open →</span></div><h3><a href="training.html?view=brain" target="_top">Suite Brain</a></h3><p>Describe a practice goal, build a three-step plan and save it for next time. Optional AI suggestions use fictional cases.</p></article>
+            <article class="card"><div class="card-top"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-command"/></svg><span class="open" aria-hidden="true">Open →</span></div><h3><a href="training.html" target="_top">Behavioural Training Centre</a></h3><p>Try a daily fictional scene, practise an open question and track your weekly score. Member sign-in required.</p></article>
             <article class="card"><div class="card-top"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-command"/></svg><span class="open" aria-hidden="true">Open →</span></div><h3><a href="command-centre.html" target="_top">Profiling Command Centre</a></h3><p>Start with Sam, compare possible explanations and save your next question.</p></article>
             <article class="card"><div class="card-top"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-session"/></svg><span class="open" aria-hidden="true">Open →</span></div><h3><a href="next-session.html" target="_top">Next Session Card</a></h3><p>Turn an observation into three questions and one agreed next step.</p></article>
             <article class="card"><div class="card-top"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-guided"/></svg><span class="open" aria-hidden="true">Open →</span></div><h3><a href="#training" data-tool="training">Video analysis &amp; training</a></h3><p>Practise spotting changes in a short clip and check your observations.</p></article>
@@ -373,6 +374,13 @@ function goHome(){
 // Keep this choice in the URL so a shared device always opens the public directory at /.
 const routes = document.querySelector('.routes');
 const options = routes.querySelectorAll('[data-audience]');
+const intro = document.querySelector('.hero .lead');
+const defaultIntro = intro.textContent;
+const tour = document.querySelector('.hero-actions [data-tool="guided"]');
+const brainLink = document.createElement('a');
+brainLink.className = 'primary';
+brainLink.href = '/training.html?view=brain';
+brainLink.textContent = 'Start with Suite Brain →';
 function chooseDirectory(){
   const params = new URLSearchParams(location.search);
   const audience = params.get('audience');
@@ -381,6 +389,13 @@ function chooseDirectory(){
   const choice = ['organisation', 'practitioner'].includes(requested)
     ? requested : member ? 'member' : 'organisation';
 
+  if (choice === 'member') {
+    if (tour.isConnected) tour.replaceWith(brainLink);
+    intro.textContent = 'Tell Suite Brain what you want to practise. Follow three steps with a fictional case, then save the plan for next time.';
+  } else {
+    if (brainLink.isConnected) brainLink.replaceWith(tour);
+    intro.textContent = defaultIntro;
+  }
   routes.classList.toggle('with-member', member);
   document.querySelector('.logo').href = member ? '/?audience=member' : '/';
   document.querySelectorAll('[data-member-only]').forEach(el => { el.hidden = !member; });
@@ -410,7 +425,6 @@ options.forEach(link => {
     document.getElementById('tools').scrollIntoView({block:'start'});
   });
 });
-chooseDirectory();
 /* Back, Forward and typed #links all land here. */
 function syncFromLocation(){
   chooseDirectory();
@@ -427,6 +441,7 @@ document.querySelectorAll('[data-tool]').forEach(el => {
     openTool(el.dataset.tool, el);
   });
 });
+chooseDirectory();
 homeBtn.addEventListener('click', goHome);
 reloadBtn.addEventListener('click', () => { if (activeTool) showTool(activeTool); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape' && activeTool) goHome(); });
