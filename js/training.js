@@ -52,7 +52,7 @@ function summary(){
 }
 const paths=['Notice your own urge to jump in. Take a comfortable breath before you choose a reply.','Watch for a change. Separate what happened from what you think it means.','Plan your opening question. Try a different wording and compare the two.'];
 function icon(name){
- const lines={Today:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',Cases:'M4 4v16 M9 4v16 M14 5l6 14',Reset:'M3 9h11a3 3 0 1 0-3-3 M3 13h16a2.5 2.5 0 1 0-2-4 M5 17h8a2 2 0 1 1-2 2',Progress:'M4 19V12 M11 19V5 M18 19v-9',Weekly:'M6 3v4 M18 3v4 M3 10h18 M4 5h16v16H4z M9 15l2 2 4-4'}
+ const lines={Tree:'M12 2v20 M4 5v4l8 5 8-5V5 M4 16v2l8 4 8-4v-2',Today:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',Cases:'M4 4v16 M9 4v16 M14 5l6 14',Reset:'M3 9h11a3 3 0 1 0-3-3 M3 13h16a2.5 2.5 0 1 0-2-4 M5 17h8a2 2 0 1 1-2 2',Progress:'M4 19V12 M11 19V5 M18 19v-9',Weekly:'M6 3v4 M18 3v4 M3 10h18 M4 5h16v16H4z M9 15l2 2 4-4'}
  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+lines[name]+'"/></svg>'
 }
 function sceneArt(){
@@ -76,7 +76,8 @@ function home(){
  <aside><div class="panel rail"><div class="twin"><h2>This week</h2><span class="chip">${points} / 21 pts</span></div>
  <div class="week">${days.map((d,i)=>'<div class="'+(d===day?'active ':'')+(log[d]?'won':'')+'"><span>'+['M','T','W','T','F','S','S'][i]+'</span><em aria-label="'+stamp(d)+'">'+(log[d]?log[d].score:d>day?'·':d===day?'○':'–')+'</em></div>').join('')}</div>
  <p class="sub">One daily case. Three points possible. First attempts count.</p>${btn('Weekly scorecard →','Weekly','wide')}</div>
- <div class="panel rail"><label for="track" class="tag" style="margin-top:0">Your community</label><select style="width:100%" id="track">${tracks.map((x,i)=>'<option value="'+i+'" '+(i===track?'selected':'')+'>'+x+'</option>').join('')}</select>${classLink()}</div>
+ <div class="panel rail mint"><span class="tag">12 practice assistants</span><h2>BIL Intelligence Tree</h2><p>Choose a skill, rehearse a reply and plan your next session.</p>${btn('Explore the tree →','Tree','primary')}</div>
+ <div class="panel rail"><label for="track"  class="tag" style="margin-top:0">Your community</label><select style="width:100%" id="track">${tracks.map((x,i)=>'<option value="'+i+'" '+(i===track?'selected':'')+'>'+x+'</option>').join('')}</select>${classLink()}</div>
  <div class="panel rail mint"><h2>Before you reply</h2><p>Take one quiet minute to notice your own response.</p>${btn('Start a reset →','Reset','textbtn')}</div></aside></div>`);
  $('#track').onchange=e=>{track=+e.target.value;save();home()}
 }
@@ -185,10 +186,10 @@ function finish(){
  let repeat=!!log[k];
  if(!repeat){log[k]={day,id:c.id,bits,score,daily};revised.delete(c.id)}
  if(score===3)revised.add(c.id);save()
- const next=nextUntried(c.id);
+ const next=nextUntried(c.id);sceneID=c.id;
  shell('Progress',`<div class="grid"><section><span class="tag">Case ${number(c.id)} · ${repeat?'Replay · first score kept':'First attempt'}</span><h1>${score} / 3</h1><p>${score===3?'You kept the explanation open.':'Compare your answer with the scene.'}</p>
  ${quiz(c).map((r,i)=>'<article><span class="tag">'+(bits[i]?'✓ Matched':'Review')+' · '+skills[i]+'</span><p>You chose “'+r[chosen[i]]+'”</p>'+(bits[i]?'':'<p><b>Try this instead</b><br>'+r[1]+'</p>')+r[4]+'</article>').join('')}
- <div class="row gap">${next?btn('Next untried case →','case:'+next.id,'primary'):''}${btn('Rehearse again','case:'+c.id)}${btn('My progress','Progress')}</div></section>
+ <div class="row gap">${next?btn('Next untried case →','case:'+next.id,'primary'):''}${btn('Rehearse again','case:'+c.id)}${btn('Practise this case in the tree','Tree')}${btn('My progress','Progress')}</div></section>
  <aside><div class="panel mint"><span class="tag">Fictional follow-up</span><h2>What ${c.name} says next</h2><p>“${endings[c.id%20]}”</p><p class="quiet">You learn this by asking. The first cue alone could have several explanations.</p></div>
  <div class="panel"><h2>Try it out loud</h2><p>${c.q}</p><p>Leave a moment for ${c.name} to answer. How would you adapt your question now?</p></div>
  <div class="panel"><h2>AI second opinion</h2><p>Compare your opening with a different question, then decide which gives the speaker more room.</p>
@@ -202,13 +203,14 @@ async function ai(){
  const version=epoch;b.disabled=true;out.textContent='Preparing an alternative…';pending=new AbortController();
  const request=pending,timeout=setTimeout(()=>request.abort(),45000);
  try{
- const context=c.name+' said "'+c.first+'" I asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' then said "'+c.last+'" My proposed question is "'+quiz(c)[2][chosen[2]]+'" Suggest a different opening.';
- const angle=$('#angle').value,headers=await window.BILAuth.authHeaders();if(epoch!==version)return;
+ const fromTree=mode==='assistant';
+ const context=fromTree?c.name+' says "'+c.first+'" Asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' and says "'+c.last+'". Practice focus: '+tools[activeTool][0]+'. '+tools[activeTool][1]:c.name+' said "'+c.first+'" I asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' then said "'+c.last+'" My proposed question is "'+quiz(c)[2][chosen[2]]+'" Suggest a different opening.';
+ const angle=fromTree?(activeTool===3?$('#focus').value:tools[activeTool][2]):$('#angle').value,headers=await window.BILAuth.authHeaders();if(epoch!==version)return;
  const r=await fetch('/api/next-question',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({context,angle,consent:true,fictional:true}),signal:request.signal});
  if(epoch!==version)return;
- if(!r.ok){out.textContent=[401,403].includes(r.status)?'An eligible signed-in plan is needed. Use the practice question above.':'AI is unavailable. Use the written feedback above.';return}
+ if(!r.ok){out.textContent=[401,403].includes(r.status)?'An eligible signed-in plan is needed. Use the practice question above.':'AI is unavailable. Continue with the guided exercise.';return}
  const data=await r.json();if(epoch!==version)return;out.textContent=data.result||'No alternative returned.'
- }catch{if(epoch===version)out.textContent='Unable to reach AI. Your score is saved locally if storage is enabled.'}finally{clearTimeout(timeout);b.disabled=false}
+ }catch{if(epoch===version)out.textContent='Unable to reach AI. Continue with the guided exercise.'}finally{clearTimeout(timeout);b.disabled=false}
 }
 const skills=['Observation','Considering alternatives','Open questions'];
 function progress(){
@@ -244,16 +246,126 @@ function breathe(){
  if(t>=60){clearInterval(timer);$('[data-go=begin]').disabled=false}}
  timer=setInterval(tick,100);tick()
 }
-const pages={Today:home,Cases:library,Reset:reset,Progress:progress,Weekly:weekly};
+// Member practice. Only exercise identifiers and completion dates persist.
+const branches=['Notice the change','Ask without leading','Plan the conversation','Review and develop'];
+const tools=[
+ ['Observation coach','Separate a cue from a conclusion','observe'],
+ ['Behavioural change reviewer','Compare two moments in the same scene','observe'],
+ ['Personal reset coach','Take a minute before you respond','observe'],
+ ['Needs & values explorer','Distinguish practical help from priorities','needs'],
+ ['Decision explorer','Check how a choice will be made','decisions'],
+ ['Neutral question generator','Practise removing an assumption','observe'],
+ ['Six-minute conversation planner','Build a timed opening, check and close','values'],
+ ['Difficult conversation simulator','Try two ways through a disagreement','observe'],
+ ['Negotiation preparation','Prepare options and your limit','decisions'],
+ ['Coaching session planner','Agree a goal and a follow-up','values'],
+ ['Practice assessment','Find the part of your read to work on','observe'],
+ ['Weekly development planner','Turn your results into a practice week','needs']
+];
+const treeKey='bil.practice.tree.v1';
+let trail={},sceneID=log[day]?.id??idx(day+37),activeTool=-1;
+try{
+ const raw=JSON.parse(db.getItem(treeKey)||'{}');
+ tools.forEach((_,i)=>{if(Number.isInteger(raw[i])&&raw[i]>0&&raw[i]<=day)trail[i]=raw[i]});
+}catch{}
+function recommendation(){
+ const a=results(), totals=skills.map((_,i)=>a.filter(x=>!x.bits[i]).length);
+ const worst=totals.indexOf(Math.max(...totals));
+ return {a,totals,worst,id:Math.max(...totals)?[0,1,5][worst]:a.length?6:0}
+}
+function tree(){
+ const r=recommendation(),count=Object.keys(trail).length;
+ const next=[r.id,...tools.map((_,i)=>i)].find(i=>!trail[i])??r.id;
+ const c=cases[sceneID];
+ shell('Tree',`<section class="lead">${sceneArt()}<span class="tag">Member practice · ${count}/12 tried</span>
+ <h1>BIL Intelligence Tree</h1><p>Pick a skill and practise it with one fictional conversation. Start with ${tools[next][0].toLowerCase()}.</p>
+ ${btn('Start · '+tools[next][0]+' →','tool:'+next,'lime')}</section>
+ <div class="panel treebar"><div><label for="scene">Your fictional scene</label>
+ <select id="scene">${cases.filter(x=>x.id!==today().id||log[day]).map(x=>'<option value="'+x.id+'" '+(x.id===c.id?'selected':'')+'>'+number(x.id)+' · '+x.name+' · '+x.topic+'</option>').join('')}</select></div>
+ <div><label for="look">Find an assistant</label><input id="look" type="search" placeholder="Try coaching or negotiation"></div></div>
+ <div class="maproot"><strong>Practice with ${c.name}</strong><br>${c.title}</div><div id="branches"></div>
+ <p class="quiet">Today’s case joins the list after you score it. Ticks show activities you marked complete on this browser. They do not affect your daily score.</p>
+ ${count?btn('Clear tree ticks','wipeTree'):''}`);
+ $('#scene').onchange=e=>{if(cases[+e.target.value]){sceneID=+e.target.value;tree()}};
+ const draw=q=>{
+  const cards=branches.map((group,j)=>{
+   let list=tools.map(([title,summary],i)=>Math.floor(i/3)===j&&(group+' '+title+' '+summary).toLowerCase().includes(q)?
+    btn('<span>'+(trail[i]?'✓ ':String(i+1).padStart(2,'0'))+'</span><strong>'+title+'</strong><small>'+summary+'</small>','tool:'+i,'leaf'):'').join('');
+   return list?'<section><h2>'+group+'</h2>'+list+'</section>':''
+  }).join('');
+  $('#branches').innerHTML=cards||'<p>No matches. Try a shorter word.</p>'
+ };
+ draw('');$('#look').oninput=e=>draw(e.target.value.trim().toLowerCase())
+}
+function storeTrail(){
+ try{db.setItem(treeKey,JSON.stringify(trail))}catch{$('#notice').textContent='Tree progress is available for this visit only.'}
+}
+function assistant(i){
+ if(!tools[i])return;
+ activeTool=i;
+ const c=cases[sceneID],n=c.name,t=c.topic,r=recommendation(),a=r.a;
+ const block=(name,text)=>'<h3>'+name+'</h3><p>'+text+'</p>';
+ const field=(name,k=0)=>'<label class="note" for="draft'+k+'">'+name+'</label><textarea id="draft'+k+'" rows="2" maxlength="400" autocomplete="off"></textarea>';
+ const reveal=(name,body)=>'<details class="hint"><summary>'+name+'</summary>'+body+'</details>';
+ const week=weekDays().map(d=>log[d]).filter(Boolean);
+ const plan=['Describe exactly what changed.','Give two plausible explanations.','Ask one open question.'][r.worst];
+ const choices=(items,withOutput=true)=>items.map((x,k)=>btn(x[0],'branch:'+k,'path')).join('')+(withOutput?'<div id="outcome" aria-live="polite"></div>':'');
+ const turns=[
+  [['“You seem to have made up your mind.”','“That’s not what I meant.”','You assigned a position. Acknowledge that and ask what you missed.'],['“What would you like me to understand?”','“I want to know what happens if the plan changes.”','Ask which part of the plan would be useful to go through first.']],
+  [['“Let’s go ahead anyway.”','“I still don’t know what I’m agreeing to.”','Pause. Offer time to check the details.'],['“Which part shall we look at together?”','“Could we go through the timing first?”','Agree what to check and ask when to revisit it.']]
+ ];
+ const drills=[
+ ()=>block('What could a recording confirm?','Write one thing you saw or heard. Leave out the reason.')+field('My observation')+reveal('Compare with the scene',block('Observable',n+' '+c.pat[1]+'.')+block('Still untested','“'+c.pat[4]+'” goes further than the evidence. '+c.pat[5])),
+ ()=>block('Before','“'+c.first+'”')+block('After the topic changed to '+t,'“'+c.last+'”')+field('What changed?')+field('What else could account for it?',1)+reveal('Review the change',block(c.pat[0],n+' '+c.pat[1]+'. '+c.pat[5]+' One exchange cannot establish a habit.')),
+ ()=>block('One quiet minute','Sit somewhere safe. Breathe normally and stop if uncomfortable. Never practise while driving.')+'<div class="panel dark"><div id="ring">Ready</div><p id="cue" role="status">Notice your pace.</p>'+btn('Begin minute','begin','lime')+' '+btn('Stop','tool:2')+'</div>'+field('What would you say now?'),
+ ()=>block('Two different checks','Compare “What would help with '+t+'?” with “What matters most to you about '+t+'?”')+field('Which question would you ask first, and why?')+reveal('Compare the two approaches','The first invites practical support. The second explores priorities. Let '+n+' tell you if neither fits.')+'<label for="focus">Focus for an optional AI question</label><select id="focus"><option value="needs">Practical needs</option><option value="values">Values</option></select>',
+ ()=>block('Map the decision','A reply about '+t+' does not tell you who decides. Choose a gap to check.')+choices([['Who is involved?'],['What information is missing?'],['When to revisit?']])+field('Write a next step that leaves the choice open.'),
+ ()=>block('Remove the assumption','Rewrite “Why are you against '+t+'?” without assuming opposition.')+'<label for="line">Your question</label><textarea id="line" rows="3" maxlength="220"></textarea>'+btn('Check my wording','check','primary')+'<div id="tips" role="status"></div>'+reveal('See another opening','How would you like to approach '+t+'?'),
+ ()=>block('0–1 min · Agree a purpose','“Would it be useful to talk about '+t+'?”')+field('Opening line')+block('1–4 min · Explore',c.q+' Listen, then repeat back the key words.')+field('What will you check?',1)+block('4–6 min · Agree a next step','“What, if anything, would you like to happen next?”')+field('How will you close?',2),
+ ()=>block('A possible continuation',n+' adds, “You’re putting words in my mouth.” Choose your reply. Try both routes to see how they differ.')+choices(turns[0]),
+ ()=>block('Separate your limit from their preference','Imagine you can offer a short trial or a later review of '+t+'. You cannot promise a permanent change.')+field('What can I offer?')+field('What must I check before agreeing?',1)+field('What if neither option works?',2)+reveal('Rehearse the offer','“I can offer a trial or a later review. How would either fit for you? We can pause if neither helps.”'),
+ ()=>block('Agree the aim','“What would make this conversation about '+t+' useful to you?”')+field('How will you check the goal?')+block('Invite options','“What have you already considered?” Allow time before offering ideas.')+field('What could '+n+' choose to try?',1)+block('Check back','“How would you like to review that?”')+field('Agree a follow-up, if wanted',2),
+ ()=>a.length?block('Across '+a.length+' first attempts','Matches with the practice key. These results describe your quiz answers only.')+skills.map((s,k)=>'<p>'+s+' · '+(a.length-r.totals[k])+'/'+a.length+'</p><progress aria-label="'+s+'" max="'+a.length+'" value="'+(a.length-r.totals[k])+'"></progress>').join('')+block('Suggested focus',Math.max(...r.totals)?plan:'Try applying all three skills in a conversation plan.')+btn(tools[r.id][0]+' →','tool:'+r.id,'primary'):block('Build a baseline','Complete one scored case to see your strengths and a recommended exercise here.')+btn('Play today’s case','case:'+today().id,'primary'),
+ ()=>block('Week of '+stamp(mon),week.length+' of 7 daily cases · '+week.reduce((sum,x)=>sum+x.score,0)+' of 21 possible points.')+block('Session 1 · '+tools[r.id][0],a.length&&Math.max(...r.totals)?plan:'Use one fictional case to practise listening before you reply.')+btn('Start this skill','tool:'+r.id)+block('Session 2 · Rehearse','Try both replies in the conversation simulator. Rewrite the less helpful one.')+btn('Open simulator','tool:7')+block('Session 3 · Reflect','Compare your first attempts and take one improved question to the group.')+btn('Weekly scorecard','Weekly')+field('One thing I will practise next week')
+ ];
+ const discussion=i<10&&i!==2;
+ shell('Tree',`<div class="twin">${btn('← Intelligence Tree','Tree')}<span class="chip">${i+1} / 12 · ${branches[Math.floor(i/3)]}</span></div>
+ <h1 class="gap">${tools[i][0]}</h1><div class="grid lab"><section class="panel drill">${drills[i]()}
+ <p class="quiet">Guided practice · Use fictional details only. Drafts disappear when you leave.</p>
+ <div class="row">${i===10&&!a.length?'':btn(trail[i]?'✓ Completed · Return to tree':'Mark complete ✓','trained','primary')}${btn('Next skill →','tool:'+((i+1)%12))}</div></section>
+ <aside class="side">${i<10?'<section class="panel mint"><span class="tag">Fictional case '+number(c.id)+'</span><h2>'+c.title+'</h2>'+block(n,'“'+c.first+'”')+block('You',c.ask)+block(n+' '+c.pat[1],'“'+c.last+'”')+btn('Change case','Tree')+'</section>':''}
+ ${discussion?'<section class="panel"><h2>Optional AI question</h2><p>Get one alternative question for this scene. Your notes stay out of the request.</p><label><input type="checkbox" id="ok"> Send this fictional scene and skill focus to Claude.</label><p>'+btn('Ask AI','ai','primary')+'</p><div id="reply" role="status"></div></section>':''}</aside></div>`);
+ mode='assistant';current=c;
+ let step=0;
+ if(i===4||i===7)$('#outcome').textContent='Choose an option above.';
+ handleChoice=k=>{
+  const out=$('#outcome');
+  if(i===4){out.textContent=['Who, if anyone, would you like to involve?','What would help you decide about '+t+'?','When would it be useful to revisit this?'][k];return}
+  if(i!==7||step>1||!turns[step][k])return;
+  const [line,reply,tip]=turns[step][k];
+  if(!step)document.querySelectorAll('.path').forEach(b=>b.disabled=true);
+  if(!step&&k===0)turns[1]=[['“You did sound certain.”','“Can we leave this for now?”','Respect the pause and leave the timing with them.'],['“I jumped ahead. What did I miss?”','“I just need time to think.”','Give them time. Ask whether they want to revisit it later.']];
+  step++;
+  out.innerHTML=block('You',line)+block(n,reply)+block('Review',tip)+(step===1?choices(turns[1],false):btn('Try another route','tool:7'))
+ }
+}
+let handleChoice;
+
+const pages={Today:home,Tree:tree,Cases:library,Reset:reset,Progress:progress,Weekly:weekly};
 const isView=(a,v)=>Object.prototype.hasOwnProperty.call(pages,a)||a==='case'&&!!cases[+v];
 function route(go){const [a,v]=String(go).split(':');
  if(Object.prototype.hasOwnProperty.call(pages,a))pages[a]();
+ else if(a==='tool'&&tools[+v])assistant(+v);
  else if((a==='case'||a==='read')&&cases[+v])film(+v,a==='read');
  else home()}
 function remember(go){try{if(history.state?.go!==go)history.pushState({go},'')}catch{}}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-go]');if(!b)return;if(date()!==day){location.reload();return}const go=b.dataset.go,[a,v]=go.split(':');
  if(isView(a,v)){remember(go);return route(go)}
+ if(a==='tool'){remember(go);return assistant(+v)}
+ if(a==='branch'&&mode==='assistant')return handleChoice(+v);
+ if(a==='trained'&&mode==='assistant'){trail[activeTool]=day;storeTrail();remember('Tree');return tree()}
+ if(a==='wipeTree'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Press again to clear ticks';return}trail={};storeTrail();return tree()}
  if(a==='filter'){filter=v;library()}
  if(a==='all'){query='';filter='All';library()}
  if(a==='read'){remember('read:'+v);film(+v,true)}
@@ -275,8 +387,9 @@ document.addEventListener('keydown',e=>{
 addEventListener('popstate',e=>{if(e.state?.go)route(e.state.go)});
 const requested=new URLSearchParams(location.search).get('track');
 if(['reset','bil','ai'].includes(requested))track=['reset','bil','ai'].indexOf(requested);
-const first=requested==='reset'?'Reset':'Today';
+const first=new URLSearchParams(location.search).get('view')==='tree'?'Tree':requested==='reset'?'Reset':'Today';
 try{history.replaceState({go:first},'')}catch{}
 route(first)
 })();
+
 
