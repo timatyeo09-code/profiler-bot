@@ -17,11 +17,11 @@ test('library requires a full active account',async()=>{
  assert.equal((await get({},'POST')).code,405);
  assert.match((await start('demo')).main.innerHTML,/Member access required/);
 });
-async function start(id='member'){
+async function start(id='member',search=''){
  const store=new Map(), requests=[], dom={},ui={};
  const element=k=>dom[k]??={focus(){},before(){},querySelector:element,style:{setProperty(){}},innerHTML:'',getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:s=>({width:s.length*20})},{get:(o,k)=>o[k]||(()=>{})})};
  const db={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
- const ctx={localStorage:db,addEventListener(){},window:{BILAuth:{init:async()=>({}),workspace:async()=>db,state:{profile:{id}},authHeaders:async()=>({})},scrollTo(){}},location:{protocol:id==='local'?'file:':'https:',search:''},document:{querySelector:element,addEventListener:(k,v)=>ui[k]=v},performance:{now:()=>0},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:async(path,o)=>{if(path==="/api/training")return {ok:id!=="demo",status:id==="demo"?403:200,json:async()=>library};requests.push([path,JSON.parse(o.body)]);return {ok:true,json:async()=>({result:'What matters?'})}}};
+ const ctx={localStorage:db,addEventListener(){},window:{BILAuth:{init:async()=>({}),workspace:async()=>db,state:{profile:{id}},authHeaders:async()=>({})},scrollTo(){}},location:{protocol:id==='local'?'file:':'https:',search},document:{querySelectorAll:()=>[],querySelector:element,addEventListener:(k,v)=>ui[k]=v},performance:{now:()=>0},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:async(path,o)=>{if(path==="/api/training")return {ok:id!=="demo",status:id==="demo"?403:200,json:async()=>library};requests.push([path,JSON.parse(o.body)]);return {ok:true,json:async()=>({result:'What matters?'})}}};
  await vm.runInNewContext(source,ctx);
  return {store,requests,element,main:element('main'),click:go=>ui.click({target:{closest:()=>({dataset:{go},setAttribute(){}})}})};
 }
@@ -56,4 +56,39 @@ test('member path, review, search, rehearsal and saved cases',async()=>{
  await click('filter:Review');assert.match(element('.cards').innerHTML,/No matches/)
  await click('all');element('#find').oninput({target:{value:'Sam'}});assert.equal(element('.cards').innerHTML.match(/case:/g).length,5)
  await click('case:0');element('#pause').onclick();assert.equal(element('#pause').textContent,'Resume');element('#pause').onclick();assert.equal(element('#pause').textContent,'Pause')
+})
+
+test('tree entry, filtering, 12 assistants, choice paths, privacy and separate progress',async()=>{
+ const {main,element,requests,store,click}=await start('member','?view=tree');
+ assert.match(main.innerHTML,/BIL Intelligence Tree/);
+ assert.equal(element('#branches').innerHTML.match(/class="leaf"/g).length,12);
+ element('#look').oninput({target:{value:'negotiation'}})
+ assert.equal(element('#branches').innerHTML.match(/class="leaf"/g).length,1);
+ element('#scene').onchange({target:{value:'0'}});
+ for(let i=0;i<12;i++){
+  await click('tool:'+i);
+  assert.match(main.innerHTML,/Mark complete|Build a baseline/);
+  if(i===2){await click('begin');assert.equal(element('#ring').textContent,'60s')}
+  if(i===4){await click('branch:1');assert.match(element('#outcome').textContent,/decide/)}
+  if(i===5){element('#line').value='Are you afraid?';await click('check');assert.match(element('#tips').innerHTML,/assumes an emotion/)}
+  if(i===7){
+    for(const answer of [0,1]){
+      await click('tool:7');await click('branch:'+answer);await click('branch:1');
+      assert.match(element('#outcome').innerHTML,answer?/timing first/:/time to think/);
+    }
+  }
+  if(i===10){await click('case:0');await click('question');for(let k=0;k<3;k++)await click('pick:2');await click('finish');await click('tool:10');assert.match(main.innerHTML,/Across 1 first/)}
+  if(i<10&&i!==2){
+   const size=requests.length;
+   element('#draft0').value='my private draft';
+   element('#ok').checked=false;await click('ai');assert.equal(requests.length,size);
+   element('#ok').checked=true;element('#focus').value='values';await click('ai');
+   const data=requests.at(-1)[1];assert.ok(data.consent&&data.fictional&&data.context.length<=500);assert.match(data.context,/Sam says/);assert.doesNotMatch(data.context,/private draft|afraid/);
+   assert.ok(['observe','values','decisions','needs'].includes(data.angle));assert.equal(element('#reply').textContent,'What matters?');
+  }
+  await click('trained')
+ }
+ assert.match(main.innerHTML,/12\/12 tried/);assert.equal(requests.length,9);
+ assert.equal(Object.keys(JSON.parse(store.get('bil.training.v1')).log).length,1);
+ assert.doesNotMatch(JSON.stringify([...store]),/private draft|afraid/);
 })
