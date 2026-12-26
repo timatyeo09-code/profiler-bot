@@ -42,7 +42,7 @@ function shell(name,html){
  stop();page=name;mode='';
  document.title=name+' · BIL Training';
  $('nav').innerHTML=Object.keys(pages).map(x=>btn(icon(x)+x,x,x===name?'on':'',x===name?'aria-current="page"':'')).join('');
- main.innerHTML=html;main.focus({preventScroll:true});window.scrollTo(0,0)
+ if(name==='Brain')runView=false;main.innerHTML=runBar()+html;main.focus({preventScroll:true});window.scrollTo(0,0)
 }
 function summary(){
  let dates=new Set(results().map(x=>x.day)),streak=0,d=dates.has(day)?day:day-1;
@@ -73,7 +73,7 @@ function home(){
  ${summary()}
  <article><div class="twin"><h2>${due.length?'Practise again':doneNow?'Keep practising':'How it works'}</h2>${btn('All cases →','Cases','textbtn')}</div>
  ${due.length?'<p class="gap">'+due.length+' case'+(due.length===1?'':'s')+' to revisit. A clean replay clears the case from this list and keeps your first score.</p>'+btn('Review '+due[0].title,'case:'+due[0].id,'primary'):doneNow&&next?'<p class="gap">Next up · '+next.title+'</p>'+btn('Try another scene','case:'+next.id,'primary'):'<p class="gap">Watch a short conversation, answer three questions and try your own opening line. Each scene is fictional.</p>'}</article></section>
- <aside><div class="panel rail"><div class="twin"><h2>This week</h2><span class="chip">${points} / 21 pts</span></div>
+ <aside><div class="panel rail mint"><span class="tag">Suite Brain</span><h2>What’s your goal?</h2><p>Turn a task into three steps and save it for next time.</p>${btn(running&&running.cursor<3?'Resume my workflow':'Build a workflow','Brain','primary')}</div><div class="panel rail"><div class="twin"><h2>This week</h2><span class="chip">${points} / 21 pts</span></div>
  <div class="week">${days.map((d,i)=>'<div class="'+(d===day?'active ':'')+(log[d]?'won':'')+'"><span>'+['M','T','W','T','F','S','S'][i]+'</span><em aria-label="'+stamp(d)+'">'+(log[d]?log[d].score:d>day?'·':d===day?'○':'–')+'</em></div>').join('')}</div>
  <p class="sub">One daily case. Three points possible. First attempts count.</p>${btn('Weekly scorecard →','Weekly','wide')}</div>
  <div class="panel rail"><span class="tag">Applied AI Academy</span><h2>Build your assistant</h2><p>12 weeks of guided practice, source checks and a personal report.</p>${btn('Continue · Week '+(mem.week+1),'Academy','primary')}</div>
@@ -198,15 +198,15 @@ function finish(){
  ${classLink()}</div></aside></div>`)
 }
 async function ai(){
- if(offline)return;
+ if(offline||pending)return;
  const out=$('#reply'),b=$('[data-go=ai]'),c=current;
  if(!$('#ok').checked){out.textContent='Confirm the fictional example before sending.';return}
  const version=epoch;b.disabled=true;out.textContent='Preparing an alternative…';pending=new AbortController();
  const request=pending,timeout=setTimeout(()=>request.abort(),45000);
  try{
  const fromTree=mode==='assistant';
- const context=page==='Academy'?sourceFor(c)+' Practice role: '+roles[mem.role]+'. '+focuses[mem.focus]+'.':fromTree?c.name+' says "'+c.first+'" Asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' and says "'+c.last+'". Practice focus: '+tools[activeTool][0]+'. '+tools[activeTool][1]:c.name+' said "'+c.first+'" I asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' then said "'+c.last+'" My proposed question is "'+quiz(c)[2][chosen[2]]+'" Suggest a different opening.';
- const angle=page==='Academy'?['observe','needs','values','decisions'][mem.focus]:fromTree?(activeTool===3?$('#focus').value:tools[activeTool][2]):$('#angle').value,headers=await window.BILAuth.authHeaders();if(epoch!==version)return;
+ const context=page==='Brain'?sourceFor(c)+' Practice role: '+roles[draft.role]+'. '+focuses[draft.focus]+'.':page==='Academy'?sourceFor(c)+' Practice role: '+roles[mem.role]+'. '+focuses[mem.focus]+'.':fromTree?c.name+' says "'+c.first+'" Asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' and says "'+c.last+'". Practice focus: '+tools[activeTool][0]+'. '+tools[activeTool][1]:c.name+' said "'+c.first+'" I asked "'+c.ask+'" '+c.name+' '+c.pat[1]+' then said "'+c.last+'" My proposed question is "'+quiz(c)[2][chosen[2]]+'" Suggest a different opening.';
+ const angle=page==='Brain'?['observe','needs','values','decisions'][draft.focus]:page==='Academy'?['observe','needs','values','decisions'][mem.focus]:fromTree?(activeTool===3?$('#focus').value:tools[activeTool][2]):$('#angle').value,headers=await window.BILAuth.authHeaders();if(epoch!==version)return;
  const proof=$('#aiProof'),source='Case '+number(c.id)+' · '+angle;
  proof.textContent=source+' · Sending fictional context. Your typed draft is excluded.';
  record(source+' · Request started');
@@ -470,7 +470,7 @@ function academy(){
   $('#sourceCount').textContent=list.length?list.length+' matching sources':'No match. Try another word. No source will be used.';
   pick(list[0])
  };
- search('');$('#findSource').oninput=e=>search(e.target.value);
+ search('');if(brainCase!==null&&unlocked(brainCase)){$('#selectSource').value=String(brainCase);pick(cases[brainCase])}brainCase=null;$('#findSource').oninput=e=>search(e.target.value);
  $('#selectSource').onchange=e=>{pick(cases[+e.target.value]);record('Opened source '+number(lastEvidence.id))};
  for(const [id,key] of [['who','role'],['why','focus']])$('#'+id).onchange=e=>{mem[key]=+e.target.value;keep();if(lastEvidence)refresh()};
  rubric.forEach((_,k)=>$('#rub'+k).onchange=e=>{
@@ -482,7 +482,176 @@ function academy(){
 }
 function openWeek(i){if(!modules[i])return;mem.week=i;keep();academy()}
 
-const pages={Today:home,Academy:academy,Tree:tree,Cases:library,Reset:reset,Progress:progress,Weekly:weekly};
+// Suite Brain uses a fixed action catalogue. Typed goals never leave this tab.
+const brainKey='bil.brain.v1';
+const actions=[
+ ...tools.map(([label,hint],i)=>[label,hint,'tool:'+i]),
+ ['Play the scene','Watch once, complete the three questions and review the result.','play'],
+ ['Check the evidence','Inspect numbered lines and check a fictional answer.','source'],
+ ['Build an assistant','Create a reusable prompt with the chosen case.','build'],
+ ['Weekly report','Compare practice results with the same days last week.','Weekly'],
+ ['Read the transcript','Compare exact words with the silent animation.','script'],
+ ['Continue the Academy','Return to your selected week and portfolio.','resume']
+];
+const recipes=[
+ ['Prepare a meeting',[0,6,5],0,/meeting|briefing|prepare|appointment|session|call|interview/],
+ ['Handle disagreement',[2,7,5],1,/conflict|difficult|disagree|angry|argument|complaint|confront|tension/],
+ ['Review a video',[12,16,1],0,/video|movement|blink|gaze|eye|footage|recording/],
+ ['Check an AI answer',[13,1,5],0,/source|claim|evidence|quote|assum|accuracy|check|hallucin/],
+ ['Build my assistant',[14,13,17],2,/build|create|assistant|prompt|app\b|bot\b/],
+ ['Plan my week',[15,10,11],0,/progress|weekly|week\b|score|improve|report/],
+ ['Practise negotiation',[4,8,6],3,/negotiat|deal|price|terms|contract/],
+ ['Coach a client',[3,9,5],1,/coach|support|client|needs/],
+ ['Find a better question',[0,3,5],2,/question|ask|wording|neutral|phrasing/],
+ ['Take a reset',[2,0,6],0,/reset|calm|breathe|pause|stress/],
+ ['Continue training',[17,10,11],0,/academy|training|portfolio|course|lesson/],
+ ['Explore a decision',[3,4,8],3,/decision|decide|choice|options/],
+ ['Practise observation',[12,0,1],0,/observe|observation|behaviour|behavior|profil|case|sam/]
+];
+const validPlan=p=>p&&Number.isInteger(p.kind)&&recipes[p.kind]&&Number.isInteger(p.scene)&&cases[p.scene]&&Number.isInteger(p.role)&&roles[p.role]&&Number.isInteger(p.focus)&&focuses[p.focus]&&Array.isArray(p.steps)&&p.steps.length===3&&p.steps.every(k=>Number.isInteger(k)&&actions[k])&&Number.isInteger(p.cursor)&&p.cursor>=0&&p.cursor<=3;
+const copyPlan=p=>({kind:p.kind,scene:p.scene,role:p.role,focus:p.focus,steps:p.steps.slice(),cursor:p.cursor});
+const unlocked=id=>id!==today().id||!!log[day];
+const usable=id=>unlocked(id)?id:idx(day+37);
+let pins=[],running=null,draft=null,brainCase=null,runView=false;
+try{
+ const state=JSON.parse(db.getItem(brainKey)||'{}');
+ if(Array.isArray(state.pins))pins=state.pins.filter(validPlan).slice(0,8).map(copyPlan);
+ if(validPlan(state.running))running=copyPlan(state.running)
+}catch{}
+function persistBrain(){
+ try{if(pins.length||running)db.setItem(brainKey,JSON.stringify({pins,running}));else db.removeItem(brainKey)}
+ catch{$('#notice').textContent='Browser storage unavailable. This workflow lasts for this visit only.'}
+}
+function makePlan(kind,id=sceneID){return {kind,scene:usable(id),role:mem.role,focus:recipes[kind][2],steps:recipes[kind][1].slice(),cursor:0}}
+function brainArt(){
+ const nodes=[[88,37],[138,18],[170,42],[174,97],[130,76],[81,96],[47,71],[37,122],[72,155],[120,133],[169,161],[128,196],[79,190],[153,221]];
+ const links=[[0,1],[0,6],[1,2],[2,3],[1,4],[4,0],[0,5],[6,5],[6,7],[5,7],[7,8],[8,5],[8,9],[4,5],[3,4],[5,9],[4,9],[3,9],[9,10],[3,10],[8,12],[12,11],[9,11],[11,10],[10,13],[11,13]];
+ const side='<path d="M178 54 Q176 3 118 16 Q78 8 63 43 Q18 53 30 94 Q3 125 38 154 Q41 190 80 193 Q100 217 128 207 Q169 248 178 195Z" fill="#74dac5" fill-opacity=".06" stroke="#9de3cb"/>'+links.map(([a,b])=>'<path d="M'+nodes[a].join(' ')+' L'+nodes[b].join(' ')+'" stroke="#92dfd4" opacity=".53"/>').join('')+nodes.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i%3?3.4:6)+'" fill="'+(i%3?'#cafaee':'#dcfc91')+'"/>').join('');
+ return '<svg class="mind" aria-hidden="true" viewBox="0 0 380 246">'+side+'<g transform="translate(380,0) scale(-1,1)">'+side+'</g></svg>'
+}
+function runBar(){
+ if(!runView||!running||running.cursor>=3)return '';
+ const p=running,s=p.cursor;
+ return `<div class="runbar"><div><b>${recipes[p.kind][0]} · ${s+1}/3</b><br>Case ${number(p.scene)} · ${actions[p.steps[s]][0]}</div><div class="row">${btn('Back to Brain','Brain')}${btn('Step done →','stepDone','primary')}</div></div>`
+}
+function brain(){
+ if(running&&!unlocked(running.scene)){running=null;persistBrain()}
+ if(draft&&!unlocked(draft.scene))draft=null;
+ const r=recommendation();
+ const focus=results().length&&Math.max(...r.totals)?[12,3,8][r.worst]:0;
+ shell('Brain',`<section class="lead hub">${brainArt()}<span class="tag">BIL · Member workspace</span><h1>Suite Brain</h1>
+ <p>What would you like to practise? Build a three-step workflow from your Suite tools.</p>
+ <div class="askrow"><input id="goal" aria-label="Practice goal" maxlength="160" autocomplete="off" placeholder="Help me prepare for a difficult meeting"><button class="lime" data-go="suggest">Build plan →</button></div>
+ <small>Local keyword matching · Fictional practice only. Leave personal details out.</small></section>
+ <div class="grid"><section>
+ ${running?'<article class="mint"><span class="tag">'+(running.cursor===3?'Completed':'In progress')+' · Case '+number(running.scene)+'</span><h2>'+recipes[running.kind][0]+'</h2><p>'+running.steps.map((k,i)=>(i<running.cursor?'✓ ':'')+actions[k][0]).join(' → ')+'</p><div class="row">'+btn(running.cursor===3?'Run again':'Continue step '+(running.cursor+1),'continueRun','primary')+btn('Close workflow','closeRun')+'</div></article>':''}
+ <article><h2>Pick a starting point</h2><div class="choices">${recipes.map(([name],i)=>btn(name,'recipe:'+i)).join('')}</div><p role="status" id="match"></p></article>
+ <article id="plan" tabindex="-1"></article>
+ </section><aside>
+ <div class="panel mint"><span class="tag">My workflows</span><h2>Saved for next time</h2>
+ ${pins.length?pins.map((p,k)=>'<div class="savedRun">'+btn(recipes[p.kind][0]+' · '+number(p.scene),'loadRun:'+k,'wide')+btn('Remove','dropRun:'+k,'textbtn')+'</div>').join(''):'<p>Save a combination of tools, a role and a case. Reopen it here with one click.</p>'}
+ <small>Up to 8 on this browser, under your account. No typed requests or answers are saved.</small></div>
+ <div class="panel"><h2>My next practice</h2><p>${results().length?'Based on first attempts. '+(Math.max(...r.totals)?'Revisit '+skills[r.worst].toLowerCase()+'.':'Try a full conversation.'):'Build your first meeting plan.'}</p>${btn(recipes[focus][0],'recipe:'+focus,'primary')} ${btn('Weekly report','Weekly','textbtn')}</div>
+ <div class="panel"><h2>Open a related tool</h2><p>Separate tabs · no scenario or case notes transferred.</p>
+ ${[['Observation Lab','observation'],['Movement Lab','movement-lab'],['Conversation Review','conversation-review'],['Next Session Card','next-session'],['Command Centre','command-centre']].map(([label,path])=>'<p><a href="/'+path+'.html" target="_blank" rel="noopener">'+label+' ↗</a></p>').join('')}</div>
+ <div class="panel"><h2>Session activity</h2><p id="trace" role="status"></p>${btn('Clear activity','wipeTrace')}</div>
+ </aside></div>`);
+ $('#trace').textContent=activity.join(' • ')||'Actions appear here for this tab.';
+ $('#goal').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();suggestPlan()}};
+ if(!draft)draft=running?copyPlan(running):makePlan(focus);
+ draft.cursor=0;showPlan(false)
+}
+function suggestPlan(){
+ const q=$('#goal').value.trim().toLowerCase();
+ const kind=[9,1,6,2,3,4,10,5,11,8,7,0,12].find(i=>recipes[i][3].test(q));
+ if(kind===undefined){$('#match').textContent='No clear match. Choose a starting point above or try “review my weekly progress”.';$('#match').focus?.();return}
+ const match=cases.find(c=>unlocked(c.id)&&q.split(/[^a-z]+/).includes(c.name.toLowerCase()));
+ draft=makePlan(kind,match?.id??draft.scene);$('#match').textContent='Suggested · '+recipes[kind][0]+'. Adjust the steps before starting.';showPlan()
+}
+function showPlan(move=true){
+ proposal=null;
+ const p=draft,c=cases[p.scene];current=c;
+ if(pending)stop();
+ $('#plan').innerHTML=`<span class="tag">Your editable plan · Fictional</span><h2>${recipes[p.kind][0]}</h2>
+ <label for="scenario">Practice scene</label><select class="full" id="scenario">${cases.filter(x=>unlocked(x.id)).map(x=>'<option value="'+x.id+'" '+(p.scene===x.id?'selected':'')+'>'+number(x.id)+' · '+x.name+' · '+x.topic+'</option>').join('')}</select>
+ <div class="pair"><div><label for="persona">Role</label><select id="persona" class="full">${options(roles,p.role)}</select></div><div><label for="purpose">Question focus</label><select id="purpose" class="full">${options(focuses,p.focus)}</select></div></div>
+ ${p.steps.map((k,i)=>'<div class="planstep"><label for="part'+i+'">Step '+(i+1)+'</label><select id="part'+i+'" class="full">'+options(actions.map(x=>x[0]),k)+'</select><small>'+actions[k][1]+'</small></div>').join('')}
+ <p class="quiet">Starting replaces the active sequence. Evidence and builder steps set the Academy role, focus and week. Finish drafts before moving on. Steps are self-marked and carry no quiz points.</p>
+ <div class="row">${btn('Start workflow →','startRun','primary')}${btn('Save workflow','pinRun')}${btn('Copy plan','copyRun')}</div><details class="hint"><summary>Compare with an AI plan</summary><p>Claude can suggest three steps from the same list. Nothing opens until you choose to start.</p><label><input id="planConsent" type="checkbox"> Send the selected preset, fictional scene, role, focus and step IDs to Claude. My typed goal stays here.</label><p>${btn('Suggest three steps','aiPlan')}</p></details><p id="planStatus" role="status"></p><div id="offer"></div>
+ <details class="hint"><summary>Preview the scene and ask AI</summary><p>Reveals the cue for this practice case.</p><pre class="proof" id="facts"></pre>
+ <p>Local opening · ${[c.q,'What would help with '+c.topic+'?','What matters most to you about '+c.topic+'?','How would you like to decide about '+c.topic+'?'][p.focus]}</p>
+ <label><input id="ok" type="checkbox"> Send only this numbered fictional scene, the role and focus to Claude for an alternative question.</label><p>${btn('Ask AI','ai','primary')}</p><p id="reply" role="status"></p><p id="aiProof" class="quiet"></p></details>`;
+ $('#facts').textContent=sourceFor(c);
+ for(const [key,field] of [['scenario','scene'],['persona','role'],['purpose','focus']])$('#'+key).onchange=e=>{p[field]=+e.target.value;showPlan(false);$('#'+key).focus()};
+ p.steps.forEach((k,i)=>$('#part'+i).onchange=e=>{p.steps[i]=+e.target.value;showPlan(false);$('#part'+i).focus()});
+ if(move)$('#plan').focus()
+}
+function playRun(){
+ const p=running;if(!p||!unlocked(p.scene))return brain();
+ if(p.cursor>=3)p.cursor=0;
+ persistBrain();runView=true;sceneID=p.scene;
+ const k=p.steps[p.cursor],op=actions[k][2];
+ record('Step '+(p.cursor+1)+' · '+actions[k][0]);remember('Brain');
+ if(op==='play'||op==='script')return film(p.scene,op==='script');
+ if(['source','build','resume'].includes(op)){
+  brainCase=p.scene;
+  if(op!=='resume'){mem.role=p.role;mem.focus=p.focus;mem.week=op==='source'?6:0;keep()}
+  academy();
+  if(op!=='resume')$('#selectSource').focus();return
+ }
+ route(op)
+}
+let proposal;
+async function suggestAI(b){
+ const message=$('#planStatus'),p=copyPlan(draft),version=epoch;
+ if(!$('#planConsent').checked){message.textContent='Confirm the fictional plan details first.';return}
+ proposal=null;$('#offer').innerHTML='';b.disabled=true;message.textContent='Comparing the available tools…';
+ const request=pending=new AbortController();
+ const clock=setTimeout(()=>request.abort(),47000);
+ const context={goal:recipes[p.kind][0],role:roles[p.role],focus:focuses[p.focus],scene:sourceFor(cases[p.scene]),steps:p.steps};
+ const system='Select three distinct tools for a fictional BIL practice plan. The student practises with an invented example. Choose a useful first step, rehearsal and review. Never assess the speaker. Return only a JSON array of three integer IDs from this tool list. Do not include any other text. '+JSON.stringify(actions.map(([label,hint],i)=>[i,label,hint]));
+ try{
+  const headers=await window.BILAuth.authHeaders();if(version!==epoch)return;
+  record('Workflow suggestion requested · '+number(p.scene));
+  const response=await fetch('/api/chat',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({system,messages:[{role:'user',content:JSON.stringify(context)}]}),signal:request.signal});
+  if(!response.ok)throw Error();
+  const data=await response.json();if(version!==epoch)return;
+  const ids=JSON.parse(data.reply.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi,''));
+  if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||!ids.every(k=>Number.isInteger(k)&&actions[k]))throw Error();
+  proposal=ids;message.textContent='Claude suggested these steps. Review them before applying.';
+  $('#offer').innerHTML='<ol>'+ids.map(k=>'<li><b>'+actions[k][0]+'</b> · '+actions[k][1]+'</li>').join('')+'</ol>'+btn('Use these steps','applyPlan','primary')+' '+btn('Keep mine','keepPlan');
+  record('Workflow suggestion checked against tool list')
+ }catch{if(epoch===version){message.textContent='No usable AI plan returned. Your local plan is unchanged.';record('Workflow suggestion unavailable')}}
+ finally{clearTimeout(clock);if(pending===request)pending=null;b.disabled=false}
+}
+
+async function manageRun(a,v,b){
+ if(a==='stepDone'&&running&&running.cursor<3){
+  record('Marked step '+(running.cursor+1)+' complete');running.cursor++;persistBrain();
+  if(running.cursor===3){record('Completed '+recipes[running.kind][0]);remember('Brain');brain()}else playRun()
+  return
+ }
+ if(page!=='Brain')return;
+ if(a==='aiPlan'){if(!pending)return suggestAI(b);return}
+ if(a==='applyPlan'&&proposal){draft.steps=proposal.slice();record('Accepted three suggested steps');return showPlan()}
+ if(a==='keepPlan'){proposal=null;$('#offer').innerHTML='';$('#planStatus').textContent='Original steps retained.';return}
+ if(a==='suggest')suggestPlan();
+ if(a==='recipe'&&recipes[+v]){draft=makePlan(+v,draft.scene);$('#match').textContent='';showPlan()}
+ if(a==='pinRun'){
+  if(pins.some(p=>JSON.stringify(p)===JSON.stringify(copyPlan(draft)))){$('#planStatus').textContent='Already saved.';return}
+  if(pins.length>=8){$('#planStatus').textContent='Remove a saved workflow to make room.';return}
+  pins.unshift(copyPlan(draft));persistBrain();record('Saved '+recipes[draft.kind][0]);brain();$('#planStatus').textContent='Saved in My workflows.'
+ }
+ if(a==='loadRun'&&pins[+v]){draft=copyPlan(pins[+v]);draft.scene=usable(draft.scene);draft.cursor=0;showPlan();$('#planStatus').textContent=draft.scene!==pins[+v].scene?'Today’s case is reserved. A different scene is selected.':'Saved workflow loaded.'}
+ if(a==='dropRun'&&pins[+v]){pins.splice(+v,1);persistBrain();brain()}
+ if(a==='startRun'){running=copyPlan(draft);playRun()}
+ if(a==='continueRun')playRun();
+ if(a==='closeRun'){running=null;persistBrain();brain()}
+ if(a==='wipeTrace'){activity=[];$('#trace').textContent='Activity cleared.'}
+ if(a==='copyRun'){const el=$('#planStatus');try{await navigator.clipboard.writeText(recipes[draft.kind][0]+' · '+roles[draft.role]+' · '+focuses[draft.focus]+'\n'+sourceFor(cases[draft.scene])+'\n'+draft.steps.map((k,i)=>(i+1)+'. '+actions[k].slice(0,2).join(' — ')).join('\n'));el.textContent='Plan copied.'}catch{el.textContent='Clipboard unavailable. Select the plan to copy it manually.'}}
+}
+
+const pages={Today:home,Brain:brain,Academy:academy,Tree:tree,Cases:library,Reset:reset,Progress:progress,Weekly:weekly};
 const isView=(a,v)=>Object.prototype.hasOwnProperty.call(pages,a)||a==='case'&&!!cases[+v];
 function route(go){const [a,v]=String(go).split(':');
  if(Object.prototype.hasOwnProperty.call(pages,a))pages[a]();
@@ -492,6 +661,8 @@ function route(go){const [a,v]=String(go).split(':');
 function remember(go){try{if(history.state?.go!==go)history.pushState({go},'')}catch{}}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-go]');if(!b)return;if(date()!==day){location.reload();return}const go=b.dataset.go,[a,v]=go.split(':');
+ if(['aiPlan','applyPlan','keepPlan','stepDone','suggest','recipe','pinRun','loadRun','dropRun','startRun','continueRun','closeRun','copyRun'].includes(a)||(a==='wipeTrace'&&page==='Brain'))return manageRun(a,v,b);
+ if(Object.hasOwn(pages,a))runView=false;
  if(page==='Academy'){
  if(a==='lesson')return openWeek(+v);
  if(a==='wipeTrace'){activity=[];$('#trace').textContent='Activity cleared.';return}
@@ -537,12 +708,12 @@ document.addEventListener('keydown',e=>{
  const i='abc'.indexOf(e.key.toLowerCase());
  if(i>=0)document.querySelectorAll('.opt')[i]?.click()
 });
-addEventListener('popstate',e=>{if(e.state?.go)route(e.state.go)});
+addEventListener('popstate',e=>{if(e.state?.go){runView=false;route(e.state.go)}});
 const requested=new URLSearchParams(location.search).get('track');
 if(['reset','bil','ai'].includes(requested))track=['reset','bil','ai'].indexOf(requested);
 const params=new URLSearchParams(location.search);
 if(params.get('view')==='academy'&&modules[Number(params.get('week'))-1]){mem.week=Number(params.get('week'))-1;keep()}
-const first=params.get('view')==='academy'?'Academy':new URLSearchParams(location.search).get('view')==='tree'?'Tree':requested==='reset'?'Reset':'Today';
+const first=params.get('view')==='brain'?'Brain':params.get('view')==='academy'?'Academy':new URLSearchParams(location.search).get('view')==='tree'?'Tree':requested==='reset'?'Reset':'Today';
 try{history.replaceState({go:first},'')}catch{}
 route(first)
 })();

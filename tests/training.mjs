@@ -17,11 +17,11 @@ test('library requires a full active account',async()=>{
  assert.equal((await get({},'POST')).code,405);
  assert.match((await start('demo')).main.innerHTML,/Member access required/);
 });
-async function start(id='member',search=''){
+async function start(id='member',search='',reply='[0,8,5]'){
  const store=new Map(), requests=[], dom={},ui={};
  const element=k=>dom[k]??={focus(){},before(){},querySelector:element,style:{setProperty(){}},innerHTML:'',getContext:()=>new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:s=>({width:s.length*20})},{get:(o,k)=>o[k]||(()=>{})})};
  const db={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
- const ctx={localStorage:db,addEventListener(){},window:{BILAuth:{init:async()=>({}),workspace:async()=>db,state:{profile:{id}},authHeaders:async()=>({})},scrollTo(){}},location:{protocol:id==='local'?'file:':'https:',search},document:{querySelectorAll:()=>[],querySelector:element,addEventListener:(k,v)=>ui[k]=v},performance:{now:()=>0},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:async(path,o)=>{if(path==="/api/training")return {ok:id!=="demo",status:id==="demo"?403:200,json:async()=>library};requests.push([path,JSON.parse(o.body)]);return {ok:true,json:async()=>({result:'What matters?'})}}};
+ const ctx={localStorage:db,addEventListener(){},window:{BILAuth:{init:async()=>({}),workspace:async()=>db,state:{profile:{id}},authHeaders:async()=>({})},scrollTo(){}},location:{protocol:id==='local'?'file:':'https:',search},document:{querySelectorAll:()=>[],querySelector:element,addEventListener:(k,v)=>ui[k]=v},performance:{now:()=>0},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),AbortController,setTimeout,clearTimeout,URLSearchParams,fetch:async(path,o)=>{if(path==="/api/training")return {ok:id!=="demo",status:id==="demo"?403:200,json:async()=>library};requests.push([path,JSON.parse(o.body)]);return {ok:true,json:async()=>({result:'What matters?',reply})}}};
  await vm.runInNewContext(source,ctx);
  return {store,requests,element,main:element('main'),click:(go,sure=false)=>ui.click({target:{closest:()=>({dataset:{go,sure},setAttribute(){}})}})};
 }
@@ -111,4 +111,51 @@ test('Academy workbench, sources, privacy, portfolio and weekly report',async()=
  assert.doesNotMatch(JSON.stringify([...store]),/Made-up|What matters/);
  await click('wipeMem',true);assert.equal(store.has('bil.academy.v1'),false);
  await click('Weekly');assert.match(main.innerHTML,/My development report/);
+})
+test('Suite Brain matches locally, limits AI context and resumes a case across tools',async()=>{
+ const {main,click,element:e,store,requests}=await start('member','?view=brain');
+ assert.match(main.innerHTML,/Suite Brain/);
+ const goal='Sam difficult meeting private8843';
+ e('#goal').value=goal;await click('suggest');assert.match(e('#plan').innerHTML,/Handle disagreement/);
+ const id=e('#facts').textContent.split(' ')[1];
+ assert.match(e('#facts').textContent,/Sam/);
+ assert.equal(requests.length,0);await click('ai');assert.equal(requests.length,0);
+ e('#ok').checked=true;await click('ai');assert.equal(requests.length,1);
+ assert.doesNotMatch(JSON.stringify(requests),/private8843/);
+ await click('pinRun');assert.match(main.innerHTML,/loadRun:0/);
+ await click('recipe:8');await click('loadRun:0');await click('startRun');
+ assert.match(main.innerHTML,/One quiet minute/);assert.match(main.innerHTML,/Step done/);
+ await click('stepDone');assert.match(main.innerHTML,/Difficult conversation simulator/);
+ await click('Brain');assert.match(main.innerHTML,/Continue step 2/);await click('continueRun');
+ await click('stepDone');assert.match(main.innerHTML,/Neutral question generator/);
+ await click('stepDone');assert.match(main.innerHTML,/Completed/);
+ assert.equal(store.has('bil.training.v1'),false);assert.doesNotMatch(JSON.stringify([...store]),/private8843/);
+ await click('recipe:4');await click('startRun');assert.match(main.innerHTML,/Assistant builder/);
+ assert.equal(e('#evidence').textContent.split(' ')[1],id);
+ await click('stepDone');assert.equal(e('#evidence').textContent.split(' ')[1],id);
+ await click('stepDone');await click('stepDone');
+ await click('dropRun:0');await click('closeRun');assert.equal(store.has('bil.brain.v1'),false)
+});
+test('Suite Brain runs all presets and custom steps without side effects',async()=>{
+ const {click,element:e,requests,main}=await start('member','?view=brain');
+ assert.equal((e('#plan').innerHTML.match(/<option value="\d+"[^>]*>\d{3} ·/g)||[]).length,99);
+ for(let n=0;n<13;n++){
+  await click('recipe:'+n);await click('startRun');
+  for(let k=0;k<3;k++){assert.match(main.innerHTML,/Step done/);await click('stepDone')}
+  assert.match(main.innerHTML,/Completed/)
+ }
+ e('#part0').onchange({target:{value:'15'}});await click('startRun');assert.match(main.innerHTML,/My development report/);assert.equal(requests.length,0);
+ await click('Brain');e('#goal').value='<svg onload=alert(1)>';await click('suggest');assert.match(e('#match').textContent,/No clear match/);
+ assert.doesNotMatch(e('#plan').innerHTML,/onload=alert/);
+});
+test('Claude plan requires opt-in, validates tool IDs and waits for member review',async()=>{
+ for(const reply of ['[0,8,5]','[0,8,555]','[1,1,2]','<img src=x>']){
+ const {click,requests,element:e,main}=await start('member','?view=brain',reply);
+ e('#goal').value='meeting secret55';await click('suggest');await click('aiPlan');assert.equal(requests.length,0);
+ e('#planConsent').checked=true;await click('aiPlan');
+ assert.equal(requests[0][0],'/api/chat');assert.doesNotMatch(JSON.stringify(requests),/secret55/);
+ assert.match(main.innerHTML,/Suite Brain/);
+ if(reply==='[0,8,5]'){assert.match(e('#offer').innerHTML,/Negotiation preparation/);await click('applyPlan');await click('startRun');await click('stepDone');assert.match(main.innerHTML,/Negotiation preparation/)}
+ else {assert.equal(e('#offer').innerHTML,'');assert.match(e('#planStatus').textContent,/unchanged/)}
+ }
 })
