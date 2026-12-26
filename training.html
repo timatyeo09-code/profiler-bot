@@ -44,11 +44,28 @@ nav button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focu
 @media(max-width:800px){body>div{padding:0 15px}.grid{grid-template-columns:1fr}.lead p{max-width:84%}nav{padding-bottom:18px}.rail{padding:20px}header{font-size:15px}header a{font-size:13px}.logo{font-size:17px}footer{align-items:start}.stat{padding:12px}.stats{gap:8px}}
 @media(max-width:570px){header{padding:14px 0;gap:8px}header .row{font-size:14px;flex-wrap:nowrap}.logo{padding:6px 9px}header a{font-size:12px}nav{display:grid;grid-template-columns:repeat(5,1fr);overflow:visible;gap:1px}nav button{flex-direction:column;font-size:11px;gap:4px;padding:10px 1px;min-width:0}nav svg{width:20px;height:20px}.lead{padding:23px 19px}.lead h1{max-width:95%;font-size:35px}.lead p{font-size:15px;max-width:100%;text-shadow:0 1px 3px #0d2d30}.lead .row{margin-top:20px}.lead .tag{font-size:10px}.terrain{opacity:.63}.stat{font-size:12px;padding:11px}.stat b{font-size:22px}.stats{gap:6px}.lead button{padding:12px 14px;font-size:14px}.opt{font-size:16px;padding:14px}#filters button{font-size:13px;padding:9px 11px}.keys{display:none}.twin h2{font-size:20px}.week em{width:26px;height:26px}input,select{min-width:0;max-width:100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.treebar{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin:18px 0}.treebar>*{min-width:0}.treebar label,.note{display:block;font-weight:700;margin:8px 0}.treebar input,.treebar select{width:100%;min-width:0;min-height:48px}
+.maproot{width:fit-content;margin:auto;text-align:center;background:#103e46;color:white;padding:14px 28px;border-radius:18px;position:relative}
+.maproot:after,#branches section:before{content:'';position:absolute;height:22px;background:#79a18f;width:2px;top:100%;left:50%}
+#branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;padding-top:42px;position:relative}
+#branches:before{content:'';position:absolute;top:20px;height:2px;left:12%;right:12%;background:#79a18f}
+#branches section{position:relative;background:#e1eee5;border-radius:20px;padding:12px}
+#branches section:before{top:-21px}
+#branches h2{font-size:17px;padding:6px;text-align:center}
+.leaf{display:block;text-align:left;width:100%;margin-top:10px;min-height:138px;padding:14px;border:1px solid #cfddd5}
+.leaf span{color:#19665e;font-size:12px;font-weight:800;display:block;margin-bottom:6px}
+.leaf small{display:block;margin-top:6px;color:#476562;font-size:14px;line-height:1.4}
+.drill h3,.side h3{font-size:17px;margin:14px 0 5px}.drill textarea{width:100%}.path,.hint{display:block;margin:12px 0;padding:16px;text-align:left;width:100%;background:#f0f6ed;border-radius:12px}.hint summary{cursor:pointer;font-weight:700}.drill .quiet{margin:24px 0 12px}.lab .side{min-width:0}
+@media(max-width:1080px){#branches{grid-template-columns:1fr 1fr}#branches:before,#branches section:before,.maproot:after{display:none}#branches{padding-top:18px}}
+@media(max-width:850px){.lab{display:flex;flex-direction:column}.lab>*{width:100%}.lab .side{display:contents}.lab .side .mint{order:-1}.lab .panel{margin:0}}
+@media(max-width:620px){nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}nav button{align-items:center;justify-content:center;flex-direction:row;font-size:13px;padding:10px 2px;gap:4px}#branches,.treebar{grid-template-columns:1fr}.leaf{min-height:0}.treebar select{font-size:16px}}
 </style>
 </head>
 <body>
 <div><header><div class="row"><b class="logo">BIL</b><b>Behavioural Training Centre</b></div><a href="/">Open Suite ↗</a></header><nav aria-label="Training"></nav><div id="notice" role="status"></div><main tabindex="-1">Opening your practice desk…</main><footer><span id="storage"></span><a href="https://www.skool.com/behaviouralintelligencelab/classroom" target="_blank" rel="noopener">BIL Classroom ↗</a></footer></div>
 
-<script src="/js/bil-auth.js"></script><script src="/js/training.js"></script>
+<script src="/js/bil-auth.js"></script><script src="/js/training.js?v=tree1"></script>
 </body>
 </html>
+
