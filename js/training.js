@@ -12,7 +12,7 @@ try{
  ({cases,patterns,endings}=await response.json());
  db=await window.BILAuth.workspace();
 }catch{main.innerHTML='<p>Unable to open the member library. Check your connection and sign in again.</p><a href="/login.html?next=%2Ftraining.html">Sign in to practise</a>';return}
-const key='bil.training.v1',links=['https://www.skool.com/activesupport/classroom/09cce11a?md=3b923860826b4178ab3c03cbc45ad885','https://www.skool.com/behaviouralintelligencelab/classroom','https://www.skool.com/ai-profiling/classroom/c1422877?md=4d20cb5badb146e1ba46bacb15a3cbeb'];
+const key='bil.training.v1',links=['https://www.skool.com/activesupport/classroom/09cce11a?md=3b923860826b4178ab3c03cbc45ad885','https://www.skool.com/behaviouralintelligencelab/classroom/54736a40','https://www.skool.com/ai-profiling/classroom/c1422877?md=4d20cb5badb146e1ba46bacb15a3cbeb'];
 let log={},track=1,saved=new Set(),revised=new Set();
 try{
  const state=JSON.parse(db.getItem(key)||'{}');
@@ -279,3 +279,4 @@ const first=requested==='reset'?'Reset':'Today';
 try{history.replaceState({go:first},'')}catch{}
 route(first)
 })();
+
