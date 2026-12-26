@@ -66,12 +66,24 @@ nav button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focu
 #trace,#aiProof,#review{overflow-wrap:anywhere}
 #promptText,#answer{width:100%;padding:14px;font-size:16px;margin:12px 0}
 @media(max-width:790px){nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}nav button{display:flex;flex-direction:column;align-items:center;font-size:12px;gap:4px;padding:8px 0;min-width:0}}
+
+.hub .mind{position:absolute;width:32%;top:50%;transform:translateY(-50%);right:3%;pointer-events:none}
+.hub small{display:block;color:#cbdfdd;margin-top:12px;max-width:62%}
+.askrow,.runbar,.savedRun{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.askrow{max-width:66%;position:relative}.askrow input{width:100%;min-width:0;cursor:text;font-size:16px;padding:15px}.askrow button{flex:none}
+.choices,.pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}.choices button{text-align:left;font-weight:600;padding:14px}.pair>*{min-width:0}
+.runbar{border-radius:16px;background:#ddf2e7;border:1px solid #c2dfd4;padding:15px;margin:0 0 18px;flex-wrap:wrap}
+.savedRun{padding:9px 0;border-bottom:1px solid #c2dfd4}.savedRun button{font-size:14px;text-align:left}
+.planstep{border-left:3px solid #66ac97;padding:3px 12px;margin:16px 0}.planstep label{font-weight:750}.planstep select{margin-bottom:5px}.planstep small{color:#46605e}
+#plan:focus{outline:3px solid #309782;outline-offset:2px}#match:empty{margin:0}
+@media(max-width:900px){nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}nav button{justify-content:center}.askrow{display:grid;max-width:65%}}
+@media(max-width:600px){.askrow,.hub small{max-width:100%}.hub .mind{top:56px;width:23%;right:5%}.hub h1{font-size:30px;max-width:74%}.hub p{margin-top:25px}.pair{grid-template-columns:1fr}.choices button{font-size:14px;padding:10px}.runbar button{font-size:13px}.hub .tag{max-width:73%}}
 </style>
 </head>
 <body>
 <div><header><div class="row"><b class="logo">BIL</b><b>Behavioural Training Centre</b></div><a href="/">Open Suite ↗</a></header><nav aria-label="Training"></nav><div id="notice" role="status"></div><main tabindex="-1">Opening your practice desk…</main><footer><span id="storage"></span><a href="https://www.skool.com/behaviouralintelligencelab/classroom" target="_blank" rel="noopener">BIL Classroom ↗</a></footer></div>
 
-<script src="/js/bil-auth.js"></script><script src="/js/training.js?v=academy1"></script>
+<script src="/js/bil-auth.js"></script><script src="/js/training.js?v=brain1"></script>
 </body>
 </html>
 
