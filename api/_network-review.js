@@ -40,17 +40,18 @@ Return one JSON object keyed by the assigned lens IDs only. For each ID supply e
 "finding" is one short factual observation, or a specific gap. No assumptions. Up to 220 characters.
 "alternative" is a distinct possibility or limitation to check. Express it tentatively. Up to 220 characters.
 "question" is one short, open, non-leading question addressed to the speaker, beginning What, How, Who, When, Where or Which and ending in one question mark. Up to 150 characters.
-"evidence" is an array of up to three entries, each containing the line number and a short, exact, contiguous excerpt copied from the given line. Only cite each supporting line once. If there is no evidence, set evidence to [] and finding to null. Still give a limitation and an open question.
-For every question use What or How as the first word. Never start with "Can", "Do", "Is", "Tell", "You" or introductory words. Aim for 8 to 15 words. For evidence use exact short spans of 2 to 6 words, avoiding punctuation and quotation marks. Keep the original case. Do not paraphrase. Omit a reference if you cannot copy it exactly.
+"evidence" is a list of the actual numbered source lines, for example [1,3]. The application will display the original words from each line. Select only the one to three distinct lines that directly support the finding. Never invent a source. If no line supports this lens, set evidence to [] and finding to null. Still give a limitation and an open question.
+Use plain prose without quotation marks. Do not simulate dialogue. If a phrase must be quoted in a finding, copy it exactly from a selected line.
+For every question use What or How as the first word. Never start with "Can", "Do", "Is", "Tell", "You" or introductory words. Aim for 8 to 15 words.
 Keep finding and alternative below 25 words each. No markup, links, scores or line breaks within fields. Do not add preambles or commentary.`;
 
 // Static schemas contain only field names and types. Never insert notes into a schema.
 const record = properties => ({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
-const lensSchema = record({
+const lensSchema = count => record({
   finding:{type:['string','null']},
   alternative:{type:'string'},
   question:{type:'string'},
-  evidence:{type:'array',items:record({line:{type:'integer'},excerpt:{type:'string'}})}
+  evidence:{type:'array',items:{type:'integer',enum:Array.from({length:count},(_,i)=>i+1)}}
 });
 
 const plain = (v,n) => typeof v === 'string' && v.trim() && v.length <= n &&
@@ -64,21 +65,21 @@ function checkedLens(id, item, notes) {
       !/^(?:What|How|Who|When|Where|Which)\b[^?!]{3,}\?$/.test(question.trim())) {
     throw Error('Invalid review for ' + id);
   }
-  // Validate each link against the original line. The browser renders the
-  // source from its input, never an AI transcription of that source.
-  const refs = evidence.map(entry => {
-    if (!object(entry) || Object.keys(entry).length !== 2) throw Error('Invalid evidence');
-    const {line:n,excerpt} = entry;
-    if (!Number.isInteger(n) || n < 1 || n > notes.length ||
-        typeof excerpt !== 'string' || !excerpt.trim() || !notes[n-1].includes(excerpt)) {
-      throw Error('Unverified evidence for ' + id);
-    }
-    return n;
-  });
-  if (new Set(refs).size!==refs.length) throw Error('Duplicate reference');
-  refs.sort((a,b)=>a-b);
+  // The model selects existing line IDs only. The browser looks up their exact
+  // original text. Neither personal details nor example phrases go in the schema.
+  if (evidence.length > 3 || new Set(evidence).size !== evidence.length ||
+      evidence.some(n=>!Number.isInteger(n) || n<1 || n>notes.length)) {
+    throw Error('Invalid source selection');
+  }
+  const refs = [...evidence].sort((a,b)=>a-b);
   if (refs.length ? !plain(finding,220) || finding.trim().toLowerCase() === alternative.trim().toLowerCase()
                   : finding !== null) throw Error('Unsupported finding for ' + id);
+  // Check any direct quotes against the linked lines, independently of the model.
+  for (const text of [finding || '',alternative,question]) {
+    for (const [,phrase] of text.matchAll(/["“]([^"“”]+)["”]/g)) {
+      if (!refs.some(n=>notes[n-1].includes(phrase))) throw Error('Unverified quote');
+    }
+  }
   return {
     id, refs, finding: refs.length ? finding.trim() : 'There is no direct evidence for this view in the supplied notes.',
     alternative: alternative.trim(), question: question.trim()
@@ -93,7 +94,7 @@ async function specialist([role, ids], notes, signal) {
       'x-api-key':process.env.ANTHROPIC_API_KEY},
     body: JSON.stringify({
       model: 'claude-haiku-4-5-20251001', max_tokens: 1250, temperature: 0,
-      output_config: {format:{type:'json_schema',schema:record(Object.fromEntries(ids.map(id=>[id,lensSchema])))}},
+      output_config: {format:{type:'json_schema',schema:record(Object.fromEntries(ids.map(id=>[id,lensSchema(notes.length)])))}},
       system: brief + '\n' + role + '\n' + tasks,
       messages: [{role:'user',content: JSON.stringify({
         notes: notes.map((text, i) => ({line:i+1, text}))

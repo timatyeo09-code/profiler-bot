@@ -24,7 +24,7 @@ function responseFor(payload) {
       finding: id === 'safety' ? null : 'Sam asked for time to read the proposal.',
       alternative: 'A written copy may be useful.',
       question: 'What would you like to do next?',
-      evidence: id === 'safety' ? [] : [{line:1,excerpt:'proposal'},{line:2,excerpt:'asked for time'}]
+      evidence: id === 'safety' ? [] : [1,2]
     };
   }
   return result;
@@ -109,6 +109,9 @@ test('one validated review runs three requests in parallel with a single quota c
     assert.equal(format.type,'json_schema');
     assert.equal(format.schema.additionalProperties,false);
     assert.deepEqual(format.schema.required.sort(),Object.keys(responseFor(payload)).sort());
+    for (const schema of Object.values(format.schema.properties)) {
+      assert.deepEqual(schema.properties.evidence.items.enum,[1,2]);
+    }
     assert.doesNotMatch(JSON.stringify(format),/proposal|Sam/);
     assert.equal(payload.model,'claude-haiku-4-5-20251001');
     assert.deepEqual(JSON.parse(payload.messages[0].content),{notes:notes.map((text,i)=>({line:i+1,text}))});
@@ -174,10 +177,13 @@ test('invalid, ungrounded, unsafe and incomplete results cannot replace a review
   for (const [id,mutate] of [
     ['change',o=>{delete o.change;}],
     ['safety',o=>{o.safety.finding='Someone may be at risk.';}],
-    ['language',o=>{o.language.evidence=[{line:3,excerpt:'proposal'}];}],
-    ['language',o=>{o.language.evidence=[{line:1,excerpt:'invented'}];}],
+    ['language',o=>{o.language.evidence=[3];}],
+    ['language',o=>{o.language.finding='The speaker said “invented”.';}],
     ['language',o=>{o.language.evidence=[];}],
-    ['language',o=>{o.language.evidence=[{line:1,excerpt:''}];}],
+    ['language',o=>{o.language.evidence=[1,1];}],
+    ['language',o=>{o.language.evidence=['1'];}],
+    ['language',o=>{o.language.evidence=[1];o.language.finding='They “asked for time”.';}],
+    ['language',o=>{o.language.evidence=[{line:1,excerpt:'invented'}];}],
     ['change',o=>{o.change.question='Are you upset?';}],
     ['change',o=>{o.change.finding='They are lying.';}],
     ['change',o=>{o.change.alternative='<script>';}],
