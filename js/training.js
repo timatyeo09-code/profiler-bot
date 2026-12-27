@@ -554,7 +554,7 @@ function brain(){
  <small>Up to 8 on this browser, under your account. No typed requests or answers are saved.</small></div>
  <div class="panel"><h2>My next practice</h2><p>${results().length?'Based on first attempts. '+(Math.max(...r.totals)?'Revisit '+skills[r.worst].toLowerCase()+'.':'Try a full conversation.'):'Build your first meeting plan.'}</p>${btn(recipes[focus][0],'recipe:'+focus,'primary')} ${btn('Weekly report','Weekly','textbtn')}</div>
  <div class="panel"><h2>Open a related tool</h2><p>Separate tabs · no scenario or case notes transferred.</p>
- ${[['Observation Lab','observation'],['Movement Lab','movement-lab'],['Conversation Review','conversation-review'],['Next Session Card','next-session'],['Command Centre','command-centre']].map(([label,path])=>'<p><a href="/'+path+'.html" target="_blank" rel="noopener">'+label+' ↗</a></p>').join('')}</div>
+ ${[['Observation Lab','observation'],['Movement Lab','movement-lab'],['Conversation Review','conversation-review'],['Next Session Card','next-session'],['Evidence Network','evidence-network'],['Command Centre','command-centre']].map(([label,path])=>'<p><a href="/'+path+'.html" target="_blank" rel="noopener">'+label+' ↗</a></p>').join('')}</div>
  <div class="panel"><h2>Session activity</h2><p id="trace" role="status"></p>${btn('Clear activity','wipeTrace')}</div>
  </aside></div>`);
  $('#trace').textContent=activity.join(' • ')||'Actions appear here for this tab.';

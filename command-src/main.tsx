@@ -53,7 +53,10 @@ function CommandCentre({initial}:{initial:Overview}){
         <div><h1>{library?'Case library':'Profiling Command Centre'}</h1>
           <p className="scope"><ShieldCheck size={16}/>{library?'Saved to your Suite account. Use fictional practice cases only.':'Fictional practice only. Choose a focus or start with Sam.'}</p>
         </div>
-        <button className="primary" onClick={()=>openCase({})}><Plus/>New case</button>
+        <div className="network-actions" style={{display:'flex',flexWrap:'wrap',justifyContent:'flex-end',gap:8}}>
+          <a className="secondary" href="/evidence-network.html" target="_blank" rel="noopener">Evidence Network ↗</a>
+          <button className="primary" onClick={()=>openCase({})}><Plus/>New case</button>
+        </div>
       </div>
       <ProfileLab library={library} data={data} rows={data.cases} error={error} refresh={refresh}
         opened={opened} openCase={openCase} go={go} notify={notify}/>

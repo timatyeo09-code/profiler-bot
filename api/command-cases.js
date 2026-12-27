@@ -2,8 +2,13 @@ import { authenticate,TIERS } from './_auth.js';
 import { recordUsage, serviceRequest } from './_usage.js';
 import { requestAllowed,normalEmail,uuid,rpc,soleOwner } from './_command.js';
 import { review,focusNames } from './_command-review.js';
+import { networkNotes,reviewNetwork } from './_network-review.js';
 
 const limit=10;
+function remaining(member){
+  const today=new Date().toISOString().slice(0,10);
+  return member.review_day===today?Math.max(0,limit-member.runs.length):limit;
+}
 const lengths={title:120,context:3000,baseline:3000,trigger:3000,observations:16000,
   words:3000,aim:3000,impression:3000,update:6000,practice:10,focus:20};
 const validText=(v,n)=>typeof v==='string' && v.length<=n && !v.includes('\0');
@@ -79,13 +84,29 @@ export default async function handler(req,res){
     }
     const configured=Boolean(process.env.ANTHROPIC_API_KEY);
     const canAnalyse=configured&&TIERS[access.tier]?.engine===true;
-    const used=member.review_day===new Date().toISOString().slice(0,10)?member.runs.length:0;
     const base='bil_command_cases?'+where;
     if(req.method==='GET'&&req.query?.id===undefined){
       const rows=await read(access,base+'&select=summary&order=updated.desc');
-      return ok({cases:rows.map(r=>r.summary),configured,canAnalyse,limit,remaining:Math.max(0,limit-used)});
+      return ok({cases:rows.map(r=>r.summary),configured,canAnalyse,limit,remaining:remaining(member)});
     }
     const p=req.body;
+    // Analyse a temporary extract. No case, case version or review history is written.
+    if(req.method==='POST'&&p.op==='network'){
+      if(!canAnalyse)return fail(403,'AI review is unavailable for this account.');
+      const notes=networkNotes(p);
+      if(!uuid(p.runId)||!notes)return fail(400,'Confirm permission and send 1 to 12 fictional notes, up to 400 characters each and 3,000 in total.');
+      if(!await rpc('claim',{p_user:uid,p_run:p.runId}))
+        return fail(429,'This request has already run or the daily review allowance is used up.');
+      await recordUsage(access,'analysis_requested','profiler');
+      const agents=await reviewNetwork(notes).catch(()=>null);
+      const current=await readMember();
+      if(!current?.active)return fail(403,'Access has changed. Please sign in again.');
+      if(!agents)return res.status(502).json({
+        error:'The AI review could not be verified. One review was used. Check your notes or try again later.',
+        remaining:remaining(current)
+      });
+      return ok({agents,remaining:remaining(current)});
+    }
     const id=req.method==='GET'?req.query.id:p.id;
     if(!uuid(id))return fail(400,'Invalid case reference.');
     const key=base+'&id=eq.'+id;

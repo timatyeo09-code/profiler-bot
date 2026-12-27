@@ -22,8 +22,10 @@ function directory(search) {
       setAttribute(key, value) { this[key] = value; },
       addEventListener(key, fn) { this[key] = fn; }
     }));
+  const primary = {isConnected:true,replaceWith(next){this.isConnected=false;next.isConnected=true;}};
   const document = {
-    querySelector: selector => ({'.routes':routes, '.logo':logo})[selector],
+    createElement: () => ({ ...primary, isConnected:false }),
+    querySelector: selector => ({'.routes':routes, '.logo':logo,'.hero .lead':{textContent:'Intro'},'.hero-actions [data-tool="guided"]':primary})[selector],
     querySelectorAll: selector => ({'[data-group]':panels, '[data-member-only]':[extra]})[selector],
     getElementById: () => ({scrollIntoView(){}})
   };
@@ -33,6 +35,7 @@ function directory(search) {
   assert.ok(start > 0 && end > start);
   const context = vm.createContext({document, history, location, URL, URLSearchParams});
   vm.runInContext(html.slice(start, end), context);
+  context.chooseDirectory();
   return {
     location, logo, extra,
     visible: () => links.filter(x => !x.hidden).map(x => x.dataset.audience),
@@ -88,6 +91,8 @@ test('members can change view and return, and public history hides their menu ag
 test('practitioner rows, header links and distinct tool icons', () => {
   const block = name => html.split('id="tools-' + name + '"')[1].split('<div class="guides">')[0].split('<section class="tool-group"')[0];
   const practitioner = block('practitioner');
+  assert.match(block('member'),/href="evidence-network.html"/);
+  assert.doesNotMatch(practitioner,/evidence-network.html/);
   assert.deepEqual([...practitioner.matchAll(/<h3 id="row-[^"]+">([^<]+)/g)].map(m=>m[1]), ['Record','Review','Practise','Set-up']);
   assert.deepEqual([...practitioner.matchAll(/<h4><a href="([^"]+)"/g)].map(m=>m[1]),
     ['#adult','#child','#da','#active','#cases','#dashboard','#marac','#profiler','next-session.html','#activelearning']);
@@ -96,7 +101,7 @@ test('practitioner rows, header links and distinct tool icons', () => {
   assert.match(header, /id="organisationSettings" href="#admin" data-tool="admin"/);
   for (const group of ['practitioner','member']) {
     const icons = [...block(group).matchAll(/<use href="#([^"]+)"/g)].map(m=>m[1]);
-    assert.equal(new Set(icons).size, group === 'member' ? 8 : 10);
+    assert.equal(new Set(icons).size, group === 'member' ? 9 : 10);
     for (const icon of icons) assert.ok(html.includes('id="' + icon + '"'));
   }
 });

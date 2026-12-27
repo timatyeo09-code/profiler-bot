@@ -67,3 +67,5 @@
 .activate .access-notice{color:#88dbbb;font-size:.9rem}
 .activate .access-actions{display:grid;gap:12px;margin-top:22px}
 .activate .primary,.activate .secondary{min-height:45px}
+
+@media(max-width:680px){.intro .network-actions{grid-column:1/-1;grid-row:3;justify-content:flex-start!important}.intro .network-actions .secondary{font-size:.85rem;min-height:36px}}
