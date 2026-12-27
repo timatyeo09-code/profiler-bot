@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111b">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Evidence Network · BIL Professional Suite</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/css/evidence-network.css">
+  <script defer src="/js/bil-auth.js?v=47"></script>
+  <script defer src="/js/network-examples.js"></script>
+  <script defer src="/js/evidence-network.js"></script>
+  <script defer src="/js/network-card.js"></script>
+  <script defer src="/js/network-workspace.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="map" viewBox="0 0 24 24"><path d="m8 6 8 0M6 9l5 8m7-8-5 8"/><circle cx="5" cy="6" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="12" cy="19" r="3"/></symbol>
+    <symbol id="rows" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="3" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m4 13 5 5L20 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 10A2.6 2.6 0 1 1 13 12c-1 .5-1 1-1 2m0 2.5v.1"/></symbol>
+    <symbol id="page" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7m-7 4h7m-7 4h4M3 8h3m-3 4h3m-3 4h3"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4z"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+  </defs>
+</svg>
+<header class="bar">
+  <nav class="wrap row" aria-label="Suite navigation">
+    <a class="brand" href="/?audience=member#tools"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>BIL Suite</a>
+    <a href="/command-centre.html" class="command">Command Centre</a>
+    <a href="/evidence-network.html" class="here" aria-current="page">Evidence Network</a>
+    <button id="guide" class="plain push"><svg><use href="#help"/></svg><span>How it works</span></button>
+    <a class="btn small" id="login" href="/login.html?next=%2Fevidence-network.html">Sign in</a>
+    <button class="btn small" id="logout" hidden>Sign out</button>
+  </nav>
+</header>
+<main class="wrap">
+  <noscript>Enable JavaScript to explore the Evidence Network.</noscript>
+  <div class="intro">
+    <div>
+      <div class="row title"><h1>Evidence Network</h1><span class="mode" id="mode">Worked example</span></div>
+      <p>Choose a lens, check the evidence and decide what to ask next.</p>
+    </div>
+    <div class="row actions">
+      <label class="picker"><svg><use href="#page"/></svg><select id="scenario" aria-label="Choose a fictional case"></select><svg class="down"><use href="#next"/></svg></label>
+      <button id="start" class="btn primary"><svg><use href="#plus"/></svg>New AI review</button>
+    </div>
+  </div>
+  <div id="board">
+    <section class="panel notes" aria-labelledby="notesTitle">
+      <div class="row panelHead"><svg><use href="#page"/></svg><h2 id="notesTitle">Source notes</h2><span class="count push" id="sourceCount"></span></div>
+      <div id="sourceList"></div>
+      <button class="plain" id="edit" hidden>Edit and review again</button>
+    </section>
+    <section class="panel graphic" aria-label="Interactive evidence map">
+      <div class="row panelHead">
+        <div class="switch">
+          <button aria-pressed="true" id="showMap"><svg><use href="#map"/></svg>Network</button>
+          <button aria-pressed="false" id="showList"><svg><use href="#rows"/></svg>Compare</button>
+        </div>
+        <button class="square push" id="motion" aria-label="Pause animation" title="Pause animation"><svg><use href="#pause"/></svg></button>
+        <button class="square" id="expandMap" aria-label="Expand map" title="Expand map"><svg><use href="#expand"/></svg></button>
+      </div>
+      <div id="visual"></div>
+      <div id="comparison" hidden></div>
+      <div class="row legend"><span><i></i><b id="nLinks"></b> source links</span><span><i></i>8 lenses</span><button id="sourceButton" class="plain push">View notes <svg><use href="#arrow"/></svg></button></div>
+    </section>
+    <section class="panel insight" id="insight" aria-label="Selected lens" tabindex="-1">
+      <div class="row panelHead">
+        <span class="eyebrow" id="position"></span>
+        <button class="square push" aria-label="Previous lens" id="previous"><svg class="flip"><use href="#next"/></svg></button>
+        <button class="square" aria-label="Next lens" id="forward"><svg><use href="#next"/></svg></button>
+      </div>
+      <div class="reading" aria-live="polite" aria-atomic="true">
+        <h2 id="lensTitle"></h2>
+        <p id="finding"></p>
+        <div id="refs" class="row"></div>
+        <h3 id="checkHeading">What else could explain it?</h3>
+        <p id="alternative"></p>
+        <details id="axisHelp" hidden><summary>Explore the six axes</summary><p>Check your own approach. Where was your focus? What did each person expect? Did you check connection and leave room for disagreement? Consider suggestibility, openness and compliance without scoring the speaker.</p></details>
+      </div>
+      <div class="ask">
+        <h3>Try asking</h3>
+        <p id="question"></p>
+        <button id="pick" class="btn"><svg><use href="#pin"/></svg><span>Add to session card</span></button>
+      </div>
+    </section>
+  </div>
+  <section class="panel tray" id="tray" aria-labelledby="cardTitle">
+    <div class="row trayTop">
+      <span class="tile"><svg><use href="#pin"/></svg></span>
+      <div><div class="row"><h2 id="cardTitle">Next Session Card</h2><span id="pinned" class="count"></span></div>
+      <p id="pinHelp">Pick up to three questions. You can edit them in your card.</p></div>
+      <button class="btn push" id="suggest">Suggest three</button>
+      <button class="btn primary" id="openCard" disabled>Open card <svg><use href="#arrow"/></svg></button>
+    </div>
+    <div id="chosen"></div>
+    <p id="handoff" role="status"></p>
+  </section>
+  <footer><span>Fictional practice only. AI organises. You judge.</span><a href="/privacy.html">Privacy</a><button class="plain" id="clear" hidden>Clear my review</button></footer>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle">
+  <div class="row"><h2 id="dialogTitle"></h2><button id="close" class="square push" aria-label="Close"><svg><use href="#cross"/></svg></button></div>
+  <div id="detail"></div>
+</dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>

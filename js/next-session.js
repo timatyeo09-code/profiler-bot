@@ -1,6 +1,47 @@
 import {CARD_LIMITS,emptyCard,exampleCard,normaliseCard,completion,hasCardWork,exportCardText,serializeCard,parseCardFile,openCardLibrary} from './next-session-core.js';
 import {mountFollowupForm} from './next-session-followup.js';
 
+// Only the launching page receives this port. Navigating either tab or
+// changing account invalidates the request before the editor takes the draft.
+function receiveNetworkCard(win, load, status) {
+  const opener = win.opener, {origin} = win.location;
+  const failed = () => status('Could not open the draft. Return to Evidence Network and try again.', true);
+  const owner = win.BILAuth.state.profile?.id ?? null;
+  function sameWorkspace(page) {
+    const state = page.BILAuth?.state;
+    return state && !state.closed && (owner ? state.profile?.id === owner && state.session?.user?.id === owner :
+      !state.profile && !state.session);
+  }
+  try {
+    if (!opener || opener.closed || opener.location.origin !== origin || opener.location.pathname !== '/evidence-network.html' ||
+        typeof opener.BILOpenNetworkCard !== 'function') return failed();
+    const {port1, port2} = new win.MessageChannel();
+    const timer = win.setTimeout(() => { close(); failed(); }, 30000);
+    function close() {
+      win.clearTimeout(timer);
+      win.removeEventListener('pagehide', close);
+      port1.close();
+    }
+    win.addEventListener('pagehide', close);
+    port1.onmessage = ({data}) => {
+      try {
+        if (!data || data.owner !== owner || !Number.isFinite(data.expires) || Date.now() >= data.expires ||
+            win.opener !== opener || opener.closed || win.location.hash !== '#network-draft' ||
+            !sameWorkspace(win) || !sameWorkspace(opener)) throw Error();
+        const {title, facts, alternatives, questions} = data.draft;
+        if (![title, facts, alternatives].every(v => typeof v === 'string') ||
+            !Array.isArray(questions) || questions.length < 1 || questions.length > 3 ||
+            ![...questions].every(q => typeof q === 'string' && q.trim())) throw Error();
+        const card = normaliseCard({...emptyCard(), title, facts, alternatives,
+          questions: [...questions, '', ''].slice(0, 3)});
+        port1.postMessage(load(card) ? 'loaded' : 'declined');
+      } catch { port1.postMessage('declined'); failed(); }
+      finally { close(); }
+    };
+    opener.postMessage('bil:network-card:ready', origin, [port2]);
+  } catch { failed(); }
+}
+
 // The card stays in memory until an explicit save/export. No card content is
 // sent to an API. Saved storage uses the existing verified BILAuth workspace.
 export function mountNextSessionCard({doc=document,win=window,libraryFactory=openCardLibrary}={}){
@@ -103,7 +144,20 @@ export function mountNextSessionCard({doc=document,win=window,libraryFactory=ope
   });
   win.addEventListener('beforeunload',event=>{if(available()&&((dirty&&hasCardWork(snapshot()))||followup.hasEdits())){event.preventDefault();event.returnValue='';}});
   win.addEventListener('pageshow',event=>{if(event.persisted){doc.documentElement.style.visibility='hidden';win.location.reload();}});
-  render();return {snapshot,hasEdits:()=>dirty||followup.hasEdits()};
+  render();
+  if(win.location?.hash==='#network-draft'){
+    receiveNetworkCard(win,card=>{
+      if(epoch || hasCardWork(snapshot()) || followup.hasEdits() || $('agreementConfirmed').checked){
+        status('Your edits are still here. Return to Evidence Network to open a fresh card.',true);
+        return false;
+      }
+      replace(card);
+      status('Draft from Evidence Network. Review your notes and questions before saving.');
+      $('cardForm').scrollIntoView({block:'start'});
+      return true;
+    },status);
+  }
+  return {snapshot,hasEdits:()=>dirty||followup.hasEdits()};
 }
 // Bind the verified account (or guest tab) before editing begins. Otherwise a
 // draft typed under one identity could be saved to another on its first save.
