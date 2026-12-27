@@ -23,7 +23,7 @@ const lenses = {
   axes: 'Use one Six Axis lens (Focus, Expectancy, Connection, Suggestibility, Openness, Compliance) to reflect on the observer’s own communication. Name the lens. Do not rate or label the speaker or coach persuasion.',
   consistency: 'Compare accounts of the same event, citing both. Distinguish different timing, wording or context from a mismatch. Never infer dishonesty.',
   language: 'Identify a particular word or phrase that could use clarification. Keep the speaker and referent clear. Do not resolve ambiguity for them.',
-  safety: 'Address only an explicit safety concern or request for support. Without direct supporting words, use empty evidence. Never assess safety, predict harm, reassure, triage or recommend a course of action.',
+  safety: 'Address only an explicit safety concern or request for support. If the notes do not explicitly raise safety or ask for support, return this exact object for safety: {"finding":null,"alternative":"No safety concern or request for help was described. That leaves the topic open.","question":"What, if anything, would you like support with?","evidence":{}}. Never assess safety, predict harm, reassure, triage or recommend a course of action.',
   alternatives: 'Identify the observation that admits more than one explanation. Offer a competing situational explanation and what would help distinguish it.',
   questions: 'Find a specific unanswered point. Explain what we could be taking for granted and write one neutral question to check that point.'
 };
@@ -41,7 +41,8 @@ Return one JSON object keyed by the assigned lens IDs only. For each ID supply e
 "alternative" is a distinct possibility or limitation to check. Express it tentatively. Up to 220 characters.
 "question" is one short, open, non-leading question addressed to the speaker, beginning What, How, Who, When, Where or Which and ending in one question mark. Up to 150 characters.
 "evidence" is an object mapping each relevant note number to a short, exact, contiguous excerpt copied from that note, keeping its spelling and case. Example {"1":"first phrase","4":"other phrase"}. Include only notes supporting the finding. If none support this lens use {} and null for finding, and still provide a limitation and an open question.
-Use no markup, links, scores or line breaks within fields. Do not add preambles or commentary.`;
+For every question use What or How as the first word. Never start with "Can", "Do", "Is", "Tell", "You" or introductory words. Aim for 8 to 15 words. For evidence use exact short spans of 2 to 6 words, avoiding punctuation and quotation marks. Keep the original case. Do not paraphrase. Omit a reference if you cannot copy it exactly.
+Keep finding and alternative below 25 words each. No markup, links, scores or line breaks within fields. Do not add preambles or commentary.`;
 
 const plain = (v,n) => typeof v === 'string' && v.trim() && v.length <= n &&
   !controls.test(v) && !/[<>@]|https?:|www\.|\d\s*%|\b(?:liar|lying|decei\w*|dishonest\w*|guilty|manipulative|diagnos\w*|(?:high|low)[ -]risk|password)\b/i.test(v);
@@ -52,7 +53,7 @@ function checkedLens(id, item, notes) {
   const { finding, alternative, question, evidence } = item;
   if (!object(evidence) || !plain(alternative,220) || !plain(question,150) ||
       !/^(?:What|How|Who|When|Where|Which)\b[^?!]{3,}\?$/.test(question.trim())) {
-    throw Error('Invalid review');
+    throw Error('Invalid review for ' + id);
   }
   // Validate each link against the original line. The browser renders the
   // source from its input, never an AI transcription of that source.
@@ -60,12 +61,12 @@ function checkedLens(id, item, notes) {
     const n = Number(key);
     if (!Number.isInteger(n) || String(n) !== key || n < 1 || n > notes.length ||
         typeof excerpt !== 'string' || !excerpt.trim() || !notes[n-1].includes(excerpt)) {
-      throw Error('Unverified evidence');
+      throw Error('Unverified evidence for ' + id);
     }
     return n;
   });
   if (refs.length ? !plain(finding,220) || finding.trim().toLowerCase() === alternative.trim().toLowerCase()
-                  : finding !== null) throw Error('Unsupported finding');
+                  : finding !== null) throw Error('Unsupported finding for ' + id);
   return {
     id, refs, finding: refs.length ? finding.trim() : 'There is no direct evidence for this view in the supplied notes.',
     alternative: alternative.trim(), question: question.trim()
@@ -79,7 +80,7 @@ async function specialist([role, ids], notes, signal) {
     headers: {'content-type':'application/json', 'anthropic-version':'2023-06-01',
       'x-api-key':process.env.ANTHROPIC_API_KEY},
     body: JSON.stringify({
-      model: 'claude-haiku-4-5-20251001', max_tokens: 1250,
+      model: 'claude-haiku-4-5-20251001', max_tokens: 1250, temperature: 0,
       system: brief + '\n' + role + '\n' + tasks,
       messages: [{role:'user',content: JSON.stringify({
         notes: notes.map((text, i) => ({line:i+1, text}))

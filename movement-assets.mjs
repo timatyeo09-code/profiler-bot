@@ -27,8 +27,9 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF ==
   const {reviewNetwork} = await import('./api/_network-review.js');
   globalThis.window = {};
   await import('./js/network-examples.js');
-  const sample = globalThis.window.BILNetworkExamples[0];
+  for (const sample of globalThis.window.BILNetworkExamples) {
   const results = await reviewNetwork(sample.notes);
   if(results.length!==8 || !results.some(a=>a.refs.length>=2)) throw Error('Expected eight reviews linking the provided notes');
-  console.log('Evidence Network smoke test passed', results.length, 'lenses', results.reduce((sum,a)=>sum+a.refs.length,0), 'references');
+  console.log('Evidence Network smoke test passed', sample.id, results.length, 'lenses', results.reduce((sum,a)=>sum+a.refs.length,0), 'references');
+}
 }
