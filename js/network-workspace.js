@@ -136,7 +136,7 @@
     $('scenario').replaceChildren(...Array.from(cases.values(), c => new Option(c.title,c.id)));
     $('scenario').value = id;
     $('mode').textContent = id === 'mine' ? 'AI review' : 'Worked example';
-    $('clear').hidden = !cases.has('mine');
+    $('clear').hidden = !(draft || cases.has('mine'));
     $('edit').hidden = id !== 'mine';
     $('sourceCount').textContent = item.notes.length;
     $('sourceList').replaceChildren(...item.notes.map((note,i) => {
@@ -171,6 +171,7 @@
     $('visual').hidden = compare;
     $('comparison').hidden = !compare;
     $('motion').hidden = compare || motion.matches;
+    $('expandMap').classList.toggle('push', $('motion').hidden);
   }
   $('showMap').onclick = () => toggleView(false);
   $('showList').onclick = () => toggleView(true);
@@ -201,7 +202,7 @@
     icon('pick',selected?'tick':'pin');
   }
   function redrawCard() {
-    $('handoff').textContent = '';
+    $('handoff').textContent = authReady ? '' : 'Checking access to the session card…';
     $('pinned').textContent = pins.length + ' / 3';
     $('pinHelp').textContent = pins.length ?
       'Your selected questions, linked notes and alternatives open in a new tab.' :
@@ -261,6 +262,14 @@
     });
   };
 
+  function completeReview(results, notes) {
+    return Array.isArray(results) && results.length===lenses.length && lenses.every(([id]) => {
+      const a=results.find(result=>result?.id===id);
+      return a && [a.finding,a.alternative,a.question].every(text=>typeof text==='string' && text.trim()) &&
+        Array.isArray(a.refs) && new Set(a.refs).size===a.refs.length &&
+        a.refs.every(n=>Number.isInteger(n) && n>=1 && n<=notes.length);
+    });
+  }
   function reviewText() {
     return draft.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   }
@@ -345,7 +354,8 @@
       explain.textContent='Three reviewers are checking the same notes. Each source reference must match your text.';
       try {
         const data=await request(api,{op:'network',consent:true,fictional:true,notes,runId:crypto.randomUUID()});
-        if(!Array.isArray(data.agents) || !lenses.every(([id])=>data.agents.some(a=>a.id===id))) throw Error('An incomplete review came back.');
+        if(Number.isInteger(data.remaining)) profile.remaining=data.remaining;
+        if(!completeReview(data.agents,notes)) throw Error('The review was incomplete. Your previous work is unchanged.');
         cases.set('mine',{id:'mine',title:'My fictional case',notes,agents:data.agents});
         selections.delete('mine');
         draft=notes.join('\n');
@@ -370,6 +380,7 @@
     try {
       const session=await auth.init();
       if (!dialog.open || turn!==generation) return;
+      if(session?.accountUnavailable) throw Error('Account unavailable');
       if(!session?.profile?.id) {
         show('Review your own notes',
           node('p','Sign in with an approved Command Centre account to review a fictional conversation. Three AI reviewers use the same notes to examine eight aspects of the conversation.'),

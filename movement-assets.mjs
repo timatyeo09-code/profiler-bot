@@ -21,3 +21,14 @@ await Promise.all(Object.entries(assets).map(async ([path,url])=>{
     } catch(error){if(attempt===3) throw error;}
   }
 }));
+
+// One-off preview check. Run with the published training example only.
+if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'feature/evidence-network') {
+  const {reviewNetwork} = await import('./api/_network-review.js');
+  globalThis.window = {};
+  await import('./js/network-examples.js');
+  const sample = globalThis.window.BILNetworkExamples[0];
+  const results = await reviewNetwork(sample.notes);
+  if(results.length!==8 || !results.some(a=>a.refs.length>=2)) throw Error('Expected eight reviews linking the provided notes');
+  console.log('Evidence Network smoke test passed', results.length, 'lenses', results.reduce((sum,a)=>sum+a.refs.length,0), 'references');
+}

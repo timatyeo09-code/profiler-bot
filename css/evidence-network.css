@@ -52,9 +52,9 @@ option{background:var(--panel)}
 .count{color:#b5c6d6;background:#1e2e3e;border:1px solid #283e52;padding:3px 8px;font:600 .78rem/1.35 ui-monospace,monospace;border-radius:6px}
 .notes,.graphic,.insight{display:flex;flex-direction:column}
 #sourceList{display:flex;flex-direction:column;flex:1 1 0;min-height:445px;overflow:auto;padding:9px;scrollbar-width:thin;scrollbar-color:#304457 transparent}
-.source{display:flex;align-items:flex-start;position:relative;flex:auto;gap:11px;text-align:left;padding:12px 8px;border:1px solid transparent;line-height:1.48;font-size:.92rem;border-radius:10px;color:#b2c2d3;overflow-wrap:anywhere}
+.source{display:flex;align-items:flex-start;position:relative;flex:auto;gap:11px;text-align:left;padding:10px 8px;border:1px solid transparent;line-height:1.48;font-size:.92rem;border-radius:10px;color:#b2c2d3;overflow-wrap:anywhere}
 .source span{flex:none;display:grid;place-content:center;background:#162737;border:1px solid #32485b;font-size:.78rem;line-height:1;font-weight:590;font-variant-numeric:tabular-nums;border-radius:50%;width:24px;height:24px;position:relative;z-index:1}
-.source:not(:last-child):before{content:"";position:absolute;left:19px;top:34px;height:calc(100% - 18px);border-left:1px dashed #324657}
+.source:not(:last-child):before{content:"";position:absolute;left:19px;top:32px;height:calc(100% - 18px);border-left:1px dashed #324657}
 .source.active{color:#e9f6ff;background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
 .source.active span{background:color-mix(in srgb,var(--accent) 12%,var(--panel));color:var(--accent);border-color:color-mix(in srgb,var(--accent) 50%,var(--panel))}
 .source:hover,.compareRow:hover{border-color:#3b586d;background:#192b3d}
