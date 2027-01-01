@@ -1,5 +1,6 @@
 // A staff session belongs to this document alone. Only the server can authorise
 // a staff member, service, record or action. No shared training auth state.
+let intent='records', staffId;
 const endpoint = '/api/safeguarding';
 const origin = 'https://lgzowigtdsrpzckgauhy.supabase.co';
 const auth = origin + '/auth/v1';
@@ -34,10 +35,12 @@ function revoke(access, publicKey) {
   }).catch(() => {});
 }
 function clearSession() {
+  disconnect();
   clearTimeout(timer);
   const access = token;
   active = false;
-  token = factor = challenge = service = choices = idleAt = endAt = undefined;
+  token = factor = challenge = service = choices = idleAt = endAt = staffId = undefined;
+  intent = 'records';
   revoke(access, key);
 }
 function reloadWhenVisible() {
@@ -107,7 +110,10 @@ async function json(url, init, authError) {
     if (!response.ok || !object(data) || data.error) {
       const status = response.status;
       if (authError && [400,401,403,422].includes(status)) throw failure(400, authError);
-      if (active && (status === 401 || status === 403)) lock();
+      if (active && (status === 401 || status === 403)) {
+        if (window.history && !locked) window.history.replaceState(null,'',intent==='manage'?'#manage-denied':'#denied');
+        lock();
+      }
       if (status === 413) throw failure(400, 'This entry is too long. Shorten it and try again.');
       throw failure([400,401,403,404,409].includes(status) ? status : 503);
     }
@@ -141,7 +147,8 @@ async function startChallenge() {
   if (!present(result.id)) throw failure();
   challenge = result.id;
 }
-export async function signIn(email, password) {
+export async function signIn(email, password, mode='records') {
+  if (!['records','manage','setup'].includes(mode)) throw failure(400);
   guard();
   if (!key || token || signing || !present(email) || !present(password)) throw failure(400);
   signing = true;
@@ -151,11 +158,25 @@ export async function signIn(email, password) {
     guard();
     if (!present(access_token)) throw failure();
     token = access_token;
+    intent = mode;
+    staffId = user?.id;
     touch();
     factor = Array.isArray(user?.factors) && user.factors.find(f =>
       f?.factor_type === 'totp' && f.status === 'verified')?.id;
     if (!present(factor) || !/^[a-zA-Z0-9_-]+$/.test(factor)) {
-      throw failure(403, 'A verified authenticator is required. Contact your administrator.');
+      if (mode !== 'setup') throw failure(403, 'Set up two-step sign-in first. If you have lost your authenticator, contact your administrator.');
+      if (!user?.email_confirmed_at || !present(staffId)) throw failure(403, 'Verify your work email before setting up your authenticator.');
+      // This is only reached from an explicit setup form, never a normal sign-in.
+      // Existing factors are never removed or replaced here.
+      const pendingFactor = await authPost('/factors', {
+        factor_type:'totp', issuer:'BIL Professional Suite'
+      },'Setup unavailable. Contact your administrator before trying again.');
+      guard();
+      if (!/^[a-zA-Z0-9_-]+$/.test(pendingFactor.id||'') ||
+          !/^[A-Z2-7]{16,128}={0,6}$/.test(pendingFactor.totp?.secret||'')) throw failure();
+      factor=pendingFactor.id;
+      return {challenge:true,setupKey:pendingFactor.totp.secret};
+
     }
     await startChallenge();
     guard();
@@ -182,11 +203,33 @@ export async function verify(code) {
     factor = undefined;
     active = true;
     guard();
+    if (intent==='setup') {
+      if (!present(staffId)) throw failure(403);
+      return {enrolled:true,userId:staffId};
+    }
+    if (intent==='manage') return await manage({action:'overview'});
     return await request('list');
   } catch (error) {
     if (active) lock();
     throw error;
   } finally { signing = false; }
+}
+
+export async function manage(payload) {
+  guard();
+  if (!active || intent!=='manage') throw failure(401);
+  try {
+    return await json('/api/live-admin',{
+      method:'POST',mode:'same-origin',referrerPolicy:'strict-origin',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({...payload,op:'admin'})
+    });
+  } catch(e) {
+    if (e.status===400) throw failure(400,'Check the details. New users need a verified email, matching Suite user ID and an authenticator. They cannot belong to another organisation.');
+    if (e.status===409) throw failure(409,'The details conflict with an existing account or service. Refresh the list before continuing.');
+    if (e.status===503) throw failure(503,'Could not confirm the result. Refresh and check the list before trying again.');
+    throw e;
+  }
 }
 
 function post(body) {
@@ -233,8 +276,8 @@ async function loadHistory(record) {
 }
 export async function request(op, params = {}) {
   guard();
-  if (!active) throw failure(401);
-  if (!object(params) || !['list','read','create','change','audit'].includes(op) ||
+  if (!active || intent!=='records') throw failure(401);
+  if (!object(params) || !['list','read','create','change','audit','watch'].includes(op) ||
       'op' in params || 'toJSON' in params || selecting ||
       (!service && op !== 'list') || (service && 'service' in params && params.service !== service) ||
       (choices && !choices.has(params.service))) throw failure(400);
@@ -251,4 +294,63 @@ export async function request(op, params = {}) {
     }
     return data;
   } finally { selecting = false; }
+}
+
+// Supabase Realtime v1 private broadcast. A hint has no case content and is
+// never treated as a read. The caller re-checks the authorised view by HTTPS.
+let channel, reconnect, heartbeat, hintTimer, joinTimer;
+function disconnect() {
+  clearTimeout(reconnect);
+  clearTimeout(hintTimer);
+  clearTimeout(joinTimer);
+  clearInterval(heartbeat);
+  const socket=channel;
+  channel=undefined;
+  if (socket) {
+    socket.onopen=socket.onclose=socket.onmessage=socket.onerror=null;
+    socket.close();
+  }
+}
+export function subscribe(changed) {
+  if (channel || !active || locked || !service || intent!=='records' ||
+      typeof WebSocket==='undefined' || !/^[a-f0-9-]{36}$/i.test(staffId)) return;
+  const topic='realtime:bil-live:'+staffId;
+  let n=1, ready=false, seen=Date.now(), socket;
+  const retry=()=>{
+    disconnect();
+    if (active && !locked) reconnect=setTimeout(()=>subscribe(changed),15000);
+  };
+  try {
+    socket=channel=new WebSocket(origin.replace('https:','wss:')+'/realtime/v1/websocket?vsn=1.0.0&apikey='+encodeURIComponent(key));
+    joinTimer=setTimeout(retry,12000);
+  } catch { retry(); return; }
+  socket.onopen=()=>{
+    if (channel!==socket || !active || locked) return;
+    socket.send(JSON.stringify({
+      topic,event:'phx_join',ref:'1',join_ref:'1',
+      payload:{access_token:token,config:{private:true,broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[]}}
+    }));
+    heartbeat=setInterval(()=>{
+      if (socket.readyState!==1 || Date.now()-seen>60000) return retry();
+      socket.send(JSON.stringify({topic:'phoenix',event:'heartbeat',payload:{},ref:String(++n)}));
+    },25000);
+  };
+  socket.onmessage=({data})=>{
+    if (channel!==socket || locked || !active || typeof data!=='string' || data.length>4096) return;
+    let m;
+    try {m=JSON.parse(data)} catch {return}
+    if (!m || (m.topic!==topic && m.topic!=='phoenix')) return;
+    seen=Date.now();
+    if (m.topic!==topic) return;
+    if (['phx_error','phx_close'].includes(m.event)) return retry();
+    if (m.event==='phx_reply' && m.ref==='1') {
+      if (m.payload?.status!=='ok') return retry();
+      clearTimeout(joinTimer);
+      ready=true;
+    } else if (ready && m.event==='broadcast' && m.payload?.event==='refresh') {
+      clearTimeout(hintTimer);
+      hintTimer=setTimeout(()=>{if (active && !locked) changed()},120);
+    }
+  };
+  socket.onclose=socket.onerror=retry;
 }

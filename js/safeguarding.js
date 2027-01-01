@@ -1,4 +1,5 @@
-import {availability, signIn, verify, request, lock} from './safeguarding-client.js';
+import {mountAdmin} from './live-admin.js';
+import {availability, signIn, verify, request, manage, subscribe, lock} from './safeguarding-client.js';
 
 // Operational records are scoped by the server. Keep only the current view in memory.
 const $ = id => document.getElementById(id);
@@ -26,6 +27,32 @@ const labels = {
 };
 const filters = {open:'Open', due:'Overdue or due in 24h', closed:'Closed', all:'All'};
 const pageSize = 30;
+const mode = location.hash==='#setup'?'setup': ['#manage','#manage-denied'].includes(location.hash)?'manage':'records';
+const modeSuffix = mode==='records'?'':'#'+mode;
+const staffUrl = 'https://suite.behaviouralintelligencelab.com/safeguarding.html';
+const isCasework = () => identity?.purpose==='casework';
+const sync = $('sync');
+let watching, checking=false, lastStamp;
+for(const link of document.querySelectorAll('.guidance nav a')) {
+  if (link.href===staffUrl+modeSuffix && location.origin===new URL(staffUrl).origin) link.setAttribute('aria-current','page');
+}
+if (mode==='manage') {
+  $('gate-title').textContent='Manage access';
+  $('gate-intro').textContent='The BIL owner can grant access to a client organisation. Its nominated lead manages services and staff. Sign in with your verified account.';
+} else if (mode==='setup') {
+  $('gate-title').textContent='Set up two-step sign-in';
+  $('gate-intro').textContent='Use your verified work account. Have an authenticator app ready. If you already have one linked, you can verify it here.';
+}
+if (location.hash.endsWith('denied')) {
+  $('denied').hidden=false;
+  $('denied').textContent=mode==='manage'?'Management requires an active client lead or BIL owner account. Check your access with BIL.':'No assigned service is available for this session. Contact your organisation lead, or use Manage organisations and staff to set up your service.';
+  history.replaceState(null,'',location.pathname+modeSuffix);
+}
+function finish(destination) {
+  history.replaceState(null,'',location.pathname+destination);
+  endSession();
+}
+
 let identity, staff, busy = false, locked = false, query = {page:0, filter:'open', q:''};
 
 function el(tag, cls, text) {
@@ -65,6 +92,8 @@ function title(kicker, text, description, ...buttons) {
 }
 function show(...children) {
   if (locked) return;
+  watching = null;
+  sync.hidden = true;
   status.textContent = '';
   problem.textContent = '';
   view.replaceChildren(...children);
@@ -88,7 +117,7 @@ function endSession() {
   workspace.hidden = true;
   gate.hidden = false;
   $('lock').hidden = true;
-  identity = staff = query = null;
+  identity = staff = query = watching = lastStamp = null;
   lock();
 }
 $('lock').addEventListener('click', endSession);
@@ -159,6 +188,13 @@ function closed(message) {
 }
 async function checkAccess() {
   if (busy || locked) return;
+  if (location.hostname==='profiler-bot.vercel.app') {
+    const canonical=el('a','','Continue to the staff site →');
+    canonical.href=staffUrl+modeSuffix;
+    canonical.rel='noreferrer';
+    access.replaceChildren(canonical);
+    return;
+  }
   busy = true;
   const checking = el('p','notice','Checking whether staff access is available…');
   checking.setAttribute('role','status');
@@ -172,18 +208,31 @@ async function checkAccess() {
     closed('Staff access could not be verified. Use your organisation’s approved reporting route.');
   } finally { busy = false; }
 }
-function login(challenge) {
+function login(challenge, setupKey) {
   const email = input('email'), password = input('password'), code = input('text',6);
   code.pattern = '[0-9]{6}';
   code.inputMode = 'numeric';
   const error = el('p');
   error.setAttribute('role','alert');
-  const submit = button(challenge?'Verify and continue':'Sign in',null,'primary');
+  const submit = button(challenge?'Verify and continue':mode==='setup'?'Start setup':'Sign in',null,'primary');
   const fields = el('fieldset');
   if (challenge) {
+    if (setupKey) {
+      const details=box('wide',el('strong','','Add a time-based account in your authenticator app'),
+        hint('Name it BIL and enter this setup key privately. Never share it or your six-digit code, including with BIL.'),
+        el('code','setup-key',setupKey));
+      fields.append(details);
+      setupKey=undefined;
+    }
     fields.append(labelled('otp','Six-digit authenticator code',code,'Enter the current code for your staff account.'));
   } else {
     fields.append(labelled('email','Staff email',email),labelled('password','Password',password));
+    if (mode==='setup') {
+      const agree=el('label','wide'), consent=input('checkbox');
+      consent.id='setup-confirm';
+      agree.append(consent,el('span','','I want to set up or verify an authenticator on my own Suite account.'));
+      fields.append(agree);
+    }
   }
   fields.append(submit);
   if (challenge) fields.append(button('Cancel and lock',endSession,'link'));
@@ -195,16 +244,27 @@ function login(challenge) {
     const caption = submit.textContent;
     submit.textContent = 'Checking…';
     try {
-      const session = challenge ? verify(code.value) : signIn(email.value.trim(),password.value);
+      const session = challenge ? verify(code.value) : signIn(email.value.trim(),password.value,mode);
       code.value = password.value = '';
       const data = await session;
       if (locked) return;
       if (!challenge) {
         if (data.challenge !== true) throw Error('Additional verification is required. Contact your administrator.');
-        login(true);
+        login(true,data.setupKey);
         return;
       }
-      if (data.services) chooseService(data.services);
+      if (mode==='setup' && data.enrolled) {
+        access.replaceChildren(el('p','notice','Two-step sign-in verified. This does not grant access to records.'),
+          hint('Your Suite user ID'),el('code','setup-key',data.userId),
+          hint('Give your work email and user ID to your authorised lead through the agreed channel. Keep your authenticator private.'),
+          button('Finish and lock',()=>finish(''),'primary'),button('Manage access',()=>finish('#manage')));
+        $('lock').hidden=false;
+        return;
+      }
+      if (mode==='manage') {
+        $('account').textContent=data.owner?'BIL owner · Access management':'Organisation lead · Access management';
+        mountAdmin(view,data,{send:manage, lock:()=>finish('')});
+      } else if (data.services) chooseService(data.services);
       else register(data);
       if (locked) return;
       access.replaceChildren();
@@ -217,6 +277,11 @@ function login(challenge) {
       code.value = password.value = '';
       error.className = 'error';
       error.textContent = e.message || 'Sign-in could not be verified.';
+      if (!challenge && mode!=='setup' && e.status===403) {
+        const setup=el('a','','Set up two-step sign-in →');
+        setup.href=staffUrl+'#setup';
+        error.append(el('br'),setup);
+      }
     } finally {
       fields.disabled = false;
       submit.textContent = caption;
@@ -231,11 +296,11 @@ function chooseService(services) {
   if (!Array.isArray(services) || !services.length) return endSession();
   const options = box('tools');
   for (const s of services) {
-    options.append(button(s.name+' · '+s.nation,() => run('Checking service access…',async () => {
+    options.append(button(s.name+' · '+s.nation+' · '+(s.purpose==='casework'?'Casework':'Safeguarding'),() => run('Checking service access…',async () => {
       register(await request('list',{service:s.id}));
     })));
   }
-  show(title('Staff access','Choose a service','Open the service where the concern is being handled. Lock and sign in again to switch services.'),options);
+  show(title('Staff access','Choose a service','Open the service responsible for this case. Lock and sign in again to switch services.'),options);
 }
 
 // Use an explicit UK clock, including when a managed device uses another zone.
@@ -347,25 +412,35 @@ function list(changes = {}) {
   const next = {...query,...changes};
   run('Loading the register…',async () => register(await request('list',next),next));
 }
+function paintIdentity(who) {
+  $('account').textContent = [who.name,roles[who.role],who.organisation].join(' · ');
+  $('route').replaceChildren(el('strong','',(isCasework()?'Live casework':'Live safeguarding')+' · '+who.serviceName+' · '+who.nation),el('span','','Reporting route · '+who.route));
+}
 function register(result, next = query) {
   if (locked) return;
   const who = result.identity;
-  if (!Object.hasOwn(roles,who?.role) || !who.id || !who.route || !who.serviceId ||
+  if (!['casework','safeguarding'].includes(who?.purpose) || !Object.hasOwn(roles,who?.role) || !who.id || !who.route || !who.serviceId ||
       !Array.isArray(result.staff) || !Array.isArray(result.cases) || !who.name ||
       !who.serviceName || !who.nation || !['adult','child','both'].includes(who.scope) ||
-      (identity && (who.id !== identity.id || who.serviceId !== identity.serviceId || who.role !== identity.role))) {
+      (identity && (who.id !== identity.id || who.serviceId !== identity.serviceId || who.role !== identity.role || who.purpose !== identity.purpose))) {
     return endSession();
   }
   identity = who;
+  if (isCasework()) {
+    roles.lead='Service lead';
+    actions.create='Case opened';
+    tasks.create='Open a case';
+    Object.assign(labels,{kind:'Age group',source:'Source of information',facts:'Observation or reason for support',
+      wishes:'Preferences and support needs',safety:'Wellbeing and immediate risks',action:'Agreed actions and responsibilities'});
+  }
   staff = result.staff;
   query = next;
-  $('account').textContent = [who.name,roles[who.role],who.organisation].join(' · ');
-  $('route').replaceChildren(el('strong','',who.serviceName+' · '+who.nation),el('span','','Local reporting route — '+who.route));
+  paintIdentity(who);
   const scope = who.scope === 'both' ? 'Adults and children' : who.scope === 'adult' ? 'Adults' : 'Children';
   const roleInfo = who.role === 'practitioner' ? 'Your assigned records' : who.role === 'auditor' ? 'Read-only access' : 'Service records';
-  const heading = title('Operational records','Safeguarding register',scope+' · '+roleInfo+' · UK time',
+  const heading = title('Operational records',isCasework()?'Case register':'Safeguarding register',scope+' · '+roleInfo+' · UK time',
     button('Refresh',() => list()));
-  if (who.role !== 'auditor') heading.lastChild.append(button('Record a concern',() => edit('create'),'primary'));
+  if (who.role !== 'auditor') heading.lastChild.append(button(tasks.create,() => edit('create'),'primary'));
   const tabs = box('filters');
   tabs.setAttribute('role','group');
   tabs.setAttribute('aria-label','Filter register');
@@ -385,16 +460,18 @@ function register(result, next = query) {
     box('',button(item.ref,() => read(item.id),'link'),el('small','sub',kinds[item.kind]+' · '+item.subject)),
     priority(item.priority),state(item.state),person(item.owner),reviewTime(item),dateText(item.updated)
   ]);
-  const body = rows.length ? table('Safeguarding concerns',['Reference','Priority','Status','Allocated to','Next review','Updated'],rows) :
+  const body = rows.length ? table(isCasework()?'Cases':'Safeguarding concerns',['Reference','Priority','Status','Allocated to','Next review','Updated'],rows) :
     box('panel',el('h2','','No records in this view'),hint('Try another filter or check the reference. Only records you are authorised to see appear here.'));
   show(heading,box('pair',tabs,find),body,pager(query.page,result.total,page => list({page})),
-    hint('Refresh to check for changes. Lock before leaving this device. To switch services, lock and sign in again.'));
+    hint('Leave this tab open for updates. Lock before leaving this device. To switch services, lock and sign in again.'));
+  watch(result.stamp);
+  subscribe(checkUpdates);
 }
 
 function read(id) {
   run('Opening record…',async () => {
-    const {record} = await request('read',{id});
-    if (!locked) detail(record);
+    const {record,stamp} = await request('read',{id});
+    if (!locked) detail(record,stamp);
   });
 }
 function item(dl, caption, value, wide=false) {
@@ -406,7 +483,7 @@ function item(dl, caption, value, wide=false) {
 function summary(record) {
   const dl = el('dl','summary');
   item(dl,'Local person reference',record.subject);
-  item(dl,'Pathway',kinds[record.kind]);
+  item(dl,labels.kind,kinds[record.kind]);
   item(dl,'Priority',priority(record.priority));
   item(dl,'Status',state(record.state));
   item(dl,'Allocated to',person(record.owner));
@@ -438,9 +515,10 @@ function permissions(record) {
   if (record.state === 'closed') return lead ? ['correction','reopen'] : ['correction'];
   return ['note','review','referral','correction',...(lead?['assign','close']:[])];
 }
-function detail(record) {
+function detail(record,stamp=lastStamp) {
+  lastStamp=stamp;
   const allowed = permissions(record);
-  const heading = title('Safeguarding record',record.ref,'Version '+record.version+' · Updated '+dateText(record.updated),
+  const heading = title(isCasework()?'Live case':'Safeguarding record',record.ref,'Version '+record.version+' · Updated '+dateText(record.updated),
     button('Refresh record',() => read(record.id)));
   if (identity.role !== 'practitioner') heading.lastChild.append(button('Access history',() => audit(record.id,record.ref,0)));
   const controls = box('tools');
@@ -476,10 +554,11 @@ function detail(record) {
   }
   const note = !allowed.length ? 'You have read-only access.' :
     record.state === 'closed' ? 'Closed record. Corrections preserve the original entries.' :
-    'Record contact with your local safeguarding team separately. Saving never sends a referral.';
+    'Follow your local reporting route separately. Saving never sends a referral.';
   show(button('← Back to register',() => list(),'link'),heading,summary(record),controls,
     box('',el('h2','','Chronology'),hint('Oldest first. '+note)),entries,
     button('Back to register',() => list()));
+  watch(stamp,record.id);
 }
 function audit(id, ref, page, snapshot = null) {
   run('Checking access history…',async () => {
@@ -488,9 +567,10 @@ function audit(id, ref, page, snapshot = null) {
     if (locked) return;
     const names = {...actions,read:'Record viewed',summary:'Summary viewed',audit:'Access history viewed',list:'Register viewed'};
     const rows = entries.map(e => [dateText(e.at),e.author,names[e.action] || e.action,e.version ?? '—']);
-    show(button('← Back to record',() => read(id),'link'),title('Access history',ref,'Access and changes recorded for this concern.'),
+    show(button('← Back to record',() => read(id),'link'),title('Access history',ref,'Access and changes for this record.'),
       table('Access history',['Time (UK)','Staff member','Action','Version'],rows),
       pager(page,total,index => audit(id,ref,index,result.snapshot ?? snapshot)));
+    watch(lastStamp,id,true);
   });
 }
 
@@ -569,18 +649,18 @@ function edit(type,record,original) {
   }
   editor.append(body);
   if (type === 'create') {
-    group('Person and concern');
+    group(isCasework()?'Person and contact':'Person and concern');
     add('subject',input('text',80),'Use your approved person reference. Avoid names in the register.');
     const pathways = identity.scope==='both' ? kinds : {[identity.scope]:kinds[identity.scope]};
-    const kind = add('kind',select(pathways),'Use the pathway for your service.');
+    const kind = add('kind',select(pathways),isCasework()?'Select the approved age group.':'Use the pathway for your service.');
     if (identity.scope !== 'both') kind.value = identity.scope;
     when('occurred');
     add('source',input('text',160),'Who saw, heard or reported this? Use role or reference where possible.');
-    group('Account and immediate safety');
+    group(isCasework()?'Observation and support':'Account and immediate safety');
     long('facts','Separate direct observations from information reported by others. Record relevant context.');
     long('words','Quote the person accurately. Make clear if you are paraphrasing or have no direct account.');
     long('wishes','Include any communication support, views on sharing information and how these were sought.');
-    long('safety','Who may be at risk? Record immediate protective steps and any remaining concerns.');
+    long('safety',isCasework()?'Record any changes in wellbeing, support provided or concerns. If none were observed, say so. Follow safeguarding procedures separately.':'Who may be at risk? Record immediate protective steps and any remaining concerns.');
     group('Response and review');
     long('action','Include who was informed, when, decisions made and who will act next.');
     urgency();
@@ -599,6 +679,7 @@ function edit(type,record,original) {
     if (!choices.length) {
       show(heading(),el('p','notice','There is no other eligible member of staff. Contact your service administrator.'),
         button('Back to record',() => detail(record)));
+      watch(lastStamp,record.id,true);
       return;
     }
     const people = Object.fromEntries(choices.map(s => [s.id,person(s.id)+' · '+roles[s.role]]));
@@ -615,7 +696,7 @@ function edit(type,record,original) {
     }
   }
   editor.append(box('tools',button('Check entry',null,'primary'),button('Cancel',cancel)));
-  function compose() {show(heading(),editor)}
+  function compose() {show(heading(),editor); watch(record?lastStamp:null,record?.id,true)}
   compose();
 
   function preview() {
@@ -642,6 +723,7 @@ function edit(type,record,original) {
     check.append(box('panel',el('h2','',tasks[type]),description(data,record)),
       box('panel',confirmLabel,buttons));
     show(title(context,'Check before saving','You are recording this for '+identity.serviceName+' as '+identity.name+'.'),check);
+    watch(record?lastStamp:null,record?.id,true);
 
     // Retries use exactly the same operation and key. Do not offer a fresh
     // submission after an ambiguous result, or overwrite a newer version.
@@ -651,7 +733,7 @@ function edit(type,record,original) {
           const response = await request(op,payload);
           if (locked) return;
           if (!response.record?.id || !Array.isArray(response.record.events)) throw Error('No record returned.');
-          detail(response.record);
+          detail(response.record,response.stamp);
           status.textContent = 'Entry saved to '+response.record.ref+'. No notification or referral was sent.';
         } catch (error) {
           if (locked || [401,403,404].includes(error.status)) return endSession();
@@ -672,4 +754,69 @@ function edit(type,record,original) {
   }
 }
 
+// Observe only changes authorised for this staff member. Saving is synchronous
+// with the database response. Never replace an in-progress local form.
+function syncMessage(text,paused=false) {
+  sync.hidden=false;
+  sync.textContent=text;
+  sync.dataset.state=paused?'paused':'ready';
+}
+function watch(stamp,id,editing=false) {
+  watching={stamp,id,editing};
+  syncMessage(editing?'Checking access every 5 seconds. Unsaved entries stay on this screen only.':'Listening for changes · Automatic check every 5 seconds.');
+}
+async function checkUpdates() {
+  const w=watching;
+  if (!w || checking || locked || busy || document.hidden) return;
+  checking=true;
+  const valid=()=>watching===w && !locked && !busy && !document.hidden;
+  try {
+    const marker=await request('watch',w.id?{id:w.id}:{});
+    if (!valid()) return;
+    if (!/^[a-f0-9]{64}$/.test(marker.stamp)) throw Error();
+    if (w.editing) {
+      if (w.stamp && w.stamp!==marker.stamp) syncMessage('Changes detected. Check the latest record before relying on this view. Your entry has not been overwritten.',true);
+      else syncMessage('Checking access every 5 seconds. Changes are saved only after confirmation.');
+      return;
+    }
+    if (marker.stamp===w.stamp) {
+      syncMessage('Connected · Checked '+new Date().toLocaleTimeString('en-GB',{timeZone:'Europe/London'})+' UK time');
+      return;
+    }
+    const pendingSearch=()=>!w.id && ($('query')?.value!==query.q || document.activeElement===$('query'));
+    // Refresh identity too. A change in role or service must end the session.
+    const result=await request('list',query);
+    if (!valid()) return;
+    if (result.identity?.role!==identity.role || result.identity?.serviceId!==identity.serviceId ||
+        result.identity?.id!==identity.id || result.identity?.purpose!==identity.purpose) return endSession();
+    const position=window.scrollY;
+    if (w.id) {
+      const next=await request('read',{id:w.id});
+      if (!valid()) return;
+      staff=result.staff;
+      identity=result.identity;
+      paintIdentity(identity);
+      detail(next.record,next.stamp);
+    } else {
+      const typed=pendingSearch()?{value:$('query').value,focus:document.activeElement===$('query'),
+        start:$('query').selectionStart,end:$('query').selectionEnd}:null;
+      register(result);
+      if (typed && !locked) {
+        $('query').value=typed.value;
+        if (typed.focus) {$('query').focus({preventScroll:true});$('query').setSelectionRange(typed.start,typed.end)}
+      }
+    }
+    if (!locked) {
+      window.scrollTo(0,position);
+      syncMessage('Updated · '+new Date().toLocaleTimeString('en-GB',{timeZone:'Europe/London'})+' UK time');
+    }
+  } catch(error) {
+    if (!valid()) return;
+    if ([401,403,404].includes(error.status)) return endSession();
+    syncMessage('Updates paused. This view may be out of date. Check your connection and use your local procedure if needed.',true);
+  } finally { checking=false; }
+}
+setInterval(checkUpdates,5000);
+window.addEventListener('online',checkUpdates);
+window.addEventListener('offline',()=>{if (watching && !locked) syncMessage('Offline. This view may be out of date. Use your local procedure.',true)});
 checkAccess();

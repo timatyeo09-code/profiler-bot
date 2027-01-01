@@ -79,7 +79,7 @@ const pagePath = '/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$|safegua
 const cameraDeniedPath = '/((?!(?:movement-lab|observation|behaviour-read|facial-training|safeguarding)\\.html$).*)';
 const recordsPath='/safeguarding.html';
 const recordsPolicy = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'",
-  "connect-src 'self' "+auth, "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
+  "connect-src 'self' "+auth+" "+auth.replace('https:','wss:')+"/realtime/v1/websocket", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
   "object-src 'none'", "worker-src 'none'"].join('; ');
 // The measurement dashboard has no inline scripts or handlers. Its optional
 // hand/pose model requests are isolated from all other portal pages.

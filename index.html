@@ -10,13 +10,13 @@
 <meta name="apple-mobile-web-app-title" content="BIL Suite">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="BIL Professional Suite. Practise recording observations, preparing conversations and reviewing fictional cases with your team.">
+<meta name="description" content="Live casework for authorised staff in health, social care and other approved services. Explore the separate training workspace with fictional examples.">
 <title>BIL Professional Suite</title>
 <link rel="stylesheet" href="/css/suite-home.css">
 <script src="/js/bil-auth.js?v=46"></script><script defer src="/js/approval-count.js"></script>
 </head>
 <body>
-<a class="skip" href="#starting-point">Skip to tools</a>
+<a class="skip" href="#live">Skip to live casework</a>
 <!-- Icon set: one consistent line style on every device -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
@@ -49,7 +49,7 @@
 <div class="portal" id="portal">
   <aside class="training" role="note">
     <span><strong>Training workspace</strong> · No real case details.</span>
-    <a class="records-link" href="/safeguarding.html"><svg width="15" height="17" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="8" width="14" height="10" rx="2"/><path d="M5 8V6a4 4 0 0 1 8 0v2M9 12v2"/></svg>Safeguarding records <span aria-hidden="true">→</span></a>
+    <a class="records-link" href="https://suite.behaviouralintelligencelab.com/safeguarding.html" target="_top" rel="noreferrer"><svg width="15" height="17" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="8" width="14" height="10" rx="2"/><path d="M5 8V6a4 4 0 0 1 8 0v2M9 12v2"/></svg>Open live casework <span aria-hidden="true">→</span></a>
   </aside>
   <header class="topbar"><div class="bar-inner">
     <a class="logo" href="/" aria-label="BIL Professional Suite home">BIL</a>
@@ -57,8 +57,9 @@
     <nav class="top-actions" aria-label="Suite controls">
       <button id="homeBtn" type="button">← Home</button>
       <button id="reloadBtn" type="button">Reload</button>
+      <a class="training-link" href="#tools">Training</a>
       <a id="accountHome" href="/account.html"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-member"/></svg>My account</a>
-      <a id="organisationSettings" href="#admin" data-tool="admin"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg>Organisation Settings</a>
+      <a id="organisationSettings" href="#admin" data-tool="admin"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg>Training settings</a>
       <a id="ownerLink" href="/owner.html" hidden>Owner<span> dashboard</span></a>
       <a id="codeLink" href="/command-access.html" hidden>Member approvals</a>
       <button id="signOutBtn" type="button" hidden>Sign out</button>
@@ -68,30 +69,46 @@
   <div class="usage-note" id="usageNote" role="note" hidden>BIL records account access, tool openings and AI request counts for service oversight. Case notes and AI content are not included in usage reports.</div>
   <main>
     <section id="home">
-      <div class="hero"><div class="wrap hero-inner">
-        <div class="copy">
-          <h1>Spot changes earlier.<br>Record them clearly.<br><em>Ask a better question.</em></h1>
-          <p class="lead">Practise recording what you saw and heard, check what you might be assuming and plan what to ask next.</p>
+      <section class="live-home" aria-labelledby="live">
+        <div class="wrap live-grid">
+          <div class="live-copy">
+            <p class="eyebrow"><svg width="15" height="17" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="8" width="14" height="10" rx="2"/><path d="M5 8V6a4 4 0 0 1 8 0v2M9 12v2"/></svg>Authorised staff only</p>
+            <h1 id="live" tabindex="-1">Live <em>casework</em></h1>
+            <p class="live-lead">Record events as they happen and follow each case through to review. For health, social care and other approved services.</p>
+            <div class="live-actions">
+              <a class="primary" href="https://suite.behaviouralintelligencelab.com/safeguarding.html" target="_top" rel="noreferrer">Open live casework <span aria-hidden="true">→</span></a>
+              <a class="secondary" href="/client-setup.html">Set up a new service</a>
+            </div>
+            <p class="live-access">Staff need an assigned service and two-step sign-in. Suite membership alone does not give access.</p>
+          </div>
+          <aside class="live-guide" aria-label="Working with a case">
+            <ol>
+              <li><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-brief"/></svg>
+                <div><strong>Record the facts</strong><p>Capture what you saw, heard and did.</p></div></li>
+              <li><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cases"/></svg>
+                <div><strong>Update the timeline</strong><p>Add notes and decisions as things change.</p></div></li>
+              <li><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-session"/></svg>
+                <div><strong>Check the next review</strong><p>See who is responsible and when to follow up.</p></div></li>
+            </ol>
+          </aside>
+        </div>
+        <div class="reporting"><p class="wrap"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-info"/></svg><span>Follow your service’s reporting procedure. <strong>Saving a record does not send a referral or alert anyone.</strong></span></p></div>
+      </section>
+      <section class="wrap directory" id="tools" aria-labelledby="starting-point">
+        <div class="hero">
+          <div>
+            <h2 id="starting-point" tabindex="-1">Training workspace</h2>
+            <p class="lead">Follow Sam’s fictional case or choose a practice tool below.</p>
+          </div>
           <div class="hero-actions">
             <a class="primary" data-tool="guided" href="#guided">Start guided walkthrough <span aria-hidden="true">→</span></a>
-            <a class="secondary" id="signInLink" href="/login.html">Sign in</a>
-            </div>
-        </div>
-        <aside class="example" aria-label="Fictional supervision example">
-          <div class="example-top"><span class="eyebrow"><i></i>Practice example</span><span>Sam in supervision</span></div>
-          <div class="signal" aria-hidden="true">
-            <svg viewBox="0 0 360 54" width="360" height="54" fill="none" stroke-linecap="round" stroke-width="2.5"><path stroke="#71d9c7" d="M2 24.0v6.0"/><path stroke="#71d9c7" d="M6 18.3v17.5"/><path stroke="#71d9c7" d="M10 20.0v14.0"/><path stroke="#71d9c7" d="M14 12.2v29.6"/><path stroke="#71d9c7" d="M18 15.3v23.3"/><path stroke="#71d9c7" d="M22 15.9v22.2"/><path stroke="#71d9c7" d="M26 7.3v39.4"/><path stroke="#71d9c7" d="M30 19.4v15.3"/><path stroke="#71d9c7" d="M34 8.0v37.9"/><path stroke="#71d9c7" d="M38 16.7v20.5"/><path stroke="#71d9c7" d="M42 12.5v29.0"/><path stroke="#71d9c7" d="M46 8.6v36.8"/><path stroke="#71d9c7" d="M50 12.7v28.5"/><path stroke="#71d9c7" d="M54 16.8v20.4"/><path stroke="#71d9c7" d="M58 15.2v23.6"/><path stroke="#71d9c7" d="M62 24.7v4.6"/><path stroke="#71d9c7" d="M66 20.2v13.6"/><path stroke="#71d9c7" d="M70 14.9v24.2"/><path stroke="#71d9c7" d="M74 15.3v23.5"/><path stroke="#71d9c7" d="M78 18.5v17.1"/><path stroke="#71d9c7" d="M82 21.3v11.4"/><path stroke="#71d9c7" d="M86 18.8v16.4"/><path stroke="#71d9c7" d="M90 16.8v20.5"/><path stroke="#71d9c7" d="M94 22.7v8.6"/><path stroke="#71d9c7" d="M98 6.3v41.3"/><path stroke="#71d9c7" d="M102 12.5v29.0"/><path stroke="#e6c48d" d="M106 26.1v1.9"/><path stroke="#e6c48d" d="M110 26.1v1.9"/><path stroke="#e6c48d" d="M114 26.1v1.9"/><path stroke="#e6c48d" d="M118 26.1v1.9"/><path stroke="#e6c48d" d="M122 26.1v1.9"/><path stroke="#e6c48d" d="M126 26.1v1.9"/><path stroke="#e6c48d" d="M130 26.1v1.9"/><path stroke="#e6c48d" d="M134 26.1v1.9"/><path stroke="#e6c48d" d="M138 26.1v1.9"/><path stroke="#e6c48d" d="M142 26.1v1.9"/><path stroke="#e6c48d" d="M146 26.1v1.9"/><path stroke="#e6c48d" d="M150 26.1v1.9"/><path stroke="#e6c48d" d="M154 26.1v1.9"/><path stroke="#e6c48d" d="M158 26.1v1.9"/><path stroke="#e6c48d" d="M162 26.1v1.9"/><path stroke="#e6c48d" d="M166 26.1v1.9"/><path stroke="#e6c48d" d="M170 26.1v1.9"/><path stroke="#e6c48d" d="M174 26.1v1.9"/><path stroke="#e6c48d" d="M178 26.1v1.9"/><path stroke="#e6c48d" d="M182 26.1v1.9"/><path stroke="#e6c48d" d="M186 26.1v1.9"/><path stroke="#e6c48d" d="M190 26.1v1.9"/><path stroke="#e6c48d" d="M194 26.1v1.9"/><path stroke="#e6c48d" d="M198 26.1v1.9"/><path stroke="#e6c48d" d="M202 26.1v1.9"/><path stroke="#e6c48d" d="M206 26.1v1.9"/><path stroke="#e6c48d" d="M210 26.1v1.9"/><path stroke="#e6c48d" d="M214 26.1v1.9"/><path stroke="#e6c48d" d="M218 26.1v1.9"/><path stroke="#e6c48d" d="M222 26.1v1.9"/><path stroke="#e6c48d" d="M226 26.1v1.9"/><path stroke="#e6c48d" d="M230 26.1v1.9"/><path stroke="#e6c48d" d="M234 26.1v1.9"/><path stroke="#e6c48d" d="M238 26.1v1.9"/><path stroke="#e6c48d" d="M242 26.1v1.9"/><path stroke="#71d9c7" d="M246 18.5v17.1"/><path stroke="#71d9c7" d="M250 22.9v8.2"/><path stroke="#71d9c7" d="M254 21.4v11.2"/><path stroke="#71d9c7" d="M258 20.2v13.6"/><path stroke="#71d9c7" d="M262 23.1v7.7"/><path stroke="#71d9c7" d="M266 20.2v13.6"/><path stroke="#71d9c7" d="M270 19.1v15.7"/><path stroke="#71d9c7" d="M274 12.0v30.1"/><path stroke="#71d9c7" d="M278 7.7v38.5"/><path stroke="#71d9c7" d="M282 24.8v4.4"/><path stroke="#71d9c7" d="M286 22.3v9.5"/><path stroke="#71d9c7" d="M290 8.4v37.2"/><path stroke="#71d9c7" d="M294 24.8v4.4"/><path stroke="#71d9c7" d="M298 20.7v12.6"/><path stroke="#71d9c7" d="M302 16.6v20.8"/><path stroke="#71d9c7" d="M306 17.9v18.1"/><path stroke="#71d9c7" d="M310 22.4v9.2"/><path stroke="#71d9c7" d="M314 16.5v21.0"/><path stroke="#71d9c7" d="M318 17.0v20.1"/><path stroke="#71d9c7" d="M322 24.9v4.1"/><path stroke="#71d9c7" d="M326 15.6v22.7"/><path stroke="#71d9c7" d="M330 19.4v15.1"/><path stroke="#71d9c7" d="M334 16.9v20.3"/><path stroke="#71d9c7" d="M338 14.5v24.9"/><path stroke="#71d9c7" d="M342 12.4v29.2"/><path stroke="#71d9c7" d="M346 9.0v36.0"/><path stroke="#71d9c7" d="M350 21.4v11.2"/><path stroke="#71d9c7" d="M354 21.4v11.3"/><path stroke="#71d9c7" d="M358 21.3v11.3"/><path stroke="#e6c48d" stroke-width="1" d="M108 14V8H240V14"/></svg>
+            <a class="secondary" id="signInLink" href="/login.html">Sign in for training</a>
           </div>
-          <div class="caption">Sam pauses for six seconds, then asks</div>
-          <blockquote>“Friday? Which one do you mean?”</blockquote>
-          <div class="next"><span class="eyebrow">One question to try</span><p>“When you say ‘which one’, what are you referring to?”</p></div>
-        </aside>
-      </div></div>
-      <div class="wrap directory" id="tools">
-        <h2 class="eyebrow" id="starting-point" tabindex="-1">Choose your starting point</h2>
+        </div>
+        <p class="practice-options"><strong>Fictional examples only.</strong> Keep real case details out of all training tools and AI requests.</p>
         <nav class="routes" aria-label="Choose your starting point">
           <a href="?audience=organisation#tools" data-audience="organisation" aria-controls="tools-organisation"><span class="route-icon"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-government"/></svg></span><span><strong>I’m evaluating this for my organisation</strong><small>Demos, governance and pilot planning</small></span><span class="arrow" aria-hidden="true">↓</span></a>
-          <a href="?audience=practitioner#tools" data-audience="practitioner" aria-controls="tools-practitioner"><span class="route-icon"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cases"/></svg></span><span><strong>I’m a practitioner</strong><small>Observation logs, practice and casework</small></span><span class="arrow" aria-hidden="true">↓</span></a>
+          <a href="?audience=practitioner#tools" data-audience="practitioner" aria-controls="tools-practitioner"><span class="route-icon"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cases"/></svg></span><span><strong>I’m a practitioner</strong><small>Practice logs and fictional cases</small></span><span class="arrow" aria-hidden="true">↓</span></a>
           <a href="?audience=member#tools" data-audience="member" hidden aria-controls="tools-member"><span class="route-icon"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-member"/></svg></span><span><strong>I’m a member</strong><small>Suite Brain, training and reviews</small></span><span class="arrow" aria-hidden="true">↓</span></a>
         </nav>
         <section class="tool-group" data-group="organisation" id="tools-organisation" aria-labelledby="title-organisation">
@@ -106,7 +123,7 @@
           </div>
         </section>
         <section class="tool-group" data-group="practitioner" id="tools-practitioner" aria-labelledby="title-practitioner">
-          <h2 id="title-practitioner">Practitioner tools</h2>
+          <h2 id="title-practitioner">Practitioner tools for training</h2>
           <section class="tool-row" aria-labelledby="row-record">
             <h3 id="row-record">Record</h3>
             <div class="cards">
@@ -134,7 +151,7 @@
           </section>
           <section class="tool-row setup" aria-labelledby="row-setup">
             <h3 id="row-setup">Set-up</h3>
-            <p>Use <strong>Organisation Settings</strong> in the header to add your team name and practice role. You’ll find your user ID under <strong>My account</strong> after signing in.</p>
+            <p>Use <strong>Training settings</strong> in the header to add your team name and practice role. These settings do not grant live case access. You’ll find your user ID under <strong>My account</strong> after signing in.</p>
           </section>
         </section>
         <section class="tool-group" data-group="member" hidden id="tools-member" aria-labelledby="title-member">
@@ -162,11 +179,11 @@
             <p>The Four States describe a baseline, drift, escalation and recovery. Use the Five Cs to check change, context, clusters, culture and your conclusion. Follow local procedures for real concerns.</p>
           </details>
           <details><summary>Where your practice records go</summary>
-            <p>Guest practice stays in this tab. Signed-in field logs and casework use account-specific storage on this device. <span data-member-only hidden>The Profiling Command Centre saves fictional cases to your Suite account. </span>AI reviews send written practice notes to the AI provider.</p>
+            <p>Guest practice stays in this tab. Signed-in practice logs and fictional casework use account-specific storage on this device. <span data-member-only hidden>The Profiling Command Centre saves fictional cases to your Suite account. </span>AI reviews send written practice notes to the AI provider.</p>
             <p>Use a private device. Earlier unassigned records stay on this device and no longer open automatically. Keep real names, recordings and client details out of practice exercises.</p>
           </details>
         </div>
-      </div>
+      </section>
       <section class="credentials" id="credentials" aria-labelledby="quals">
         <div class="wrap">
           <p class="eyebrow">Behavioural Intelligence Lab Limited</p>
@@ -185,7 +202,7 @@
               <figcaption><strong>ICO registration · ZC294900</strong>Certificate extract · Expires 4 November 2027</figcaption>
             </figure>
           </div>
-          <p>These credentials relate to BIL. Each service must separately approve its use of safeguarding records. <a href="/privacy.html">Read the privacy notice</a></p>
+          <p>These credentials relate to BIL. Each service must separately approve its use of live casework. <a href="/privacy.html">Read the privacy notice</a></p>
         </div>
       </section>
       <footer>
@@ -204,7 +221,7 @@
             </div>
             <div class="footer-links">
               <a href="/privacy.html">Privacy notice</a>
-              <span>Version 4.18.0</span>
+              <span>Version 4.19.0</span>
             </div>
           </div>
           <span id="whoami" hidden></span>
