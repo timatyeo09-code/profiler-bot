@@ -13,7 +13,7 @@ const HASHES = {
   'face_landmarker.task': 'ZBhOIpsmMQe8K4BMZiXbE0H/K7cxh0sLzC/mVE4Lyf8='
 };
 
-async function loadModel(signal) {
+export async function loadModel(signal, {blendshapes = false} = {}) {
   const urls = [];
   async function asset(url, type) {
     const hash = HASHES[url.split('/').pop()];
@@ -44,7 +44,7 @@ async function loadModel(signal) {
     // to suspend measurements when the frame would be ambiguous.
     const detector = await FaceLandmarker.createFromOptions({wasmLoaderPath, wasmBinaryPath}, {
       baseOptions: {modelAssetBuffer, delegate: 'CPU'},
-      runningMode: 'IMAGE', numFaces: 2, outputFaceBlendshapes: false,
+      runningMode: 'IMAGE', numFaces: 2, outputFaceBlendshapes: blendshapes,
       outputFacialTransformationMatrixes: false
     });
     const edges = meshEdges(FaceLandmarker.FACE_LANDMARKS_TESSELATION ?? FaceLandmarker.FACE_LANDMARKS_TESSELLATION);

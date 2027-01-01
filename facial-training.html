@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07111e">
+  <meta name="referrer" content="no-referrer">
+  <title>3D facial training · BIL Observation Lab</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/css/facial-training.css">
+  <script defer src="/js/bil-auth.js?v=47"></script>
+  <script type="module" src="/js/facial-training.js"></script>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <a class="identity" href="/?audience=member#tools"><b>BIL<span>.</span></b> <span>Professional Suite</span></a>
+    <nav aria-label="Suite"><a href="/observation.html">Observation Lab</a><a href="/training.html">Training Centre</a></nav>
+  </header>
+  <main>
+    <div class="intro">
+      <div><h1><span>3D</span> facial training</h1><p>Spot a change. Check the context. Ask one better question.</p></div>
+      <div class="modes" role="group" aria-label="Training mode">
+        <button data-mode="explore" aria-pressed="true">Explore</button>
+        <button data-mode="challenge" aria-pressed="false">Challenge</button>
+        <button data-mode="mirror" aria-pressed="false">Camera mirror</button>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to rotate the face and play the exercises.</noscript>
+    <div class="desk">
+      <section class="viewer" aria-label="Interactive face">
+        <div class="stage">
+          <div class="viewer-top"><span class="caption" id="source">3D model</span>
+            <button id="mesh" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 0v10m0 10V12L3 7m9 5 9-5M3 17l9-5 9 5"/></svg>Mesh</button>
+          </div>
+          <canvas id="face" tabindex="0" aria-label="3D practice face" aria-describedby="rotate-hint">Review the movement description in Explore.</canvas>
+          <div class="view-controls">
+            <button id="smaller" aria-label="Zoom out" title="Zoom out">−</button>
+            <button id="reset" title="Reset view" aria-label="Reset zoom and rotation">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.2 7M4 4v6h6"/></svg>
+            </button>
+            <button id="larger" aria-label="Zoom in" title="Zoom in">+</button>
+          </div>
+          <div class="stage-foot">
+            <span id="rotate-hint">Drag or use arrows to rotate</span>
+            <output id="degrees" aria-live="off">0°</output>
+          </div>
+        </div>
+        <div id="playback">
+          <div class="timeline">
+            <button id="play" class="primary">Play</button>
+            <input id="seek" type="range" aria-label="Movement time in seconds" min="0" max="4" value="0" step=".01">
+            <output for="seek" id="clock" aria-live="off">0.0 s</output>
+            <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+          </div>
+          <div class="compare">
+            <button id="rest">At rest</button>
+            <button id="peak">Peak movement</button>
+            <button id="guide" aria-pressed="true">Highlight</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel" aria-label="Practice desk">
+        <div id="explore">
+          <div class="row"><span class="caption">Movement library</span><small id="access" role="status">Preview</small></div>
+          <div id="library" role="group" aria-label="Select movement"></div>
+          <div id="description" aria-live="polite">
+            <h2 id="moveName">Lip press</h2>
+            <p id="cue"></p>
+          </div>
+          <div class="note"><strong>Try it</strong><p>Compare the resting face with the peak. Switch the highlight off, then play it again.</p></div>
+          <button class="primary wide" id="begin">Try the challenge <span aria-hidden="true">→</span></button>
+        </div>
+        <div id="challenge" hidden>
+          <div class="row"><span class="caption" id="round"></span><button class="link" id="restart">Restart</button></div>
+          <div id="progress" aria-hidden="true"></div>
+          <div id="task" aria-live="polite"></div>
+        </div>
+        <div id="mirror" hidden>
+          <span class="caption">Private self-practice</span>
+          <h2>Mirror your movements</h2>
+          <p>Look straight ahead and relax your face. After calibration, try raising your brows or gently pressing your lips together.</p>
+          <div id="camControls" hidden>
+            <div id="before">
+              <p class="small">When you start, your browser downloads the face model and software from Google and jsDelivr. Camera frames and movement estimates stay on this device. No audio or recording. Your camera stops after three minutes or when you leave this view. <a href="/privacy.html">Privacy</a></p>
+              <label><input type="checkbox" id="consent"> I’m an adult practising with my own face and agree to use my camera.</label>
+              <button class="primary wide" id="start" disabled>Start camera</button>
+            </div>
+            <div id="during" hidden>
+              <div class="row camrow"><video muted playsinline disablepictureinpicture id="video" aria-label="Your mirrored camera preview"></video><p>Estimated blinks <strong id="blinks">0</strong></p></div>
+              <div class="row"><button id="calibrate">Recalibrate</button><button id="stop">Stop camera</button></div>
+            </div>
+            <p id="camStatus" role="status"></p>
+          </div>
+          <p class="small">The model approximates movement. Poor lighting, glasses or a change of angle can affect the result.</p>
+        </div>
+        <div id="entry"><p id="entryText">Try two movements. Full Suite members can practise all six and use the camera mirror.</p><a id="signin" href="/login.html?next=%2Ffacial-training.html">Sign in to the Suite →</a></div>
+      </section>
+    </div>
+    <p role="alert" id="fatal" hidden>We couldn’t load the exercise. Refresh this page or return to the <a href="/observation.html">Observation Lab</a>.</p>
+  </main>
+  <footer><span>Visible movements alone can’t tell you what someone feels, intends or believes.</span><a href="/assets/face-model-licence.txt">MediaPipe model licence</a></footer>
+</div>
+</body>
+</html>

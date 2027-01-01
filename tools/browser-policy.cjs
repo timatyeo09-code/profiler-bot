@@ -73,7 +73,8 @@ const workerPath = '/js/studio-asr-worker.js';
 const legacyPagePath = '/((?!js/studio-asr-worker\\.js$).*)';
 const behaviourPath = '/behaviour-read.html';
 const pagePath = '/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$).*)';
-const cameraDeniedPath = '/((?!(?:movement-lab|observation|behaviour-read)\\.html$).*)';
+const previousCameraPath = '/((?!(?:movement-lab|observation|behaviour-read)\\.html$).*)';
+const cameraDeniedPath = '/((?!(?:movement-lab|observation|behaviour-read|facial-training)\\.html$).*)';
 // The measurement dashboard has no inline scripts or handlers. Its optional
 // hand/pose model requests are isolated from all other portal pages.
 function behaviourPolicy() {
@@ -115,20 +116,20 @@ function build(root) {
   config.headers.push({source:pagePath,headers:[{key:csp,value:policy(root)}]},
     {source:workerPath,headers:[{key:csp,value:speechPolicy()}]},
     {source:behaviourPath,headers:[{key:csp,value:behaviourPolicy()}]});
-  // Movement Lab is camera-only. Only two other labs allow display capture. Every other
+  // Movement Lab and facial training are camera-only. Only two other labs allow display capture. Every other
   // route retains the existing denial; overlapping headers cannot widen it.
   const permissions = 'geolocation=(), display-capture=(), payment=(), usb=(), microphone=(self), fullscreen=(self), clipboard-read=(), clipboard-write=(self)';
   const old = headers.findIndex(h => h.key.toLowerCase() === 'permissions-policy');
   if (old >= 0) headers.splice(old,1);
   const legacyCameraPath = '/((?!observation\\.html$).*)';
-  const cameraRoutes = [cameraDeniedPath,'/observation.html',behaviourPath,'/movement-lab.html'];
+  const cameraRoutes = [cameraDeniedPath,'/observation.html',behaviourPath,'/movement-lab.html','/facial-training.html'];
   // Keep the dashboard CSP rule, removing only the old permission rules.
-  config.headers = config.headers.filter(r => ![legacyCameraPath,...cameraRoutes].includes(r.source) || !r.headers.some(h=>h.key==='Permissions-Policy'));
+  config.headers = config.headers.filter(r => ![legacyCameraPath,previousCameraPath,...cameraRoutes].includes(r.source) || !r.headers.some(h=>h.key==='Permissions-Policy'));
   config.headers.push(
     {source:cameraRoutes[0],headers:[{key:'Permissions-Policy',value:'camera=(), '+permissions}]},
     {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('display-capture=()', 'display-capture=(self)')}]},
     {source:cameraRoutes[2],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('display-capture=()', 'display-capture=(self)')}]},
-    {source:cameraRoutes[3],headers:[{key:'Permissions-Policy',value:'camera=(self), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), clipboard-read=()'}]}
+    ...cameraRoutes.slice(3).map(source=>({source,headers:[{key:'Permissions-Policy',value:'camera=(self), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), clipboard-read=()'}]}))
   );
   set('Referrer-Policy','no-referrer');
   return config;

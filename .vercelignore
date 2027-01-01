@@ -8,5 +8,6 @@ tests/
 tools/
 *.md
 *.txt
+!assets/face-model-licence.txt
 # Old root copy. Keep the active function in api/profile.js.
 /profile.js

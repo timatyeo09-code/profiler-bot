@@ -44,8 +44,10 @@ test('Frames, forms, browser permissions and sensitive responses are restricted'
   assert.match(headers('/observation.html')['permissions-policy'],/camera=\(self\)/);
   assert.match(headers('/observation.html')['permissions-policy'],/microphone=\(self\)/);
   assert.match(headers('/movement-lab.html')['permissions-policy'],/camera=\(self\), microphone=\(\)/);
+  assert.match(headers('/facial-training.html')['permissions-policy'],/camera=\(self\), microphone=\(\), geolocation=\(\), display-capture=\(\)/);
   const denied = new RegExp('^' + policyTools.cameraDeniedPath + '$');
-  for (const route of ['/','/evidence-network.html','/index.html','/video.html','/observation.html/','/observation.htmlx','/behaviour-read.html/','/behaviour-read.htmlx']) assert.ok(denied.test(route));
+  assert.equal(denied.test('/facial-training.html'),false);
+  for (const route of ['/facial-training.htmlx','/facial-training.html/','/','/evidence-network.html','/index.html','/video.html','/observation.html/','/observation.htmlx','/behaviour-read.html/','/behaviour-read.htmlx']) assert.ok(denied.test(route));
   for (const route of ['/observation.html','/behaviour-read.html']) {
     assert.equal(denied.test(route),false);
     assert.match(headers(route)['permissions-policy'],/camera=\(self\)/);
