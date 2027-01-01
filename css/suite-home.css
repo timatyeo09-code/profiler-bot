@@ -209,3 +209,21 @@ footer{padding:39px 0 24px}
  .tool-row h3{break-after:avoid}
  .footer-note,.company strong,.footer-links a{color:#142f38}
 }
+
+/* A separate, full-page staff route. No record tools in the practice frames. */
+.training{display:flex;align-items:center;justify-content:center;gap:4px 24px;flex-wrap:wrap}
+.training .records-link{display:inline-flex;align-items:center;gap:8px;color:#064f4c;font-weight:750;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+.training .records-link span{font-size:17px;line-height:1}
+.credentials{scroll-margin-top:90px;border-top:1px solid var(--line);background:#edf4f2;padding:38px 0}
+.credentials h2{line-height:1.24;margin:6px 0 22px;font-size:clamp(24px,3vw,31px);letter-spacing:-.04em}
+.credentials p{color:var(--sub)}
+.credentials-grid{display:grid;gap:20px;grid-template-columns:1.15fr 1fr}
+.credentials figure{margin:0;min-width:0;border:1px solid #cadae0;background:#fff;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.credentials figure a{display:flex;align-items:center;justify-content:center;height:215px;padding:14px 20px}
+.credentials figure a:focus-visible{outline-offset:-4px}
+.credentials img{object-fit:contain;width:100%;height:100%}
+.credentials figcaption{padding:15px 20px;font-size:14px;line-height:1.45;border-top:1px solid #e3ebec;color:var(--sub)}
+.credentials figcaption strong{display:block;color:var(--ink);font-size:17px;margin-bottom:3px}
+.credentials .wrap>p:last-child{margin-top:17px;font-size:14px;line-height:1.5}
+.credentials .wrap>p a{color:#005851;font-weight:650}
+@media(max-width:680px){.credentials-grid{grid-template-columns:1fr;gap:14px}.credentials figure a{height:auto;padding:14px}.credentials img{max-height:240px;height:auto}.credentials figcaption{padding:12px 15px}.training{padding:6px 12px}.in-tool .training .records-link{display:none}}
