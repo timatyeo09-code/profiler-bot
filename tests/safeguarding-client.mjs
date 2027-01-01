@@ -206,3 +206,57 @@ test('Activity can extend a session only to 45 minutes',async t=>{
   }
   tick(60_000);assert.equal(state.blank,1);
 });
+
+test('Explicit setup verifies a time-based authenticator and reveals only the ID, never opens records',async t=>{
+  const {client,calls,queue}=await setup(t);
+  const setupKey='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  queue.push(config,{access_token:'initial',user:{id:'example-user',email_confirmed_at:'2026-02-01',factors:[]}},
+    {id:'first',totp:{secret:setupKey}},{id:'challenge'},{access_token:'verified'});
+  await client.availability();
+  assert.deepEqual(await client.signIn(email,password,'setup'),{challenge:true,setupKey});
+  assert.deepEqual(await client.verify('123456'),{enrolled:true,userId:'example-user'});
+  assert.equal(calls.filter(c=>c.url===endpoint).length,1);
+  assert.ok(!JSON.stringify(calls).includes(setupKey));
+  await assert.rejects(client.request('list'),error(401));
+  await assert.rejects(client.manage({action:'overview'}),error(401));
+});
+test('A management sign-in never opens a register, including on refresh',async t=>{
+  const {client,calls,queue}=await setup(t);
+  const result={owner:true,organisations:[]};
+  queue.push(config,{access_token:'initial',user:{factors:[factor]}},{id:'challenge'},{access_token:'verified'},result,result);
+  await client.availability();
+  await client.signIn(email,password,'manage');
+  assert.deepEqual(await client.verify('123456'),result);
+  await client.manage({action:'overview'});
+  for (const item of calls.slice(-2)) {
+    assert.equal(item.url,'/api/live-admin');
+    assert.deepEqual(item.body,{op:'admin',action:'overview'});
+  }
+  await assert.rejects(client.request('read',{id:'one'}),error(401));
+});
+test('Live updates use a private staff channel. Only a refresh hint causes an authenticated recheck',async t=>{
+  const {client,queue,tick}=await setup(t);
+  const old=globalThis.WebSocket;
+  t.after(()=>{globalThis.WebSocket=old});
+  let socket,joins=[],changes=0,closed=false;
+  globalThis.WebSocket=class {
+    constructor(url){socket=this;assert.ok(!url.includes('verified-session'))}
+    send(data){joins.push(JSON.parse(data))}
+    close(){closed=true}
+  };
+  const id='00000000-0000-4000-8000-000000000001';
+  queue.push(config,{access_token:'initial',user:{id,factors:[factor]}},{id:'challenge'},{access_token:'verified-session'},list);
+  await client.availability();await client.signIn(email,password);await client.verify('123456');
+  client.subscribe(()=>changes++);
+  socket.onopen();
+  const topic='realtime:bil-live:'+id;
+  assert.equal(joins[0].payload.config.private,true);
+  assert.equal(joins[0].topic,topic);
+  const receive=m=>socket.onmessage({data:JSON.stringify(m)});
+  receive({topic,event:'phx_reply',ref:'1',payload:{status:'ok'}});
+  receive({topic:'different',event:'broadcast',payload:{event:'refresh'}});tick(200);
+  assert.equal(changes,0);
+  receive({topic,event:'broadcast',payload:{event:'refresh'}});tick(200);
+  assert.equal(changes,1);
+  client.lock();assert.ok(closed);
+});

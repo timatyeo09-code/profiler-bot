@@ -1,0 +1,88 @@
+:root {
+  color-scheme: light;
+  --ink: #102c3c;
+  --navy: #0c2738;
+  --teal: #00635d;
+  --mint: #86e3cf;
+  --line: #c8d9d8;
+  font: 100%/1.53 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: #f5f8f7;
+  color: var(--ink);
+}
+* {box-sizing: border-box}
+body,h1,h2,h3,p,ol,dl,dd {margin: 0}
+body {overflow-wrap: anywhere}
+a {color: var(--teal); text-underline-offset: .2em; font-weight: 680}
+a:hover {color: var(--navy)}
+:focus-visible {outline: 3px solid #165eb0; outline-offset: 3px; box-shadow: 0 0 0 3px white}
+h1,h2,h3 {line-height: 1.18; letter-spacing: -.035em}
+h1 {font-size: clamp(2.1rem, 4.6vw, 3.25rem); letter-spacing: -.05em}
+h2 {font-size: clamp(1.38rem, 2.4vw, 1.72rem)}
+h3 {font-size: 1.16rem; letter-spacing: -.025em}
+p,dd {color: #3c5662}
+strong,dt {font-weight: 680; color: var(--ink)}
+.wrap {width: min(92%, 70rem); margin-inline: auto}
+header,.next {background: var(--navy); color: white}
+.bar,.intro,.next,.brand,.book,.open {display: flex; flex-wrap: wrap; align-items: center; gap: .8rem}
+.bar,.intro,.next {justify-content: space-between}
+.bar {padding-block: 1rem}
+.brand,.brand:hover {color: white; text-decoration: none}
+.brand b {font-size: 1.25rem; color: var(--mint); letter-spacing: .06em; padding-right: .8rem; border-right: 1px solid #668694}
+.open,.book {
+  justify-content: center; min-height: 2.8rem; padding: .68rem 1rem;
+  text-decoration: none; border-radius: .5rem; font-size: .93rem; line-height: 1.25;
+}
+.open {background: var(--mint); color: var(--navy)}
+.open:hover {background: #bcf5e9}
+.open span {font-size: 1.12rem}
+.book {border: 1px solid #78a8a4}
+.book:hover {background: #dfefeb}
+.intro {padding-block: clamp(2rem, 5vw, 3.3rem)}
+.intro p,.next p {margin-top: .62rem; max-width: 65ch}
+.intro p {font-size: 1.07rem}
+.steps,.columns {display: grid; gap: 1rem; margin-top: 1.25rem}
+.steps {grid-template-columns: repeat(3,minmax(0,1fr)); padding: 0; list-style: none; counter-reset: step}
+.steps li,aside,.next {border-radius: .85rem; padding: clamp(1.2rem, 2.4vw, 1.8rem)}
+.steps li {display: flex; flex-direction: column; background: white; border: 1px solid var(--line); counter-increment: step}
+.steps li::before {
+  content: counter(step); display: grid; place-items: center; width: 2.15rem; height: 2.15rem;
+  background: #e1f4ef; color: var(--teal); font-weight: 740; border-radius: 50%; margin-bottom: .95rem;
+}
+.steps p,.actions p {margin-top: .6rem}
+.steps p {margin-bottom: 1rem}
+.steps a {margin-top: auto; align-self: flex-start; padding-block: .3rem}
+.caution {margin-top: 1rem; padding: .9rem 1.2rem; border-left: .22rem solid #b47d21; border-radius: 0 .4rem .4rem 0; background: #fff1d5; font-size: .94rem}
+.caution,.caution strong {color: #593b13}
+.organisation {margin-block: 2.55rem}
+.columns {grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); gap: clamp(1.3rem, 5vw, 4.6rem); align-items: start}
+.actions h3:not(:first-child) {margin-top: 1.4rem}
+aside {background: #e3f1ee}
+aside h3 {color: #174b49}
+dt {margin-top: 1rem}
+dd {margin-top: .18rem}
+.next p {color: #d6e6ed}
+footer.bar {font-size: .95rem; padding-block: 1.6rem 2.5rem}
+footer small {font-size: .9rem; color: #496471}
+@media (max-width: 58rem) {
+  .steps,.columns {grid-template-columns: minmax(0,1fr)}
+  .steps li {display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: 1rem}
+  .steps li::before {grid-row: 1 / 4; margin: 0}
+  .steps h3 {align-self: center; min-height: 2.15rem; display: flex; align-items: center}
+  .steps p {margin-block: .3rem .6rem}
+  .steps a {justify-self: start}
+  .intro,.next {gap: 1rem}
+  .intro p,.next p {max-width: none}
+}
+@media (max-width: 31rem) {
+  .steps li {column-gap: .65rem; padding: 1rem}
+  .steps li::before {grid-row: 1}
+  .steps p,.steps a {grid-column: 1 / -1}
+  .steps p {margin-block: .7rem .45rem}
+  .open,.book {width: 100%}
+  .organisation {margin-block: 2rem}
+}
+@media print {
+  header,.book,.open {display: none}
+  .next,.next p {color: var(--ink); padding: 0}
+  .steps li,aside,.next {break-inside: avoid}
+}

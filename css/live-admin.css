@@ -1,0 +1,53 @@
+/* Access management shares the staff workspace colours, controls and type. */
+.live-admin .notice:empty, .live-admin .error:empty {display:none}
+.live-admin .stack-title {align-items:start}
+.live-admin .admin-heading {flex:1 1 22rem}
+.live-admin .admin-heading h1 {margin-bottom:0}
+.live-admin .stack-title+.hint {margin-block:.65rem 1.5rem}
+.live-admin .editor {margin-inline:0}
+.live-admin .editor .panel>.hint {margin:0 0 1.25rem; padding:1rem; background:var(--fog); border-radius:.5rem}
+.live-admin .admin-steps {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem;
+  padding:0; list-style:none; counter-reset:admin-step
+}
+.live-admin .admin-steps li {
+  position:relative; counter-increment:admin-step; padding:1.25rem 1.2rem 1.15rem 4rem;
+  border-radius:.75rem; background:#e4efeb; color:#174a4a
+}
+.live-admin .admin-steps li::before {
+  content:counter(admin-step); position:absolute; left:1.1rem; top:1.05rem; display:grid;
+  place-items:center; height:2.1rem; width:2.1rem; font-weight:700; font-size:1rem;
+  border-radius:50%; color:#fff; background:var(--teal)
+}
+.live-admin .admin-steps h3 {margin:.12rem 0 .5rem}
+.live-admin .admin-address {margin-top:.75rem}
+.live-admin .admin-address summary {cursor:pointer; color:var(--teal); font-size:.91rem; font-weight:680}
+.live-admin .admin-address input {font-size:1rem; user-select:all}
+.live-admin .admin-steps .hint, .live-admin .admin-info .hint {margin-bottom:0}
+.live-admin .admin-content>.panel {margin-top:1.2rem}
+.live-admin .admin-row {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:.85rem; padding-block:1.2rem; border-bottom:1px solid var(--line)
+}
+.live-admin .admin-row:last-child {padding-bottom:0; border-bottom:0}
+.live-admin .admin-info {flex:1 1 18rem; min-width:0}
+.live-admin .admin-review {
+  display:grid; grid-template-columns:minmax(8rem,27%) minmax(0,1fr); gap:.75rem 1rem;
+  margin-top:1.2rem; padding-top:1.2rem; border-top:1px solid var(--line)
+}
+.live-admin .admin-review dd {white-space:pre-wrap; unicode-bidi:plaintext}
+.live-admin .admin-review dt {font-size:.92rem; margin-top:.1rem}
+.live-admin .admin-check {display:flex; align-items:flex-start; gap:.85rem; padding-block:.5rem; cursor:pointer}
+.live-admin .admin-check input {flex:none; margin:.06rem 0 0}
+.live-admin .field .hint {margin:.4rem 0 0}
+@media(max-width:900px) {
+  .live-admin .admin-steps {grid-template-columns:1fr; gap:.6rem}
+  .live-admin .admin-steps li {padding-block:1rem}
+  .live-admin .admin-steps h3 {margin-bottom:.3rem}
+}
+@media(max-width:600px) {
+  .live-admin .admin-review {grid-template-columns:1fr; gap:.15rem}
+  .live-admin .admin-review dd+dt {margin-top:.6rem}
+  .live-admin .admin-row>.tools,.live-admin .stack-title>.tools {width:100%}
+  .live-admin .admin-row .tools {gap:.5rem}
+}

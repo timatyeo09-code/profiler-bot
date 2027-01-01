@@ -4,7 +4,7 @@ import {browserConfig} from './_auth.js';
 
 const origin='https://suite.behaviouralintelligencelab.com';
 const db='https://lgzowigtdsrpzckgauhy.supabase.co';
-const operations=new Set(['list','read','audit','create','change']);
+const operations=new Set(['list','read','audit','create','change','watch']);
 const failure=(res,status)=>res.status(status).json({error:'Request unavailable.'});
 
 export default async function handler(req,res) {
