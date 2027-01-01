@@ -131,7 +131,7 @@
       ]
     },
     {
-      "source": "/((?!(?:movement-lab|observation|behaviour-read)\\.html$).*)",
+      "source": "/((?!(?:movement-lab|observation|behaviour-read|facial-training)\\.html$).*)",
       "headers": [
         {
           "key": "Permissions-Policy",
@@ -159,6 +159,15 @@
     },
     {
       "source": "/movement-lab.html",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=(), display-capture=(), payment=(), usb=(), clipboard-read=()"
+        }
+      ]
+    },
+    {
+      "source": "/facial-training.html",
       "headers": [
         {
           "key": "Permissions-Policy",

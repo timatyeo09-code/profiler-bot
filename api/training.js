@@ -7,6 +7,7 @@ export default async function handler(req,res){
  if(access.error)return res.status(access.status).json({error:access.error});
  if(access.mode!=='authenticated'||!access.profile?.id||access.tier==='demo')
    return res.status(403).json({error:'An active full Suite account is required.'});
+ if(req.query?.module==='face') return res.status(200).json({drills:faceDrills});
  return res.status(200).json({patterns,cases,endings});
 }
 
@@ -62,3 +63,24 @@ const cases=Array.from({length:100},(_,id)=>{
  const n=id%20,k=(Math.floor(id/20)+n)%5,[name,title,first,...topics]=rows[n],topic=topics[k],pat=patterns[k];
  return {id,name,title,first,topic,pat,k,ask:'How do you feel about '+topic+'?',last:replies[n][k],q:pat[6]+' '+topic+'?'}
 });
+
+// Additional practice scenes share the Training Centre's active-account check.
+// The two introductory scenes ship with the public preview.
+const faceDrills = [
+ {id:'knit', cue:'Follow the inner ends of the eyebrows. They draw together and dip towards the bridge of the nose.',
+  scene:'Jo looks at the revised rota. “That’s a change.”',
+  ask:'What stands out to you on this rota?', assume:'What’s bothering you about this rota?',
+  why:'“Bothering” assumes Jo objects. Let Jo describe the change first.'},
+ {id:'blink', cue:'Watch the gap between the lids close and reopen in both eyes. Replay at quarter speed to catch the brief closure.',
+  scene:'Alex blinks as a new slide appears. “Can we go back a page?”',
+  ask:'What would you like to go over?', assume:'Which part confused you?',
+  why:'Alex asked to go back. They might simply want to copy a figure. A blink alone tells us very little.'},
+ {id:'jaw', cue:'Track the chin as the mouth opens. It drops away from the nose, then returns to its starting position.',
+  scene:'You quote a fee. Ellis opens their mouth, then says, “Right.”',
+  ask:'How does that fit with what you had in mind?', assume:'How far over budget is that?',
+  why:'No budget has been stated. Ellis could be about to speak or taking a breath.'},
+ {id:'smile', cue:'Compare both corners of the mouth with the centre. They travel upwards and outwards as the cheeks lift.',
+  scene:'You suggest presenting together. Pat says, “We could do that.”',
+  ask:'How would you like to handle the presentation?', assume:'Which part are you excited to present?',
+  why:'A lift at the corners of the mouth leaves Pat’s preference open. Check before assigning a role.'}
+];

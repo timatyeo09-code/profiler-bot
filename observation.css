@@ -61,3 +61,10 @@
   .workspace .section-top{flex-wrap:wrap}
   .review-panel .field-grid{grid-template-columns:1fr}
 }
+
+/* Keep the practice links usable when the header is narrower than the tool list. */
+@media(min-width:601px){
+  .masthead .brand{flex:none}
+  .masthead nav{flex-wrap:wrap;justify-content:flex-end;gap:7px 18px}
+  .masthead nav a{white-space:nowrap}
+}
