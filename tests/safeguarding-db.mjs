@@ -18,6 +18,7 @@ const migration = new URL('../supabase/migrations/20270101120000_safeguarding.sq
 const liveMigration = new URL('../supabase/migrations/20270101150000_live_casework.sql', import.meta.url);
 const organisationsMigration = new URL('../supabase/migrations/20270101151000_live_organisations.sql', import.meta.url);
 const signalMigration = new URL('../supabase/migrations/20270101152000_live_signals.sql', import.meta.url);
+const oversightMigration = new URL('../supabase/migrations/20270102150000_owner_oversight.sql', import.meta.url);
 const schema = `
   create role anon nologin;
   create role authenticated nologin;
@@ -131,6 +132,12 @@ async function newUser(db,name,owner=false) {
   const claims={sub:id,session_id:session,role:'authenticated',aal:'aal2'};
   return {id,session,factor,email,name,
     call:payload=>rpc(db,claims,payload),
+    oversight:(payload,sessionId=session)=>db.transaction(async tx=>{
+      await tx.exec('SET LOCAL ROLE service_role');
+      const {rows}=await tx.query('select public.bil_live_owner($1,$2,$3::jsonb) result',
+        [id,sessionId,JSON.stringify(payload)]);
+      return rows[0].result;
+    }),
     manage:(payload,sessionId=session)=>db.transaction(async tx=>{
       await tx.exec('SET LOCAL ROLE service_role');
       const {rows}=await tx.query('select public.bil_live_admin($1,$2,$3,$4::jsonb) result',
@@ -153,6 +160,7 @@ test('Safeguarding migration on a disposable PostgreSQL instance', {
     await db.exec(readFileSync(liveMigration,'utf8'));
     await db.exec(readFileSync(organisationsMigration,'utf8'));
     await db.exec(readFileSync(signalMigration,'utf8'));
+    await db.exec(readFileSync(oversightMigration,'utf8'));
     assert.match(before.ref,/^SG-[0-9A-F]{14}$/);
     assert.deepEqual((await lead.call(read(before.id))).record,before);
     assert.equal((await lead.call(open)).identity.purpose,'safeguarding');
@@ -285,6 +293,98 @@ test('Safeguarding migration on a disposable PostgreSQL instance', {
     assert.equal(events[1].actor,admin.id);
     assert.ok(!JSON.stringify(events).includes(observer.email));
     await refused(db.exec('delete from safeguarding.management_audit'),'Append-only management audit','42501');
+  });
+
+  await t.test('Owner oversight requires a server call, admin profile and current verified identity',async()=>{
+    for (const role of ['anon','authenticated','service_role']) {
+      const result=await db.query("select has_function_privilege($1,'public.bil_live_owner(uuid,uuid,jsonb)','execute') ok",[role]);
+      assert.equal(result.rows[0].ok,role==='service_role');
+    }
+    const owner=await newUser(db,'Platform operator',true), lead=await newUser(db,'Organisation lead');
+    await refused(owner.oversight(overview),'No owner overview at demo tier');
+    await db.query("update public.profiles set subscription_tier='admin' where id=$1",[owner.id]);
+    await refused(owner.oversight(overview,lead.session),'Wrong session');
+    await refused(owner.oversight(grant(owner,'Self grant')),'Cannot appoint self');
+    await refused(owner.oversight(createService),'Owner cannot create services');
+    await refused(owner.oversight({...overview,p_owner:true}),'Client flags disallowed','PT400');
+    await refused(owner.oversight(open),'No case operations','PT400');
+    await db.query("update auth.mfa_factors set status='unverified' where user_id=$1",[owner.id]);
+    await refused(owner.oversight(overview),'Revoked second factor');
+    await db.query("update auth.mfa_factors set status='verified' where user_id=$1",[owner.id]);
+    await db.query("update auth.sessions set created_at=now()-interval '2 hours' where id=$1",[owner.session]);
+    await refused(owner.oversight(overview),'Stale session');
+  });
+
+  await t.test('New organisation, service and staff appear in owner totals without any case or staff list',async()=>{
+    const owner=await newUser(db,'Platform manager',true), lead=await newUser(db,'Nominated lead');
+    const worker=await newUser(db,'Private staff name'), name='Fictional licensed provider';
+    await db.query("update public.profiles set subscription_tier='admin' where id=$1",[owner.id]);
+    const view=page=>page.organisations.find(o=>o.name===name);
+    const first=view(await owner.oversight(grant(lead,name)));
+    const orgId=first.id;
+    assert.deepEqual(first,{id:orgId,name,leadName:lead.name,enabled:true,serviceCount:0,services:[]});
+    const service=(await lead.manage(createService)).services[0].id;
+    await lead.manage(setStaff(worker,service));
+    const before=await owner.oversight(overview);
+    assert.deepEqual(view(before),{...first,serviceCount:1,services:[
+      {id:service,name:createService.name,nation:'Wales',scope:'adult',purpose:'casework',
+        enabled:true,held:false,staffCount:2}
+    ]});
+    const {record}=await worker.call(create('PRIVATE-SUBJECT'));
+    assert.deepEqual(await owner.oversight(overview),before);
+    for(const hidden of [record.ref,record.id,worker.name,worker.id,lead.email,createService.route,createService.approvalRef]){
+      assert.ok(!JSON.stringify(before).includes(hidden));
+    }
+    await refused(owner.call({...open,service}),'Owner cannot list cases');
+    await refused(owner.call({...read(record.id),service}),'Owner cannot read a case');
+    await refused(owner.oversight(setStaff(worker,service)),'Owner cannot assign staff');
+    await lead.manage({op:'admin',action:'removeStaff',service,userId:worker.id});
+    assert.equal(view(await owner.oversight(overview)).services[0].staffCount,1);
+
+    const hold={op:'admin',action:'ownerServiceHold',orgId,service,held:true};
+    const release={...hold,held:false};
+    const local=enabled=>({op:'admin',action:'serviceStatus',service,enabled});
+    const org=enabled=>({op:'admin',action:'organisationStatus',orgId,enabled});
+    const other=before.organisations.find(o=>o.id!==orgId && o.services.length>0);
+    assert.ok(other);
+    await refused(lead.manage(hold),'Client cannot issue owner holds');
+    await refused(lead.oversight(hold),'Unexpected non-admin profile');
+    await refused(owner.oversight(hold,lead.session),'Wrong session on write');
+    await refused(owner.oversight({...hold,service:other.services[0].id}),'Service outside organisation');
+    for (const bad of [{op:'list'},{orgId:'invalid'},{service:uuid().replaceAll('-','')},{held:'false'},
+      {held:null},{held:undefined},{admin:true},{name:'unexpected'}]){
+      await refused(owner.oversight({...hold,...bad}),'Invalid hold request','PT400');
+    }
+    await lead.manage(local(false));
+    await refused(owner.oversight(hold),'Cannot replace a local pause','PT409');
+    await refused(owner.oversight(release),'Cannot undo a local pause','PT409');
+    await lead.manage(local(true));
+    const held=await owner.oversight(hold);
+    assert.deepEqual(held.organisations.find(o=>o.id===other.id),other);
+    assert.deepEqual(view(held).services[0],{...view(before).services[0],staffCount:1,enabled:false,held:true});
+    await refused(lead.call({...open,service}),'Holding blocks register');
+    await refused(lead.call({...read(record.id),service}),'Holding blocks existing reads');
+    await refused(lead.manage(local(true)),'A local resume cannot override a hold','PT409');
+    await refused(lead.manage(local(false)),'Stale pause cannot succeed on a held service','PT409');
+    await refused(owner.oversight(hold),'Duplicate hold','PT409');
+    assert.equal(view(await owner.oversight(org(false))).enabled,false);
+    await refused(owner.oversight(release),'Cannot release under a suspended organisation');
+    assert.equal(view(await owner.oversight(org(true))).services[0].held,true);
+    await db.query("update safeguarding.services set approved_at=now()+interval '1 day' where id=$1",[service]);
+    await refused(owner.oversight(release),'Cannot release an unapproved service','PT409');
+    await db.query('update safeguarding.services set approved_at=now() where id=$1',[service]);
+    const restored=view(await owner.oversight(release)).services[0];
+    assert.deepEqual(restored,{...view(before).services[0],staffCount:1});
+    await refused(owner.oversight(release),'Duplicate release','PT409');
+    assert.equal((await lead.call(read(record.id))).record.id,record.id);
+    await refused(worker.call(open),'Removed assignment remains removed');
+    await refused(owner.call(open),'No change to operator record rights');
+    const history=await db.query(`select actor,enabled,owner_held from safeguarding.management_audit
+      where org_id=$1 and service_id=$2 and action='serviceStatus' order by id`,[orgId,service]);
+    assert.deepEqual(history.rows,[
+      {actor:lead.id,enabled:false,owner_held:null},{actor:lead.id,enabled:true,owner_held:null},
+      {actor:owner.id,enabled:false,owner_held:true},{actor:owner.id,enabled:true,owner_held:false}
+    ]);
   });
 
   await t.test('Management requires service role, verified recipient, active profile and fresh verified operator identity',async()=>{

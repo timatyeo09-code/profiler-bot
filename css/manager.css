@@ -114,6 +114,24 @@ svg .md-mint,svg .md-amber,svg .md-red,svg .md-blue,.md-num strong{color:var(--t
 .md-bar{width:100%;height:9px}
 .md-num strong{font-size:1.3rem;font-weight:650;line-height:1.3}
 .md-group{margin-block:.6rem}
+.owner-stats .md-statlabel:before{content:"";width:.58rem;height:.58rem;flex:none;background:var(--tone);border-radius:50%;box-shadow:0 0 0 .24rem color-mix(in srgb,var(--tone) 10%,transparent)}
+.owner-stats .md-statlabel{padding-left:.25rem}
+.owner-stats small{font-size:.84rem}
+.owner-setup{margin-top:1.25rem;border:1px solid var(--line);padding:.88rem 1rem;border-radius:.9rem;background:#142524}
+.owner-setup>summary{cursor:pointer;color:var(--teal);font-weight:620}
+.owner-setup[open]>summary{margin-bottom:.9rem}
+.owner-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(13rem,25%);gap:.72rem;margin-block:.8rem .6rem}
+.owner-filters input,.owner-filters select{margin:0}
+.owner-filters input::placeholder{color:var(--muted)}
+.owner-group{border:1px solid var(--line);border-radius:.8rem;margin-top:1rem;background:#101c1d;padding:0 1.2rem}
+.owner-group .admin-row{border:0}
+.owner-group>.hint{margin:0 0 1rem}
+.owner-service{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 11rem 10rem;gap:1rem;padding:1rem 0;border-top:1px solid var(--line)}
+.owner-service strong{font-size:.98rem;font-weight:570}
+.owner-service .tag{justify-self:start}
+.owner-service small{text-align:end}
+.owner-service button,.owner-group button{font-size:.89rem}
+.owner-service .hint{font-size:.86rem}
 }
 @media screen and (max-width:1160px){
   .md-layout{grid-template-columns:minmax(0,1fr)}
@@ -124,6 +142,9 @@ svg .md-mint,svg .md-amber,svg .md-red,svg .md-blue,.md-num strong{color:var(--t
   .md-rail svg{width:17px}
 }
 @media screen and (max-width:900px){
+  .owner-service{grid-template-columns:minmax(0,1fr) auto;gap:.7rem}
+  .owner-service .admin-info{grid-column:1/-1}
+  .owner-service small{max-width:8rem}
   .md-split{grid-template-columns:minmax(0,1fr)}
   .md-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .md-rail{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
@@ -137,6 +158,15 @@ svg .md-mint,svg .md-amber,svg .md-red,svg .md-blue,.md-num strong{color:var(--t
   tbody tr{background:#172426}
 }
 @media screen and (max-width:600px){
+  .owner-filters{grid-template-columns:minmax(0,1fr)}
+  .owner-directory,.owner-group{padding-inline:.78rem}
+  .owner-service{column-gap:.35rem}
+  .owner-service .tag,.owner-service button,.owner-service small,.owner-stats small{font-size:.8rem}
+  .owner-service button{padding-inline:.65rem}
+  .owner-stats .md-statlabel{font-size:.81rem}
+  .owner-setup{padding:.78rem}
+  .owner-setup .admin-steps li{padding-inline:3rem .68rem}
+  .owner-setup .admin-steps li::before{left:.6rem;width:1.74rem;height:1.74rem}
   .wrap{width:92%}
   .md-body,.md-split,.md-stats,.md-layout{gap:.8rem}
   .md-body h2{font-size:1.03rem}

@@ -44,7 +44,7 @@ if(dashboardEntry){
   $('gate-intro').textContent='Sign in with your staff account and authenticator. If you have several services, choose Compare services before opening a register.';
 } else if (mode==='manage') {
   $('gate-title').textContent='Manage access';
-  $('gate-intro').textContent='The BIL owner can grant access to a client organisation. Its nominated lead manages services and staff. Sign in with your verified account.';
+  $('gate-intro').textContent='Sign in with your account and authenticator. The BIL owner manages client licences and service access. Each organisation’s administrator manages its services and staff.';
 } else if (mode==='setup') {
   $('gate-title').textContent='Set up two-step sign-in';
   $('gate-intro').textContent='Use your verified work account. Have an authenticator app ready. If you already have one linked, you can verify it here.';
