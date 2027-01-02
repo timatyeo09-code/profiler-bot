@@ -354,3 +354,37 @@ export function subscribe(changed) {
   };
   socket.onclose=socket.onerror=retry;
 }
+
+// Counts only. This is available during service selection, never in a bound
+// register. Each request reuses the verified caller's existing staff session.
+export async function compareServices() {
+  guard();
+  if (!active || intent!=='records') throw failure(401);
+  if (service || !choices || choices.size<2 || selecting) throw failure(400);
+  selecting=true;
+  const ids=[...choices], rows=[];
+  try {
+    // Process at most three services concurrently, keeping the register locked
+    // until all requests in the current group have settled.
+    for (let i=0;i<ids.length;i+=3) {
+      guard();
+      const batch=await Promise.allSettled(ids.slice(i,i+3).map(async id=>{
+        const result=await post({op:'compare',service:id});
+        guard();
+        const {service:matched,role,purpose,stamp,open,due,closed}=result;
+        if (id!==matched || !['casework','safeguarding'].includes(purpose) ||
+            !['lead','auditor','practitioner'].includes(role) || !/^[a-f0-9]{64}$/.test(stamp)) throw failure();
+        if (role==='practitioner') return {service:id,role,purpose};
+        if (![open,due,closed].every(n=>Number.isSafeInteger(n)&&n>=0) || due>open) throw failure();
+        return {service:id,role,purpose,open,due,closed};
+      }));
+      guard();
+      for (const item of batch) {
+        if (item.status==='rejected') throw item.reason;
+        rows.push(item.value);
+      }
+    }
+    return rows;
+  } finally { selecting=false; }
+}
+

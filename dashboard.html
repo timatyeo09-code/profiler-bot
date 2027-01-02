@@ -1,8 +1,159 @@
-<!DOCTYPE html><html lang="en-GB"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07111f"><title>Manager Dashboard · BIL</title><style>
-:root{--bg:#07111f;--panel:#0e1b2e;--line:#24405f;--ink:#f4f7fb;--muted:#9fb0c5;--blue:#2478ff;--cyan:#61b7ff;--green:#54c987;--amber:#e0a040;--danger:#ff6c7a}*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:radial-gradient(circle at 8% 0%,rgba(36,120,255,.2),transparent 35%),linear-gradient(180deg,#06101d,#091526);color:var(--ink);min-height:100vh}.wrap{max-width:1380px;margin:auto;padding:28px 18px 60px}.hero{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--cyan);font-weight:800}h1{font-size:clamp(32px,5vw,52px);margin:8px 0;letter-spacing:-.04em}.lead{color:var(--muted)}.btn{border:1px solid var(--line);background:transparent;color:var(--ink);padding:11px 14px;border-radius:9px;font-weight:800;cursor:pointer}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:24px 0}.metric,.card{background:linear-gradient(160deg,rgba(20,40,67,.97),rgba(10,24,42,.97));border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:16px}.metric .n{font-size:30px;font-weight:900}.metric .l{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}.card h2{font-size:14px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 12px}.case{color:inherit;text-decoration:none;display:grid;grid-template-columns:1.2fr .8fr .7fr .7fr;gap:8px;padding:11px;border-top:1px solid var(--line);align-items:center}.case:first-of-type{border-top:0}.pill{display:inline-block;padding:4px 8px;border-radius:99px;font-size:10px;font-weight:800;border:1px solid var(--line)}.critical,.significant{color:var(--danger)}.emerging{color:var(--amber)}.low{color:var(--green)}.empty{color:var(--muted);padding:24px;text-align:center}.alert{padding:11px;border-left:3px solid var(--amber);background:rgba(224,160,64,.06);border-radius:8px;margin:8px 0;color:var(--muted)}.bars .row{display:grid;grid-template-columns:110px 1fr 35px;gap:8px;align-items:center;margin:9px 0;font-size:12px}.bar{height:9px;background:#07111f;border-radius:99px;overflow:hidden}.fill{height:100%;background:var(--cyan)}@media(max-width:900px){.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.case{grid-template-columns:1fr 1fr}}@media(max-width:760px){.wrap{padding:16px 10px 44px}.metric,.card{padding:13px}.case{font-size:13px}.bars .row{grid-template-columns:90px 1fr 28px}}
-@media(max-width:520px){.hero{display:block}.metrics{grid-template-columns:1fr 1fr}.case{grid-template-columns:1fr}.btn{margin-top:12px}}
+<!DOCTYPE html><html lang="en-GB"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1213"><title>Manager Dashboard · Training · BIL</title><style>
+:root {
+  color-scheme: dark;
+  --bg:#0b1213; --panel:#141f21; --ink:#f4f8f7; --muted:#a7bab9;
+  --line:#c4eae81c; --mint:#62e3bd; --blue:#90adff; --amber:#ffc17c; --rose:#ff8b93;
+  --gap:clamp(.875rem,1.4vw,1.25rem);
+}
+* {box-sizing:border-box}
+body {
+  margin:0; min-height:100vh; color:var(--ink);
+  background:radial-gradient(ellipse at 85% 0%,#15393285,transparent 54%),var(--bg);
+  font:400 1rem/1.5 Inter,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap {max-width:1440px; margin:auto; padding:0 clamp(1rem,3vw,3rem) 3rem}
+.mast,.identity,.hero,.controls,.training,.metric .l,.btn {display:flex; align-items:center}
+.mast,.hero {justify-content:space-between; gap:1rem; flex-wrap:wrap}
+.mast {border-bottom:1px solid var(--line); padding:1.125rem 0}
+.identity {gap:.65rem; font-weight:510; font-size:.875rem; color:#c5d0cf; line-height:1.2}
+.identity b {display:block; font-size:1.45rem; color:var(--ink); letter-spacing:.03em}
+.mark {width:2.55rem; height:2.55rem; color:var(--mint)}
+.training {
+  gap:.45rem; font-size:.85rem; font-weight:540; border-radius:100px;
+  color:var(--blue); padding:.375rem .8rem; background:#90adff0e; border:1px solid #90adff3b;
+}
+.hero {padding:1.75rem 0 1.375rem}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(1.75rem,3vw,2.3rem); letter-spacing:-.045em; font-weight:640; line-height:1.2}
+.lead,#caseStatus,.empty {color:var(--muted); font-size:.94rem}
+.lead {margin-top:.4rem}
+.controls {gap:.65rem; flex-wrap:wrap}
+.btn {
+  cursor:pointer; gap:.55rem; min-height:44px; border:1px solid #d6faf52b; border-radius:.625rem;
+  padding:.6rem .95rem; background:#f3fffe06; color:var(--ink); justify-content:center;
+  font:560 .9rem/1.35 Inter,system-ui,sans-serif;
+}
+.btn:hover,.case:hover {background:#97d9c412}
+#workspace {background:linear-gradient(115deg,#78eac3,#5bddb5); color:#072f26; font-weight:620}
+#workspace:hover {background:#93f6d4}
+:focus-visible {outline:3px solid var(--mint); outline-offset:3px}
+.metrics,.grid {display:grid; gap:var(--gap)}
+.metrics {grid-template-columns:repeat(4,minmax(0,1fr)); margin-bottom:var(--gap)}
+.metrics:empty {display:none}
+.metric,.card {
+  border:1px solid var(--line); border-radius:1rem; min-width:0; padding:1.25rem;
+  background:linear-gradient(115deg,#ffffff04,transparent 70%),var(--panel);
+  box-shadow:inset 0 1px #ffffff04,0 5px 18px #0000000e;
+}
+.metric {
+  --tone:var(--mint); display:flex; flex-direction:column-reverse; justify-content:flex-end; gap:.55rem;
+  background:radial-gradient(ellipse at 100% 100%,color-mix(in srgb,var(--tone) 7%,transparent),transparent 80%),linear-gradient(120deg,#1a2829,#132021);
+}
+.metric:nth-child(2),.metric:nth-child(7) {--tone:var(--blue)}
+.metric:nth-child(3),.metric:nth-child(6) {--tone:var(--rose)}
+.metric:nth-child(4),.metric:nth-child(5) {--tone:var(--amber)}
+.metric .l {font-size:.94rem; font-weight:520; color:#dce6e6; gap:.7rem; letter-spacing:-.015em}
+.metric .l::before {
+  content:""; width:.6rem; height:.6rem; border-radius:50%; flex:none; margin:0 .38rem;
+  background:var(--tone); box-shadow:0 0 0 .35rem color-mix(in srgb,var(--tone) 12%,transparent);
+}
+.metric .n {font-size:2rem; font-weight:630; letter-spacing:-.05em; line-height:1.2; font-variant-numeric:tabular-nums}
+.grid {grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); align-items:start}
+.grid section {min-width:0}
+.card+.card {margin-top:var(--gap)}
+.card h2 {font-size:1.125rem; letter-spacing:-.03em; font-weight:620; margin-bottom:.8rem}
+#caseStatus {margin:-.35rem 0 .95rem}
+.case {
+  display:grid; grid-template-columns:1.35fr 1fr .95fr .8fr; gap:.65rem;
+  text-decoration:none; color:#d5e0df; align-items:center;
+  padding:.95rem .25rem; border-top:1px solid var(--line);
+  font-size:.9rem; overflow-wrap:anywhere;
+}
+.case b {color:var(--ink); font-size:.95rem; font-weight:560}
+.case:hover b {color:var(--mint)}
+.case>div>div {font-size:.82rem!important; margin-top:.2rem}
+.pill {
+  display:inline-flex; justify-self:start; font-size:.83rem; font-weight:550;
+  color:var(--muted); background:color-mix(in srgb,currentColor 10%,transparent); padding:.23rem .55rem; border-radius:.5rem;
+}
+.critical,.significant {color:var(--rose)}
+.emerging {color:var(--amber)}
+.low {color:var(--mint)}
+.empty {padding:1.2rem .25rem; text-align:center; border-top:1px solid var(--line)}
+.alert {font-size:.9rem; overflow-wrap:anywhere; color:#dce7e5; padding:.8rem 1rem; margin-top:.55rem; background:#ffc17c0a; border-left:3px solid var(--amber); border-radius:.5rem}
+.bars .row {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto; align-items:center; gap:1rem; margin:.8rem 0; font-size:.9rem; overflow-wrap:anywhere}
+.bar {height:.55rem; border-radius:10px; overflow:hidden; background:#0a1416}
+.fill {height:100%; background:var(--mint); border-radius:inherit}
+.row:nth-child(3n+2) .fill {background:var(--blue)}
+.row:nth-child(3n+3) .fill {background:var(--amber)}
+@media (max-width:1000px) {
+  .grid {grid-template-columns:minmax(0,1fr)}
+  .metric,.card {padding:1rem}
+}
+@media (max-width:760px) {
+  :root {--gap:.75rem}
+  /* Keep the two-column layout despite shared mobile.css rules. */
+  .wrap .hero {display:flex!important}
+  .hero h1 {font-size:clamp(1.63rem,6.8vw,2.1rem)!important; line-height:1.2!important}
+  #metrics.metrics {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .hero {padding:1.25rem 0 1rem}
+  .metric .n {font-size:1.8rem}
+  #cases .case {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)!important}
+  .case>span:nth-child(even) {text-align:right}
+}
+@media (max-width:520px) {
+  .wrap {padding-inline:.875rem}
+  .mast {padding:.85rem 0; gap:.5rem}
+  .identity,.training {font-size:.79rem}
+  .mark {width:2.1rem; height:2.1rem}
+  .training {padding:.35rem .6rem}
+  .controls {width:100%; gap:.45rem}
+  .btn {padding-inline:.65rem; font-size:.875rem}
+  #workspace {flex:1}
+  #metrics .metric {padding:.8rem!important}
+  .metric .l {font-size:.86rem; gap:.47rem; overflow-wrap:anywhere}
+  .metric .l::before {width:.45rem; height:.45rem; margin-inline:.27rem; box-shadow:0 0 0 .24rem color-mix(in srgb,var(--tone) 12%,transparent)}
+}
 </style><link rel="stylesheet" href="mobile.css"><script src="js/bil-auth.js?v=44"></script>
-</head><body><main class="wrap"><div class="hero"><div><div class="eyebrow">BIL Professional Suite · Version 4.0.4</div><h1>Manager Dashboard</h1><p class="lead">Local case status, review dates and risk signals for the current workspace.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="suite">← Suite</button><button class="btn" id="workspace">Open Case Workspace</button></div></div><div id="metrics" class="metrics"></div><div class="grid"><section class="card"><h2>Case overview</h2><div id="caseStatus" role="status">Opening workspace…</div><div id="cases"></div></section><section><div class="card"><h2>Attention queue</h2><div id="alerts"></div></div><div class="card" style="margin-top:14px"><h2>Case mix</h2><div id="mix" class="bars"></div></div></section></div></main><script>
+</head><body>
+<main class="wrap">
+  <div class="mast">
+    <div class="identity">
+      <svg class="mark" viewBox="0 0 50 50" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3.1" aria-hidden="true"><g transform="rotate(18 25 25)"><path d="M4 27V22A21 21 0 0 1 44 14"/><path d="M9 35c1-4 1-9 1-13a15 15 0 0 1 30 0c0 6 .5 10 3 15"/><path d="M14 40c2-6 2-11 2-18a9 9 0 0 1 18 0c0 9 0 14 4 20"/><path d="M19 44c3-7 3-16 3-22a3 3 0 0 1 6 0c0 12 .7 17 4 23M25 46l.6-3M46 21v6"/></g></svg>
+      <span><b>BIL</b>Professional Suite</span>
+    </div>
+    <span class="training">
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M8 3h8m-6 0v7L4 19a1.4 1.4 0 0 0 1.3 2h13.4a1.4 1.4 0 0 0 1.3-2l-6-9V3M7 15h10"/>
+      </svg>
+      Training
+    </span>
+  </div>
+  <div class="hero">
+    <div>
+      <h1>Manager dashboard</h1>
+      <p class="lead">Use fictional cases only. Training records stay separate from live casework.</p>
+    </div>
+    <div class="controls">
+      <button class="btn" id="suite">Suite home</button>
+      <button class="btn" id="workspace">Open Case Workspace</button>
+    </div>
+  </div>
+  <div id="metrics" class="metrics"></div>
+  <div class="grid">
+    <section class="card">
+      <h2>Case overview</h2>
+      <div id="caseStatus" role="status">Opening workspace…</div>
+      <div id="cases"></div>
+    </section>
+    <section aria-label="Training case summaries">
+      <div class="card"><h2>Attention queue</h2><div id="alerts"></div></div>
+      <div class="card"><h2>Case mix</h2><div id="mix" class="bars"></div></div>
+    </section>
+  </div>
+</main>
+<script>
 'use strict';
 const byId = id => document.getElementById(id);
 byId('suite').onclick = () => {

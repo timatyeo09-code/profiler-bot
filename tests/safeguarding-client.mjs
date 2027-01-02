@@ -260,3 +260,35 @@ test('Live updates use a private staff channel. Only a refresh hint causes an au
   assert.equal(changes,1);
   client.lock();assert.ok(closed);
 });
+
+test('Comparison is only available before binding. It returns role-scoped totals without fields from records',async t=>{
+  const {client,calls,queue,start}=await setup(t);
+  const choices={services:[{id:'one'},{id:'two'}]};
+  const totals={service:'one',purpose:'casework',role:'lead',open:7,due:1,closed:8};
+  const assigned={service:'two',purpose:'safeguarding',role:'practitioner'};
+  await assert.rejects(client.compareServices(),error(401));
+  await start(choices);
+  const stamp='a'.repeat(64);
+  queue.push({...totals,stamp,cases:['private']},{...totals,...assigned,stamp});
+  const pending=client.compareServices();
+  await assert.rejects(client.request('list',{service:'one'}),error(400));
+  assert.deepEqual(await pending,[totals,assigned]);
+  assert.deepEqual(calls.slice(-2).map(c=>c.body),['one','two'].map(service=>({op:'compare',service})));
+  queue.push({...totals,stamp,due:8},{...assigned,stamp});
+  await assert.rejects(client.compareServices(),error(503));
+  queue.push({...totals,stamp,service:'elsewhere'},{...assigned,stamp});
+  await assert.rejects(client.compareServices(),error(503));
+  queue.push(list);
+  await client.request('list',{service:'one'});
+  await assert.rejects(client.compareServices(),error(400));
+  await assert.rejects(client.request('list',{service:'two'}),error(400));
+});
+test('Revocation clears the comparison and ends the staff session',async t=>{
+  const {client,queue,state,start}=await setup(t);
+  await start({services:[{id:'one'},{id:'two'}]});
+  queue.push(failed(403),{service:'two',role:'practitioner',purpose:'casework',stamp:'a'.repeat(64)});
+  await assert.rejects(client.compareServices());
+  assert.equal(state.blank,1);
+  await assert.rejects(client.request('list',{service:'one'}),error(401));
+});
+
