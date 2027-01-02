@@ -75,8 +75,14 @@ const behaviourPath = '/behaviour-read.html';
 const oldPagePath = '/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$).*)';
 const previousCameraPath = '/((?!(?:movement-lab|observation|behaviour-read)\\.html$).*)';
 const oldCameraPath = '/((?!(?:movement-lab|observation|behaviour-read|facial-training)\\.html$).*)';
-const pagePath = '/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$|safeguarding\\.html$).*)';
-const cameraDeniedPath = '/((?!(?:movement-lab|observation|behaviour-read|facial-training|safeguarding)\\.html$).*)';
+const staffOnlyPagePath = '/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$|safeguarding\\.html$).*)';
+const pagePath = '/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$|safeguarding\\.html$|reset-password\\.html$).*)';
+const staffOnlyCameraDeniedPath = '/((?!(?:movement-lab|observation|behaviour-read|facial-training|safeguarding)\\.html$).*)';
+const cameraDeniedPath = '/((?!(?:movement-lab|observation|behaviour-read|facial-training|safeguarding|reset-password)\\.html$).*)';
+const recoveryPath='/reset-password.html';
+const recoveryPolicy=["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'",
+  "connect-src 'self' "+auth,"frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
+  "object-src 'none'", "worker-src 'none'"].join('; ');
 const recordsPath='/safeguarding.html';
 const recordsPolicy = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self'",
   "connect-src 'self' "+auth+" "+auth.replace('https:','wss:')+"/realtime/v1/websocket", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'none'",
@@ -118,7 +124,7 @@ function build(root) {
   const csp = 'Content-Security-Policy';
   const previous = headers.findIndex(h=>h.key===csp);
   if(previous>=0)headers.splice(previous,1);
-  config.headers=config.headers.filter(r=>![legacyPagePath,oldPagePath,pagePath,workerPath,behaviourPath,recordsPath].includes(r.source));
+  config.headers=config.headers.filter(r=>![legacyPagePath,oldPagePath,staffOnlyPagePath,pagePath,workerPath,behaviourPath,recordsPath,recoveryPath].includes(r.source));
   config.headers.push({source:pagePath,headers:[{key:csp,value:policy(root)}]},
     {source:workerPath,headers:[{key:csp,value:speechPolicy()}]},
     {source:behaviourPath,headers:[{key:csp,value:behaviourPolicy()}]});
@@ -130,7 +136,7 @@ function build(root) {
   const legacyCameraPath = '/((?!observation\\.html$).*)';
   const cameraRoutes = [cameraDeniedPath,'/observation.html',behaviourPath,'/movement-lab.html','/facial-training.html'];
   // Keep the dashboard CSP rule, removing only the old permission rules.
-  config.headers = config.headers.filter(r => ![legacyCameraPath,previousCameraPath,oldCameraPath,...cameraRoutes].includes(r.source) || !r.headers.some(h=>h.key==='Permissions-Policy'));
+  config.headers = config.headers.filter(r => ![legacyCameraPath,previousCameraPath,oldCameraPath,staffOnlyCameraDeniedPath,...cameraRoutes].includes(r.source) || !r.headers.some(h=>h.key==='Permissions-Policy'));
   config.headers.push(
     {source:cameraRoutes[0],headers:[{key:'Permissions-Policy',value:'camera=(), '+permissions}]},
     {source:cameraRoutes[1],headers:[{key:'Permissions-Policy',value:'camera=(self), '+permissions.replace('display-capture=()', 'display-capture=(self)')}]},
@@ -140,6 +146,13 @@ function build(root) {
   config.headers.push({source:recordsPath,headers:[
     {key:csp,value:recordsPolicy},
     {key:'Permissions-Policy',value:'camera=(), microphone=(), display-capture=(), geolocation=(), payment=(), usb=(), clipboard-read=(), clipboard-write=()'},
+    {key:'Cache-Control',value:'private, no-store, max-age=0'},
+    {key:'X-Frame-Options',value:'DENY'},
+    {key:'Cross-Origin-Opener-Policy',value:'same-origin'}
+  ]});
+  config.headers.push({source:recoveryPath,headers:[
+    {key:csp,value:recoveryPolicy},
+    {key:'Permissions-Policy',value:'camera=(), microphone=(), display-capture=(), geolocation=(), payment=(), usb=(), clipboard-read=()'},
     {key:'Cache-Control',value:'private, no-store, max-age=0'},
     {key:'X-Frame-Options',value:'DENY'},
     {key:'Cross-Origin-Opener-Policy',value:'same-origin'}

@@ -116,7 +116,7 @@
       ]
     },
     {
-      "source": "/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$|safeguarding\\.html$).*)",
+      "source": "/((?!js/studio-asr-worker\\.js$|behaviour-read\\.html$|safeguarding\\.html$|reset-password\\.html$).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -143,7 +143,7 @@
       ]
     },
     {
-      "source": "/((?!(?:movement-lab|observation|behaviour-read|facial-training|safeguarding)\\.html$).*)",
+      "source": "/((?!(?:movement-lab|observation|behaviour-read|facial-training|safeguarding|reset-password)\\.html$).*)",
       "headers": [
         {
           "key": "Permissions-Policy",
@@ -197,6 +197,31 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), display-capture=(), geolocation=(), payment=(), usb=(), clipboard-read=(), clipboard-write=()"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        }
+      ]
+    },
+    {
+      "source": "/reset-password.html",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://lgzowigtdsrpzckgauhy.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'none'"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), display-capture=(), geolocation=(), payment=(), usb=(), clipboard-read=()"
         },
         {
           "key": "Cache-Control",
