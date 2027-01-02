@@ -12,6 +12,7 @@
     h1{font-size:clamp(32px,8vw,48px);line-height:1;margin:10px 0;letter-spacing:-.04em}.lead,.status{color:var(--muted);line-height:1.55}label{display:block;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;margin:14px 0 6px}input{width:100%;background:#07111f;color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:13px;font:inherit}.actions{display:grid;gap:9px;margin-top:16px}.btn{border:1px solid var(--line);background:transparent;color:var(--ink);padding:13px 15px;border-radius:11px;font-weight:800;cursor:pointer}.btn.primary{background:var(--blue);border-color:var(--blue)}.status{margin-top:14px}.ok{color:var(--green)}.err{color:var(--danger)}.divider{height:1px;background:var(--line);margin:20px 0}
   
     [hidden]{display:none!important}.signup-title{font-size:18px;margin:0 0 8px}.signup-intro{font-size:14px;color:var(--muted);line-height:1.5;margin:0 0 12px}.hint{display:block;font-size:13px;color:var(--muted);margin-top:6px}.btn:disabled{opacity:.6;cursor:wait}input:focus-visible,.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+    .forgot{display:inline-flex;align-items:center;min-height:44px;color:var(--cyan);font-weight:700;text-underline-offset:3px}.forgot:focus-visible{outline:2px solid var(--cyan)}.forgot+.actions{margin-top:3px}
   </style>
 </head>
 <body>
@@ -25,6 +26,7 @@
         <input id="email" type="email" autocomplete="username">
         <label for="password">Password</label>
         <input id="password" type="password" autocomplete="current-password">
+        <a class="forgot" href="https://suite.behaviouralintelligencelab.com/reset-password.html" target="_top" rel="noreferrer">Forgot password?</a>
         <div class="actions">
           <button class="btn primary" id="signIn">Sign in</button>
           <button class="btn" id="magicLink">Email me a secure sign-in link</button>

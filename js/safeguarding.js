@@ -243,6 +243,14 @@ function login(challenge, setupKey) {
     }
   }
   fields.append(submit);
+  if (!challenge) {
+    const forgot=el('a','wide','Forgot password?');
+    forgot.href='https://suite.behaviouralintelligencelab.com/reset-password.html?from='+
+      (mode==='records'?(dashboardEntry?'dashboard':'staff'):mode);
+    forgot.target='_top';
+    forgot.rel='noreferrer';
+    fields.append(forgot);
+  }
   if (challenge) fields.append(button('Cancel and lock',endSession,'link'));
   const auth = form(async () => {
     busy = true;

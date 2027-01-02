@@ -1,4 +1,21 @@
 (function () {
+  // Email settings may return a recovery link to the site root or login.
+  // Hand these callbacks to the isolated form before normal session detection.
+  const recoveryPending = (()=>{
+    if (!['https://suite.behaviouralintelligencelab.com','https://profiler-bot.vercel.app'].includes(location.origin)) return false;
+    const hash=new URLSearchParams(location.hash.slice(1)), query=new URLSearchParams(location.search);
+    const raw=hash.get('type')==='recovery'?hash:query.get('type')==='recovery'?query:null;
+    if(!raw)return false;
+    const callback=new URLSearchParams({type:'recovery'});
+    for(const field of ['access_token','token_hash','error','error_code']){
+      if(raw===query&&field==='access_token')continue;
+      if(raw.getAll(field).length>1){callback.set('error','ambiguous');break}
+      if(raw.get(field))callback.set(field,raw.get(field));
+    }
+    history.replaceState(null,'',location.pathname);
+    location.replace('/reset-password.html#'+callback);
+    return true;
+  })();
   const state = { enabled: false, client: null, session: null, profile: null, ready: null };
   // Public browsing never grants access to account data or the AI APIs.
   const publicPaths = new Set([
@@ -32,6 +49,7 @@
   }
 
   async function init(options = {}) {
+    if (recoveryPending) return new Promise(()=>{});
     if (state.ready) return state.ready;
     const requireAuth = options.requireAuth ?? !publicPage;
     state.ready = (async () => {
