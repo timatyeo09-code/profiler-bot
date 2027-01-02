@@ -72,6 +72,106 @@ function card(label, state, subtitle, actions) {
     box('tools',...actions));
 }
 
+// The owner directory holds service access metadata and aggregate staff counts.
+// An older or incomplete response must never look like a verified empty register.
+function currentServices(org) {
+  const list = org.services;
+  if (!Array.isArray(list) || list.length !== org.serviceCount ||
+      new Set(list.map(s=>s?.id)).size !== list.length ||
+      !list.every(s=>s && typeof s.id==='string' && s.id && typeof s.name==='string' &&
+        typeof s.enabled==='boolean' && typeof s.held==='boolean' &&
+        Object.hasOwn(purposes,s.purpose) && Object.hasOwn(scopes,s.scope) &&
+        nations.includes(s.nation) && Number.isSafeInteger(s.staffCount) && s.staffCount>=0)) return null;
+  return list;
+}
+function accessState(org,s) {
+  if (s.held) return 'BIL hold';
+  if (!org.enabled) return 'Organisation paused';
+  return s.enabled ? 'Active' : 'Paused locally';
+}
+function ownerOverview(organisations, changeStatus, changeHold) {
+  const groups = organisations.map(org=>({org,services:currentServices(org)}));
+  const complete = groups.every(g=>g.services);
+  let active=0, held=0, paused=0, assignments=0;
+  for (const {org,services} of groups) {
+    for (const s of services || []) {
+      if (accessState(org,s)==='Active') {
+        active++;
+        assignments+=s.staffCount;
+      } else {
+        paused++;
+        if (s.held) held++;
+      }
+    }
+  }
+  function stat(tone,label,count,caption,known=complete) {
+    return box('md-stat md-'+tone,el('span','md-statlabel',label),
+      el('strong','',known ? count.toLocaleString('en-GB') : '—'),
+      el('small','',known ? caption : 'Refresh to check'));
+  }
+  const stats = box('md-stats owner-stats',
+    stat('blue','Organisations',groups.length,groups.filter(g=>g.org.enabled).length+' enabled',true),
+    stat('mint','Active services',active,'Across all clients'),
+    stat('amber','Paused services',paused,held+' on BIL hold'),
+    stat('blue','Staff assignments',assignments,'In active services'));
+  const directory = box('panel owner-directory',el('h2','','Organisations and services'));
+  if (!groups.length) {
+    directory.append(hint('No organisations yet. Follow the three steps above to give your first client access.'));
+    return [stats,directory];
+  }
+  if (!complete) directory.append(el('p','caution','Some service details are unavailable. Refresh before making changes.'));
+  const search = el('input'), filter = el('select'), matches = el('p','hint'), list = box('owner-list');
+  search.type='search';
+  search.autocomplete='off';
+  search.spellcheck=false;
+  search.placeholder='Organisation or service name';
+  search.setAttribute('aria-label','Search organisations and services');
+  filter.setAttribute('aria-label','Filter by access status');
+  for (const title of ['All statuses','Active','BIL hold','Paused locally','Organisation paused','Awaiting setup']) {
+    filter.append(el('option','',title));
+  }
+  matches.setAttribute('role','status');
+  directory.append(box('owner-filters',search,filter),matches,list);
+  function render() {
+    const term=search.value.trim().toLowerCase();
+    const status=filter.value;
+    const all=status==='All statuses';
+    list.replaceChildren();
+    let count=0;
+    for (const {org,services} of groups) {
+      const found=org.name.toLowerCase().includes(term);
+      const visible=(services||[]).filter(s=>(found||s.name.toLowerCase().includes(term)) &&
+        (all || accessState(org,s)===status || status==='Organisation paused' && !org.enabled));
+      if (!visible.length && !(found && (all || status==='Organisation paused' && !org.enabled ||
+        status==='Awaiting setup' && org.enabled && services?.length===0))) continue;
+      count++;
+      const summary = org.leadName+' · Administrator · '+org.serviceCount+' service'+(org.serviceCount===1?'':'s');
+      const buttons=[button(org.enabled?'Pause organisation':'Resume organisation',()=>changeStatus(org),'',org.name)];
+      const group=box('owner-group',card(org.name,tag(org.enabled,'Enabled','Paused'),summary,buttons));
+      if (!services) group.append(hint('Refresh to check service access.'));
+      else if (!services.length) group.append(hint('Awaiting setup by the organisation administrator.'));
+      for (const s of visible) {
+        const state=accessState(org,s);
+        const detail = [purposes[s.purpose],s.nation,scopes[s.scope],
+          s.staffCount+' staff assignment'+(s.staffCount===1?'':'s')].join(' · ');
+        const row = box('owner-service',box('admin-info',el('strong','',s.name),hint(detail)),tag(state==='Active','Active',state));
+        if (org.enabled && (s.held || s.enabled)) {
+          row.append(button(s.held?'Release hold':'Place hold',()=>changeHold(org,s),'',s.name+' · '+org.name));
+        } else {
+          row.append(el('small','',org.enabled?'Administrator can resume':s.held?'Resume organisation first':s.enabled?'Reopens with organisation':'Also paused locally'));
+        }
+        group.append(row);
+      }
+      list.append(group);
+    }
+    matches.textContent = count ? 'Showing '+count+' of '+groups.length+' organisations' : 'No matches. Try another name or status.';
+  }
+  search.addEventListener('input',render);
+  filter.addEventListener('change',render);
+  render();
+  return [stats,directory];
+}
+
 export function mountAdmin(root, data, {send,lock}) {
   const owner = data.owner === true;
   const shell = box('live-admin'), notice = el('p','notice'), error = el('p','error'), content = box('admin-content');
@@ -220,7 +320,7 @@ export function mountAdmin(root, data, {send,lock}) {
     editor('Add organisation','Use the details of the administrator nominated by this client.',
       [['organisation','Organisation name',160],...accountFields], v => ({
         action:'Grant organisation access', context:v.organisation,
-        effect:v.name+' will be able to open services, manage staff access and read every case in the services they create.',
+        effect:v.name+' will be able to open services, manage staff access and read every case in the services they create. This activates access immediately. Billing is separate.',
         attestation:'I have verified this person’s identity and the organisation’s written authority for them to manage access.',
         payload:{action:'grant',...v},
         success:'Organisation access granted. Share the administrator sign-in link below so they can set up their first service.'
@@ -259,6 +359,21 @@ export function mountAdmin(root, data, {send,lock}) {
       success:item.name+(enabled?' resumed.':' paused.')
     });
   }
+  function changeHold(org,s) {
+    if (!owner || !org.enabled || (!s.held && !s.enabled)) return;
+    const held = !s.held;
+    review({
+      action:held?'Place service on hold':'Release service hold',context:s.name,
+      entries:[['Organisation',org.name],['Administrator',org.leadName],['Purpose',purposes[s.purpose]],
+        ['UK nation',s.nation],['Scope',scopes[s.scope]],['Staff assignments',s.staffCount]],
+      effect:held ? 'This stops staff access to this service. Only BIL can release the hold. Other services will stay as they are.' :
+        'This reopens the service. Staff with active assignments will regain access.',
+      attestation:held ? 'I am authorised to place this service on hold and have arranged cover for outstanding work.' :
+        'I have checked authorisation, staff access and readiness to reopen this service.',
+      payload:{action:'ownerServiceHold',orgId:org.id,service:s.id,held},
+      success:org.name+' · '+s.name+(held?' placed on hold.':' reopened.')
+    });
+  }
   function staffEditor(s, member) {
     const title = !member ? 'Add staff member' : member.active ? 'Change staff role' : 'Restore staff access';
     editor(title,s.name+' · '+purposes[s.purpose]+'. Verify the person and choose the access they need.',
@@ -281,8 +396,8 @@ export function mountAdmin(root, data, {send,lock}) {
 
   function home() {
     const s = service();
-    const actions = [button('Refresh',()=>save({action:'overview'},'Access list refreshed.')),
-      button('Sign in to live casework',()=>lock(),'link')];
+    const actions = [button('Refresh',()=>save({action:'overview'},'Access list refreshed.'))];
+    if (!owner) actions.push(button('Sign in to live casework',()=>lock(),'link'));
     if (s) {
       actions.unshift(button('All services',()=>{ selected=null; home(); }), button('Add staff member',()=>staffEditor(s),'primary'));
       const rows = s.staff.map(person => {
@@ -293,28 +408,17 @@ export function mountAdmin(root, data, {send,lock}) {
       });
       const serviceInfo = box('panel',box('pair',el('h2','','Service details'),tag(s.enabled)),
         details([['Purpose',purposes[s.purpose]],['Reporting route',s.route]]));
-      if (!s.enabled) serviceInfo.append(el('p','caution','This service is paused. Any staff assignments take effect when it resumes.'));
+      if (!s.enabled) serviceInfo.append(el('p','caution','This service is paused. Any staff assignments take effect when it resumes. If BIL placed a hold, only the BIL owner can release it.'));
       show(s.name,s.nation+' · '+scopes[s.scope],actions,serviceInfo,box('panel',el('h2','','Staff access'),...rows));
       return;
     }
     selected = null;
     actions.unshift(button(owner?'Add organisation':'Add service',owner?grant:createService,'primary'));
-    const list = owner ? data.organisations : data.services;
-    const directory = box('panel',el('h2','',owner?'Organisation access':'Service access'));
-    if (!list.length) directory.append(hint(owner?'Add your first client using their nominated administrator’s verified account.':
-      'Add your first approved service, then select Manage staff to assign roles.'));
-    for (const item of list) {
-      const toggle = button(item.enabled?'Pause':'Resume',()=>changeStatus(item),'',item.name);
-      const summary = owner ? item.leadName+' · Administrator · '+item.serviceCount+' service'+(item.serviceCount===1?'':'s') :
-        [purposes[item.purpose],item.nation,scopes[item.scope]].join(' · ');
-      const manage = () => { selected=item.id; home(); };
-      directory.append(card(item.name,tag(item.enabled),summary,owner?[toggle]:[button('Manage staff',manage,'',item.name),toggle]));
-    }
     const steps = el('ol','admin-steps');
     const guide = owner ? [
-      ['Verify the administrator','Ask the client’s chosen administrator to complete two-step setup.'],
-      ['Grant access','Check their email and Suite user ID, then add the organisation.'],
-      ['Hand over','Share the sign-in link with the administrator. They manage services and staff.']
+      ['Share the setup link','Ask the client’s nominated administrator to verify their work email and set up two-step sign-in.'],
+      ['Add the organisation','Check their authority, verified email and Suite user ID. Select Add organisation and review the details.'],
+      ['Hand over access','Send the administrator their sign-in link. They create approved services and assign staff.']
     ] : [
       ['Set up a service','Confirm written approval and the route staff should use for reporting.'],
       ['Assign staff','Check each colleague’s email and Suite user ID once they have set up their account.'],
@@ -328,10 +432,25 @@ export function mountAdmin(root, data, {send,lock}) {
     steps.children[owner ? 0 : 1].append(address('Account setup link','/client-setup.html'));
     steps.lastChild.append(owner ? address('Administrator sign-in link','/safeguarding.html#manage') :
       address('Staff sign-in link','/safeguarding.html'));
-    show(owner?'Client organisations':'Services and staff',owner?
-      'You control which clients have access. Case records stay with each organisation.':
-      'Manage who can use each service in your organisation. No case information belongs on this page.',
-      actions,steps,directory);
+    if (owner) {
+      const [stats,directory]=ownerOverview(data.organisations,changeStatus,changeHold);
+      const guide=el('details','owner-setup');
+      guide.open=!data.organisations.length || data.organisations.some(o=>o.serviceCount===0);
+      guide.append(el('summary','','Set up a new client licence'),steps);
+      show('Organisation overview','Manage access across all clients. Individual case records stay with each organisation.',
+        actions,stats,guide,directory);
+      return;
+    }
+    const directory = box('panel',el('h2','','Service access'));
+    if (!data.services.length) directory.append(hint('Add your first approved service, then select Manage staff to assign roles.'));
+    for (const item of data.services) {
+      const toggle = button(item.enabled?'Pause':'Resume',()=>changeStatus(item),'',item.name);
+      const summary = [purposes[item.purpose],item.nation,scopes[item.scope]].join(' · ');
+      const manage = () => { selected=item.id; home(); };
+      directory.append(card(item.name,tag(item.enabled),summary,[button('Manage staff',manage,'',item.name),toggle]));
+    }
+    if (data.services.some(item=>!item.enabled)) directory.append(hint('If BIL placed a service on hold, the BIL owner must release it before it can reopen.'));
+    show('Services and staff','Manage who can use each service in your organisation. No case information belongs on this page.',actions,steps,directory);
   }
   home();
 }

@@ -50,3 +50,62 @@ test('Only the verified two-step identity can request its own management actions
   assert.deepEqual(calls.pop(),{p_owner:true,p_actor:owner,p_session:session,p:grant});
   refuse=true;await call();
 });
+
+test('Production management ID and current admin tier are both required for service controls',async t=>{
+  const env=process.env, old=globalThis.fetch;
+  t.after(()=>{process.env=env;globalThis.fetch=old});
+  const manager=randomUUID(), orgId=randomUUID(), service=randomUUID();
+  const hold={op:'admin',action:'ownerServiceHold',orgId,service,held:true};
+  const row={id:service,name:'Fictional service',scope:'adult',purpose:'casework',
+    nation:'Wales',enabled:false,held:true,staffCount:4};
+  const client={id:orgId,name:'Fictional client',leadName:'Test lead',enabled:true,serviceCount:1};
+  const directory={owner:true,organisations:[{...client,services:[row]}]};
+  const privateData={owner:true,notes:tag,organisations:[{...client,staff:[tag],
+    services:[{...row,route:tag,staff:[tag],records:[tag]}]}]};
+  process.env={SUPABASE_URL:db,SUPABASE_ANON_KEY:'sb_publishable_test',SUPABASE_SERVICE_ROLE_KEY:tag,
+    BIL_SAFEGUARDING_ENABLED:'true',BIL_OWNER_USER_IDS:owner,VERCEL_ENV:'production',
+    BIL_LIVE_MANAGEMENT_OWNER_ID:manager};
+  let actor=manager,tier='admin',reply=privateData,calls=[];
+  globalThis.fetch=async(url,options)=>{
+    if(url===db+'/auth/v1/user')return Response.json({id:actor});
+    if(url.startsWith(db+'/rest/v1/profiles?'))return Response.json([{id:actor,account_status:'active',subscription_tier:tier}]);
+    calls.push({url,payload:JSON.parse(options.body)});
+    return reply===409?Response.json({error:tag},{status:409}):Response.json(reply);
+  };
+  async function run(body,status=403,claims={}){
+    const payload={role:'authenticated',aal:'aal2',sub:actor,session_id:session,...claims};
+    const token='fake.'+Buffer.from(JSON.stringify(payload)).toString('base64url')+'.test';
+    let code,value,headers={};
+    const res={setHeader(k,v){headers[k]=v},status(n){code=n;return this},json(v){value=v}};
+    await handler({url:'/api/live-admin',method:'POST',headers:{host,origin:'https://'+host,
+      authorization:'Bearer '+token,'content-type':'application/json'},body},res);
+    assert.equal(code,status);
+    assert.match(headers['Cache-Control'],/no-store/);
+    assert.ok(!JSON.stringify(value).includes(tag));
+    return value;
+  }
+  await run(hold,403,{aal:'aal1'});
+  await run({...hold,held:'false'},400);
+  await run({...hold,orgId:''},400);
+  await run({...hold,p_actor:owner},400);
+  await run({...grant,userId:manager.toUpperCase()},400);
+  await run({op:'admin',action:'serviceStatus',service,enabled:true});
+  await run({op:'admin',action:'read',service},400);
+  tier='demo'; await run(hold); await run(overview);
+  tier='admin'; actor=lead; await run(hold,403,{owner:true});
+  await run({op:'admin',action:'setStaff',service,userId:manager,name:'Fake',email:'test@example.invalid',role:'lead'},400);
+  actor=owner; await run(hold);
+  actor=manager;process.env.VERCEL_ENV='preview';await run(hold);
+  process.env.VERCEL_ENV='production';
+  assert.deepEqual(calls,[]);
+  for(const p of [overview,grant,hold,{...hold,held:false},{op:'admin',action:'organisationStatus',orgId,enabled:false}]){
+    assert.deepEqual(await run(p,200),directory);
+    assert.deepEqual(calls.pop(),{url:db+'/rest/v1/rpc/bil_live_owner',payload:{p_actor:manager,p_session:session,p}});
+  }
+  reply=409; await run(hold,409);
+  reply={owner:true,organisations:[client]};await run(overview,503);
+  reply={owner:false,services:[row]};await run(overview,503);
+  reply=privateData;actor=owner;
+  assert.deepEqual(await run(overview,200),{owner:true,organisations:[client]});
+  assert.equal(calls.pop().url,db+'/rest/v1/rpc/bil_live_admin');
+});
