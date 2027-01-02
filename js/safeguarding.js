@@ -1,5 +1,6 @@
+import {liveBoard,serviceSelection} from './manager-dashboard.js';
 import {mountAdmin} from './live-admin.js';
-import {availability, signIn, verify, request, manage, subscribe, lock} from './safeguarding-client.js';
+import {availability, signIn, verify, request, manage, subscribe, lock, compareServices} from './safeguarding-client.js';
 
 // Operational records are scoped by the server. Keep only the current view in memory.
 const $ = id => document.getElementById(id);
@@ -28,7 +29,9 @@ const labels = {
 const filters = {open:'Open', due:'Overdue or due in 24h', closed:'Closed', all:'All'};
 const pageSize = 30;
 const mode = location.hash==='#setup'?'setup': ['#manage','#manage-denied'].includes(location.hash)?'manage':'records';
-const modeSuffix = mode==='records'?'':'#'+mode;
+const dashboardEntry=location.hash==='#dashboard';
+const modeSuffix = mode==='records'?(dashboardEntry?'#dashboard':''):'#'+mode;
+let comparisonTimer, scheduleDays=7;
 const staffUrl = 'https://suite.behaviouralintelligencelab.com/safeguarding.html';
 const isCasework = () => identity?.purpose==='casework';
 const sync = $('sync');
@@ -36,7 +39,10 @@ let watching, checking=false, lastStamp;
 for(const link of document.querySelectorAll('.guidance nav a')) {
   if (link.href===staffUrl+modeSuffix && location.origin===new URL(staffUrl).origin) link.setAttribute('aria-current','page');
 }
-if (mode==='manage') {
+if(dashboardEntry){
+  $('gate-title').textContent='Manager dashboard';
+  $('gate-intro').textContent='Sign in with your staff account and authenticator. If you have several services, choose Compare services before opening a register.';
+} else if (mode==='manage') {
   $('gate-title').textContent='Manage access';
   $('gate-intro').textContent='The BIL owner can grant access to a client organisation. Its nominated lead manages services and staff. Sign in with your verified account.';
 } else if (mode==='setup') {
@@ -92,6 +98,7 @@ function title(kicker, text, description, ...buttons) {
 }
 function show(...children) {
   if (locked) return;
+  clearTimeout(comparisonTimer);
   watching = null;
   sync.hidden = true;
   status.textContent = '';
@@ -107,6 +114,7 @@ function fail(text) {
 function endSession() {
   if (locked) return;
   locked = true;
+  clearTimeout(comparisonTimer);
   // The network client may already have cleared the document on revocation.
   if (!gate.isConnected) return;
   view.replaceChildren();
@@ -265,7 +273,7 @@ function login(challenge, setupKey) {
         $('account').textContent=data.owner?'BIL owner · Access management':'Organisation lead · Access management';
         mountAdmin(view,data,{send:manage, lock:()=>finish('')});
       } else if (data.services) chooseService(data.services);
-      else register(data);
+      else register(data,query,dashboardEntry);
       if (locked) return;
       access.replaceChildren();
       gate.hidden = true;
@@ -293,14 +301,33 @@ function login(challenge, setupKey) {
   if (challenge) code.focus();
 }
 function chooseService(services) {
+  if(locked)return;
   if (!Array.isArray(services) || !services.length) return endSession();
-  const options = box('tools');
-  for (const s of services) {
-    options.append(button(s.name+' · '+s.nation+' · '+(s.purpose==='casework'?'Casework':'Safeguarding'),() => run('Checking service access…',async () => {
-      register(await request('list',{service:s.id}));
-    })));
-  }
-  show(title('Staff access','Choose a service','Open the service responsible for this case. Lock and sign in again to switch services.'),options);
+  $('account').textContent='Verified staff · Select a service';
+  const select=(s,board=dashboardEntry)=>run('Checking service access…',async()=>{
+    const result=await request('list',{service:s.id});
+    if(locked)return;
+    if(result.identity?.purpose!==s.purpose || result.identity.serviceName!==s.name || result.identity.nation!==s.nation)return endSession();
+    register(result,query,board);
+  });
+  const back=()=>chooseService(services);
+  const compare=()=>run('Checking review queues…',async()=>{
+    back();
+    status.textContent='Checking review queues…';
+    const checkedAt=Date.now();
+    const values=await compareServices();
+    if(locked)return;
+    const ttl=60000-(Date.now()-checkedAt);
+    if(ttl<=0)throw Error('Service checks took too long. Refresh the comparison.');
+    const asOf=new Date(checkedAt).toLocaleTimeString('en-GB',{timeZone:'Europe/London'});
+    show(serviceSelection({services,select,compare,values,back,asOf}));
+    comparisonTimer=setTimeout(()=>{
+      if(locked||identity)return;
+      back();
+      status.textContent='Comparison cleared. Choose Compare services to check current totals.';
+    },ttl);
+  });
+  show(serviceSelection({services,select,compare}));
 }
 
 // Use an explicit UK clock, including when a managed device uses another zone.
@@ -416,7 +443,11 @@ function paintIdentity(who) {
   $('account').textContent = [who.name,roles[who.role],who.organisation].join(' · ');
   $('route').replaceChildren(el('strong','',(isCasework()?'Live casework':'Live safeguarding')+' · '+who.serviceName+' · '+who.nation),el('span','','Reporting route · '+who.route));
 }
-function register(result, next = query) {
+function dashboard(){
+  const next={page:0,filter:'open',q:''};
+  run('Checking current reviews…',async()=>register(await request('list',next),next,true));
+}
+function register(result, next = query, board=false) {
   if (locked) return;
   const who = result.identity;
   if (!['casework','safeguarding'].includes(who?.purpose) || !Object.hasOwn(roles,who?.role) || !who.id || !who.route || !who.serviceId ||
@@ -436,10 +467,27 @@ function register(result, next = query) {
   staff = result.staff;
   query = next;
   paintIdentity(who);
+  if(board && !next.q && next.filter==='open' && next.page===0){
+    try {
+      if(!Number.isSafeInteger(result.total)||result.cases.length!==Math.min(pageSize,result.total))throw Error();
+      const component=liveBoard({who,records:result.cases,total:result.total,person,open:read,
+        go:filter=>list({filter,page:0,q:''}),start:who.role==='auditor'?null:()=>edit('create'),
+        format:dateText,refresh:dashboard,days:scheduleDays,onPeriod:n=>{scheduleDays=n}});
+      show(component);
+      watch(result.stamp);
+      watching.board=true;
+      subscribe(checkUpdates);
+      return;
+    } catch {
+      register(result,next,false);
+      fail('The dashboard could not be displayed. Use the register below.');
+      return;
+    }
+  }
   const scope = who.scope === 'both' ? 'Adults and children' : who.scope === 'adult' ? 'Adults' : 'Children';
   const roleInfo = who.role === 'practitioner' ? 'Your assigned records' : who.role === 'auditor' ? 'Read-only access' : 'Service records';
   const heading = title('Operational records',isCasework()?'Case register':'Safeguarding register',scope+' · '+roleInfo+' · UK time',
-    button('Refresh',() => list()));
+    button(who.role==='practitioner'?'My dashboard':'Manager dashboard',dashboard),button('Refresh',() => list()));
   if (who.role !== 'auditor') heading.lastChild.append(button(tasks.create,() => edit('create'),'primary'));
   const tabs = box('filters');
   tabs.setAttribute('role','group');
@@ -555,7 +603,7 @@ function detail(record,stamp=lastStamp) {
   const note = !allowed.length ? 'You have read-only access.' :
     record.state === 'closed' ? 'Closed record. Corrections preserve the original entries.' :
     'Follow your local reporting route separately. Saving never sends a referral.';
-  show(button('← Back to register',() => list(),'link'),heading,summary(record),controls,
+  show(box('tools',button('Back to register',() => list(),'link'),button('Dashboard',dashboard,'link')),heading,summary(record),controls,
     box('',el('h2','','Chronology'),hint('Oldest first. '+note)),entries,
     button('Back to register',() => list()));
   watch(stamp,record.id);
@@ -798,9 +846,9 @@ async function checkUpdates() {
       paintIdentity(identity);
       detail(next.record,next.stamp);
     } else {
-      const typed=pendingSearch()?{value:$('query').value,focus:document.activeElement===$('query'),
+      const typed=!w.board && pendingSearch()?{value:$('query').value,focus:document.activeElement===$('query'),
         start:$('query').selectionStart,end:$('query').selectionEnd}:null;
-      register(result);
+      register(result,query,!!w.board);
       if (typed && !locked) {
         $('query').value=typed.value;
         if (typed.focus) {$('query').focus({preventScroll:true});$('query').setSelectionRange(typed.start,typed.end)}

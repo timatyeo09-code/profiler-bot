@@ -578,6 +578,15 @@ test('Safeguarding migration on a disposable PostgreSQL instance', {
       const view=await both.call({...open,service});
       assert.equal(view.identity.role,role);
       assert.deepEqual(view.cases.map(x=>x.id),[visible.id]);
+      // Compare uses the empty final page to read exact totals under the same account.
+      for(const filter of ['open','due','closed']){
+        const counts=await both.call({op:'list',service,filter,page:1000000});
+        assert.deepEqual(counts.cases,[]);
+        assert.equal(counts.identity.role,role);
+        assert.equal(counts.total,filter==='open'?1:filter==='closed'?0:Number(Date.parse(visible.review)<=Date.now()+86400000));
+        assert.equal(counts.stamp,view.stamp);
+        assert.match(counts.stamp,/^[a-f0-9]{64}$/);
+      }
       await refused(both.call({...read(hidden.id),service}),'Other service in the same organisation','PT404');
     }
     await refused(adultOnly.call({...open,service:children.service}),'No assignment for selected service');

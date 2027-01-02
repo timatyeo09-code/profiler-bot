@@ -4,8 +4,40 @@ import {browserConfig} from './_auth.js';
 
 const origin='https://suite.behaviouralintelligencelab.com';
 const db='https://lgzowigtdsrpzckgauhy.supabase.co';
-const operations=new Set(['list','read','audit','create','change','watch']);
+const operations=new Set(['list','read','audit','create','change','watch','compare']);
 const failure=(res,status)=>res.status(status).json({error:'Request unavailable.'});
+const uuid=value=>typeof value==='string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
+
+// The existing audited RPC returns the exact total even on an empty page.
+// Request its last permitted page, never a page of identifiable records.
+async function compare(service,rpc,res) {
+  let first, result;
+  for (const filter of ['open','due','closed']) {
+    const {status,value}=await rpc(JSON.stringify({p:{op:'list',service,filter,page:1000000}}));
+    if (status!==200) return failure(res,status);
+    const {identity,stamp,total,cases}=value;
+    if (!uuid(identity?.id) || !uuid(identity.serviceId) ||
+        !['casework','safeguarding'].includes(identity.purpose) ||
+        typeof stamp!=='string' || !/^[0-9a-f]{64}$/.test(stamp) ||
+        !Number.isSafeInteger(total) || total<0 || !Array.isArray(cases) || cases.length!==0) {
+      return failure(res,503);
+    }
+    if (!['lead','auditor','practitioner'].includes(identity.role)) return failure(res,403);
+    if (!first) {
+      if (identity.serviceId!==service) return failure(res,503);
+      first=identity;
+      result={service,role:identity.role,purpose:identity.purpose,stamp};
+      // An assignment count must never be presented as a whole-service figure.
+      if (identity.role==='practitioner') return res.status(200).json(result);
+    } else if (result.stamp!==stamp || Object.keys(first).length!==Object.keys(identity).length ||
+        Object.keys(first).some(key=>first[key]!==identity[key])) {
+      return failure(res,409);
+    }
+    result[filter]=total;
+    if (filter==='due' && total>result.open) return failure(res,409);
+  }
+  return res.status(200).json(result);
+}
 
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','private, no-store, max-age=0');
@@ -32,13 +64,25 @@ export default async function handler(req,res) {
     if(!p || typeof p!=='object' || Array.isArray(p) || !operations.has(p.op)) return failure(res,400);
     const body=JSON.stringify({p});
     if(Buffer.byteLength(body)>120000) return failure(res,413);
-    const response=await fetch(db+'/rest/v1/rpc/bil_safeguarding',{
-      method:'POST',headers:{'Content-Type':'application/json',apikey:config.supabaseAnonKey,Authorization:bearer},
-      cache:'no-store', redirect:'error',signal:AbortSignal.timeout(12000),body
-    });
-    if(!response.ok) return failure(res,[400,401,403,404,409,413,429].includes(response.status)?response.status:503);
-    const value=await response.json();
-    if(!value || typeof value!=='object' || Array.isArray(value)) return failure(res,503);
+    // A comparison shares one timeout budget across all its register queries.
+    const signal=AbortSignal.timeout(12000);
+    async function rpc(payload) {
+      const response=await fetch(db+'/rest/v1/rpc/bil_safeguarding',{
+        method:'POST',headers:{'Content-Type':'application/json',apikey:config.supabaseAnonKey,Authorization:bearer},
+        cache:'no-store', redirect:'error',signal,body:payload
+      });
+      if(!response.ok) return {status:[400,401,403,404,409,413,429].includes(response.status)?response.status:503};
+      const value=await response.json();
+      if(!value || typeof value!=='object' || Array.isArray(value) || value.error) return {status:503};
+      return {status:200,value};
+    }
+    if (p.op==='compare') {
+      if (!Object.hasOwn(p,'op') || !Object.hasOwn(p,'service') ||
+          !uuid(p.service) || Object.keys(p).length!==2) return failure(res,400);
+      return await compare(p.service,rpc,res);
+    }
+    const {status,value}=await rpc(body);
+    if (status!==200) return failure(res,status);
     return res.status(200).json(value);
   } catch {
     return failure(res,503);
